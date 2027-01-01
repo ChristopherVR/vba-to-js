@@ -90,7 +90,8 @@ export function reverseModules(
 	let first = written(inputs, options, {}, null);
 	if (first.lists && errorsIn(first.result)) {
 		const plain = written(inputs, options, {}, 'none');
-		if (errorsIn(plain.result) < errorsIn(first.result)) first = plain;
+		if (errorsIn(plain.result) < errorsIn(first.result))
+			first = first.changesLater ? { ...plain, result: unshared(plain.result) } : plain;
 	}
 	if (!first.unshown.size) return first.result;
 	// Arrays whose changes nothing can show to another name live in objects then, if that helps.
@@ -110,6 +111,23 @@ export function reverseModules(
 	return first.result;
 }
 
+/** Says that the arrays of a program had to stay copies, though a function that is kept changes one. */
+function unshared({ modules, diagnostics }: ReverseResult): ReverseResult {
+	const [first, ...others] = modules;
+	if (!first) return { modules, diagnostics };
+	const bag = new DiagnosticBag(first.name);
+	bag.warning(
+		'semantics',
+		'A function that is kept changes an array that something else holds too, and here VBA can only copy it: the other holder may not see the change, so keep the array in a field of an object that both have',
+		START,
+	);
+	const [note] = bag.items as [Diagnostic];
+	return {
+		modules: [{ ...first, diagnostics: [note, ...first.diagnostics] }, ...others],
+		diagnostics: [note, ...diagnostics],
+	};
+}
+
 const errorsIn = ({ diagnostics }: ReverseResult): number =>
 	diagnostics.filter((d) => d.severity === 'error').length;
 
@@ -119,6 +137,8 @@ interface Try {
 	readonly unshown: ReadonlySet<string>;
 	/** Whether arrays live in objects in it. */
 	readonly lists: boolean;
+	/** Whether copies of them would miss changes that nothing else reports. */
+	readonly changesLater: boolean;
 }
 
 /**
@@ -262,10 +282,20 @@ function written(
 		const bag = new DiagnosticBag('Generated VBA');
 		bag.error('subset', `The project was not written: ${error.message}`, START);
 		const failed = { modules: [], diagnostics: [...diagnostics, ...bag.items] };
-		return { result: failed, unshown: shared.unshown, lists: !!found.list };
+		return {
+			result: failed,
+			unshown: shared.unshown,
+			lists: !!found.list,
+			changesLater: !!found.changesLater,
+		};
 	}
 	const result = { modules, diagnostics: diagnostics.map(plainMessage) };
-	return { result, unshown: shared.unshown, lists: !!found.list };
+	return {
+		result,
+		unshown: shared.unshown,
+		lists: !!found.list,
+		changesLater: !!found.changesLater,
+	};
 }
 
 const plainMessage = <T extends { readonly message: string }>(d: T): T => {

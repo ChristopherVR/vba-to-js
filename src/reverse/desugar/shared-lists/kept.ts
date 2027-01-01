@@ -4,7 +4,7 @@
 import type * as B from '@babel/types';
 import { plain } from '../../array-changes';
 import type { Project } from '../files';
-import { find, isFunction } from '../rewrite';
+import { find, isFunction, keyName } from '../rewrite';
 import type { Binding } from '../steps/bindings';
 import type { Cell } from './cell';
 import type { Places } from './places';
@@ -79,10 +79,64 @@ function changedByCallbacks(project: Project, places: Places): Set<Cell> {
 	return out;
 }
 
+const isCall = (n: B.Node): n is B.CallExpression | B.OptionalCallExpression =>
+	n.type === 'CallExpression' || n.type === 'OptionalCallExpression';
+
+/**
+ * The arrays in fields that a kept function changes through a method: `() => log.say('x')`, where
+ * `say` adds to `this.lines`, which is the list that somebody gave to the constructor.
+ */
+function changedByMethods(project: Project, places: Places, kept: ReadonlySet<B.Node>): Set<Cell> {
+	const byName = new Map<string, B.Node[]>();
+	for (const { program } of project.files)
+		for (const m of find(program, isFunction)) {
+			const name = /Method$/.test(m.type)
+				? keyName(m)
+				: m.type === 'FunctionDeclaration'
+					? (m.id?.name ?? null)
+					: null;
+			if (name) byName.set(name, [...(byName.get(name) ?? []), m]);
+		}
+	const reached = new Set<B.Node>();
+	const work = [...kept];
+	for (let f = work.pop(); f; f = work.pop())
+		for (const c of find(f, isCall)) {
+			const callee = plain(c.callee);
+			const name =
+				callee.type === 'Identifier'
+					? callee.name
+					: /^(?:Optional)?MemberExpression$/.test(callee.type)
+						? keyName({
+								...callee,
+								key: (callee as B.MemberExpression).property,
+							} as unknown as B.Node)
+						: null;
+			for (const m of byName.get(name ?? '') ?? [])
+				if (!reached.has(m)) {
+					reached.add(m);
+					work.push(m);
+				}
+		}
+	const out = new Set<Cell>();
+	for (const m of reached)
+		for (const n of find(m, (x): x is B.Node => places.changes.has(x))) {
+			const change = places.changes.get(n);
+			const at = change && plain(change.array);
+			if (!change || at?.type !== 'MemberExpression' || at.object.type !== 'ThisExpression')
+				continue;
+			const { root } = change.cell;
+			// A variable has to hold it too: fields of one name are one holder.
+			if ([...root.holders].some((h) => typeof h !== 'string')) out.add(root);
+		}
+	return out;
+}
+
 /** The arrays that a kept function changes and that something else has too. */
 export function changedLater(project: Project, places: Places): Set<Cell> {
 	const out = new Set<Cell>();
 	const handed = changedByCallbacks(project, places);
+	const all = new Set(project.files.flatMap((f) => [...keptFunctions(f.program, places)]));
+	for (const cell of changedByMethods(project, places, all)) out.add(cell);
 	const changed = new Set([...places.changes.values()].map(({ cell }) => cell.root));
 	for (const { program } of project.files) {
 		const kept = keptFunctions(program, places);

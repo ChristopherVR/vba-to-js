@@ -86,6 +86,7 @@ function cellsOf(
 	for (const [n, all] of known)
 		if (unshown && (wanted.size ? wanted.has(n) : places.changes.has(n))) all.forEach(add);
 	later.forEach(add);
+	project.changesLater = [...later].some((c) => c.root.made.size > 0 && !c.isPlain);
 	// `x !== last` of values without a type that says so: VBA has nothing to tell two arrays apart.
 	for (const [n, all] of places.compared)
 		if (all.every((c) => c.root.made.size && !c.isPlain) && isGeneric(project, places, n))
@@ -199,7 +200,7 @@ export function sharedLists(project: Project, unshown: Unshown | null): string |
 			case 'ClassPrivateProperty':
 			case 'TSPropertySignature': {
 				const field = fieldName(n.key, (n as { computed?: boolean }).computed);
-				if (field !== null) types.annotate(n, places.field(field));
+				if (field !== null) types.annotate(n, places.field(field, n.key));
 				return;
 			}
 			case 'TSMethodSignature': {

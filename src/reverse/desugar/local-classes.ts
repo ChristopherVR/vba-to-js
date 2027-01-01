@@ -5,7 +5,8 @@
 import type * as B from '@babel/types';
 import { declared, type HandFile, type Project } from './files';
 import { ObjectClasses } from './object-classes';
-import { find, id, isFunction, rewrite } from './rewrite';
+import { find, id, keyName, rewrite } from './rewrite';
+import { takeAlong } from './captured-class';
 
 /** `chosen` lifts, everywhere, only the objects it accepts. */
 export function localClasses(project: Project, chosen?: (o: B.ObjectExpression) => boolean): void {
@@ -16,11 +17,21 @@ export function localClasses(project: Project, chosen?: (o: B.ObjectExpression) 
 		const objects = new ObjectClasses(project, file, lifted, chosen);
 		for (const s of file.program.body) {
 			const d = declared(s);
-			if (d.type !== 'ClassDeclaration' && !chosen) lift(project, file, d, lifted);
+			if (!chosen) lift(project, file, d, lifted);
 			objects.lift(d);
 		}
 		for (let i = 0; i < lifted.length; i++) objects.lift(lifted[i] as B.Statement);
 		file.program.body.push(...lifted);
+	}
+}
+
+/** `const C = class { ... }` inside a function, as `class C { ... }`. */
+export function namedClasses(project: Project): void {
+	for (const { program } of project.files) {
+		const top = new Set<B.Node>(program.body.map(declared));
+		rewrite(program, (n) =>
+			n.type === 'VariableDeclaration' && !top.has(n) ? (named(n) ?? undefined) : undefined,
+		);
 	}
 }
 
@@ -38,46 +49,55 @@ function named(s: B.Statement): B.Statement | null {
 
 function lift(project: Project, file: HandFile, root: B.Statement, out: B.Statement[]): void {
 	rewrite(root, (n, parent) => {
+		// `new (class extends Step { ... })(a)`: a class with one object.
+		if (n.type === 'NewExpression' && n.callee.type === 'ClassExpression') {
+			const { callee } = n;
+			const base = callee.superClass?.type === 'Identifier' ? callee.superClass.name : 'Object';
+			const name = project.names.fresh(callee.id?.name ?? `${base}Class`);
+			if (!takeAlong(project, callee, [n], root)) return undefined;
+			out.push({ ...callee, type: 'ClassDeclaration', id: id(name) } as unknown as B.Statement);
+			n.callee = id(name);
+			openFor(root, callee);
+			return undefined;
+		}
 		if ((n.type === 'ClassDeclaration' || n.type === 'TSEnumDeclaration') && parent) {
-			if (n.type === 'ClassDeclaration' && free(n, root).length) return false;
+			if (n.type === 'ClassDeclaration') return liftClass(n) ? NOTHING() : false;
 			project.note(
 				file,
 				n,
 				'VBA has no local classes or enums: this one is declared by the module',
 			);
 			out.push({ ...n } as B.Statement);
-			return { type: 'EmptyStatement' } as B.EmptyStatement;
+			return NOTHING();
 		}
+		return undefined;
 	});
+
+	/** A class of a function as one of the module, when what it uses can come along. */
+	function liftClass(c: B.ClassDeclaration): boolean {
+		const name = c.id?.name;
+		const made = find(root, (x): x is B.NewExpression => x.type === 'NewExpression').filter(
+			(x) => x.callee.type === 'Identifier' && x.callee.name === name,
+		);
+		if (!takeAlong(project, c, made, root)) return false;
+		project.note(file, c, 'VBA has no local classes or enums: this one is declared by the module');
+		out.push({ ...c } as B.Statement);
+		openFor(root, c);
+		return true;
+	}
 }
 
-/** The names a subtree uses that the function around it, `root`, declares. */
-function free(node: B.Node, root: B.Node): string[] {
-	const inside = new Set(bindings(node));
-	const around = new Set(bindings(root));
-	const used = new Set<string>();
-	rewrite({ type: 'File', node } as unknown as B.Node, (n, parent, key) => {
-		if (n.type !== 'Identifier') return;
-		const isKey =
-			(key === 'property' || key === 'key') && !(parent as { computed?: boolean }).computed;
-		if (!isKey) used.add(n.name);
-	});
-	return [...used].filter((name) => around.has(name) && !inside.has(name));
+/** Lets a class that was written inside another one go on using the private members of that one. */
+function openFor(root: B.Node, c: B.Node): void {
+	if (root.type !== 'ClassDeclaration') return;
+	const used = new Set(
+		find(c, (n): n is B.MemberExpression => n.type === 'MemberExpression').map((n) =>
+			keyName({ key: n.property, computed: n.computed } as unknown as B.Node),
+		),
+	);
+	for (const m of root.body.body)
+		if (used.has(keyName(m)) && (m as B.ClassProperty).accessibility)
+			(m as B.ClassProperty).accessibility = 'public';
 }
 
-function bindings(root: B.Node): string[] {
-	const out: string[] = [];
-	const pattern = (p: B.Node | null | undefined): void => {
-		if (p?.type === 'Identifier') out.push(p.name);
-		else if (p)
-			for (const i of find(p, (n): n is B.Identifier => n.type === 'Identifier')) out.push(i.name);
-	};
-	rewrite({ type: 'File', root } as unknown as B.Node, (n) => {
-		if (n.type === 'VariableDeclarator') pattern(n.id);
-		else if (isFunction(n)) {
-			for (const p of n.params) pattern(p);
-			if (n.type === 'FunctionDeclaration' && n !== root && n.id) out.push(n.id.name);
-		} else if (n.type === 'CatchClause') pattern(n.param);
-	});
-	return out;
-}
+const NOTHING = (): B.EmptyStatement => ({ type: 'EmptyStatement' }) as B.EmptyStatement;

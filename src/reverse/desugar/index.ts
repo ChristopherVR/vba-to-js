@@ -6,7 +6,7 @@ import { accessorObjects } from './accessor-objects';
 import { accessorTypes } from './accessor-types';
 import { arrayParameters } from './array-parameters';
 import { arrowResults } from './arrow-results';
-import { localClasses } from './local-classes';
+import { localClasses, namedClasses } from './local-classes';
 import { asyncStreams } from './async-streams';
 import { caught } from './caught';
 import { classFiles } from './class-files';
@@ -17,6 +17,7 @@ import { CollectionClasses, type Collections } from './collections';
 import { ConstantKeys } from './constant-keys';
 import { loopVariables } from './loop-variables';
 import { memberVariables } from './member-variables';
+import { methodValues } from './method-values';
 import { mixins } from './mixins';
 import { modulePatterns } from './module-patterns';
 import { madeReceivers, plainCalls, plainTargets } from './calls';
@@ -49,12 +50,15 @@ import { OwnClass } from './own-class';
 import { notNumbers } from './not-numbers';
 import { ownNames } from './own-names';
 import { promises } from './promises';
+import { optionalClassMethods } from './optional-class-methods';
 import { optionalMembers } from './optional-members';
 import { optionalParameters } from './optional-parameters';
+import { ownThen } from './own-then';
 import { plainCatches, plainHeads } from './plain-heads';
 import { privateNames, sharedMembers } from './private-names';
 import { firstItems } from './first-item';
 import { lastItems } from './last-items';
+import { libraryAliases } from './library-aliases';
 import { libraryMethods, sameValues } from './library-methods';
 import { libraryValues } from './library-values';
 import { proxies } from './proxies';
@@ -92,6 +96,8 @@ export interface Desugared {
 	readonly regexps: RegexpForms;
 	/** The class that arrays with two names live in, when the program needs one. */
 	readonly list?: string | null;
+	/** Whether a function that is kept changes an array that something else holds too. */
+	readonly changesLater?: boolean;
 }
 
 export function desugar(
@@ -104,6 +110,11 @@ export function desugar(
 		return { bases: new Map(), collections: new Map(), errorClass: null, regexps: {} };
 	const project = new Project(files, names);
 	plainHeads(project);
+	namedClasses(project);
+	libraryAliases(project);
+	optionalClassMethods(project);
+	ownThen(project);
+	methodValues(project);
 	voidValues(project);
 	emptyResults(project);
 	mixins(project);
@@ -192,5 +203,6 @@ export function desugar(
 	madeReceivers(project);
 	classFiles(project);
 	const { syntaxError } = errors;
-	return { bases, collections, errorClass, syntaxError, regexps, list };
+	const { changesLater } = project;
+	return { bases, collections, errorClass, syntaxError, regexps, list, changesLater };
 }

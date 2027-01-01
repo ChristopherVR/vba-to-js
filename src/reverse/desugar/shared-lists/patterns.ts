@@ -1,9 +1,11 @@
 // The cells of the variables and fields of the hand-written files, and what is stored in them.
 import type * as B from '@babel/types';
 import { plain } from '../../array-changes';
+import type { Project } from '../files';
 import { NameIndex, nameOf } from '../name-index';
 import type { Binding } from '../steps/bindings';
 import { Cell } from './cell';
+import { privateFields } from './private-fields';
 
 /** The name of a field, a private one too, or null for a computed one. */
 export const fieldName = (key: B.Node, computed?: boolean | null): string | null =>
@@ -12,13 +14,21 @@ export const fieldName = (key: B.Node, computed?: boolean | null): string | null
 export abstract class Patterns extends NameIndex {
 	private readonly bindings = new Map<Binding, Cell>();
 	protected readonly fields = new Map<string, Cell>();
+	protected readonly privates: ReadonlyMap<B.Node, string>;
 	/** The calls and stores that change an array, and the array. */
 	readonly changes = new Map<B.Node, { readonly array: B.Node; readonly cell: Cell }>();
+
+	constructor(project: Project) {
+		super(project);
+		this.privates = privateFields(project);
+	}
 
 	/** The cell of what an expression gives. */
 	abstract of(node: B.Node): Cell;
 
-	field(name: string): Cell {
+	/** The cell of a field; `at` is what names it there. */
+	field(named: string, at?: B.Node): Cell {
+		const name = (at && this.privates.get(at)) ?? named;
 		const known = this.fields.get(name) ?? new Cell();
 		this.fields.set(name, known);
 		known.root.holders.add(name);
@@ -45,7 +55,7 @@ export abstract class Patterns extends NameIndex {
 				this.pattern(p.parameter, given);
 				const own = p.parameter.type === 'AssignmentPattern' ? p.parameter.left : p.parameter;
 				const name = fieldName(own);
-				if (name) this.field(name).join(given);
+				if (name) this.field(name, own).join(given);
 				return;
 			}
 			case 'AssignmentPattern':
@@ -65,7 +75,7 @@ export abstract class Patterns extends NameIndex {
 					if (x.type === 'RestElement') this.pattern(x.argument, given);
 					else {
 						const name = fieldName(x.key, x.computed);
-						const cell = name === null ? given.item : this.field(name);
+						const cell = name === null ? given.item : this.field(name, x.key);
 						this.pattern(x.value, cell);
 					}
 				return;

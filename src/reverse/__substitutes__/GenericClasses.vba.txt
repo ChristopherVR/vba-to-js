@@ -1,3 +1,4 @@
+' warning semantics 1:1 A function that is kept changes an array that something else holds too, and here VBA can only copy it: the other holder may not see the change, so keep the array in a field of an object that both have
 ' warning substitute 2:1 A VBA class is a module of its own: St is written as a class module beside this one
 ' warning substitute 21:13 VBA's New takes no arguments: TsSupport.NewSt makes the St and calls its Init
 ' warning substitute 21:41 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)

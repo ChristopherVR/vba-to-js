@@ -222,7 +222,7 @@ Public Sub main()
     For i2 = LBound(items3) To UBound(items3)
         Dim n As Double
         n = items3(i2)
-        Call h.push(n)
+        h.push n
     Next
     Dim out As Variant
     out = Array()

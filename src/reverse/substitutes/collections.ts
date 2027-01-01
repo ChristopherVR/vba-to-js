@@ -99,9 +99,9 @@ export class CollectionWriter {
 		if (!kind) {
 			if (!e.computed || !this.x.ctx.handwritten || !this.x.classOf(e.object)) return null;
 			// `o[k]` of a class instance: its member by name.
-			this.x.ctx.substitute(e, 'A member of a class instance by name is CallByName');
+			this.x.ctx.substitute(e, 'A member of a class instance by name is found while the program runs');
 			return atom(
-				`CallByName(${this.x.text(e.object)}, ${this.x.text(e.property as B.Expression)}, VbGet)`,
+				`${this.support.call('GetMember')}(${this.x.text(e.object)}, ${this.x.text(e.property as B.Expression)})`,
 			);
 		}
 		const object = this.x.keyed(e.object as B.Expression);

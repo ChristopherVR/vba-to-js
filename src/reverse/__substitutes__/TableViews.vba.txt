@@ -109,7 +109,7 @@ Public Sub main()
         Dim result5 As Variant
         Dim i6 As Long
         Dim items7 As Variant
-        items7 = r.items
+        items7 = TsSupport.ItemsOf(r)
         Dim kept As Variant
         Dim result4 As Variant
         Dim i5 As Long
@@ -381,6 +381,21 @@ End Function
 
 ' Whether a value is a function value.
 Public Function IsFunction(ByVal value As Variant) As Boolean
+End Function
+
+' What For Each walks in a value, as an array.
+Public Function ItemsOf(ByVal value As Variant) As Variant
+    Dim out As Variant, item As Variant
+    If TypeName(value) = "SharedList" Then value = value.items
+    If IsArray(value) Then
+        ItemsOf = value
+        Exit Function
+    End If
+    out = Array()
+    For Each item In value
+        ArrayPush out, item
+    Next
+    ItemsOf = out
 End Function
 
 ' What console.log prints of a value: a text as it is, an array or an object with its parts.

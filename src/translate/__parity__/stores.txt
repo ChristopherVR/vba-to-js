@@ -5186,3 +5186,259 @@ End Sub
 ! 5 expected )
 ! 5 bad '$' at 5
 (1 / (x - 2)) => 1 ! 11 Division by zero
+=== settings_read_into_sections
+--- M standard
+Option Explicit
+Private Const SRC As String = "[main]|name = Ann ; note|size=10||[paths]|#c|home= C:\x y |empty=|[main]|size=12"
+Private Enum LineKind
+    lkBlank
+    lkSection
+    lkPair
+    lkComment
+End Enum
+Private Function KindOf(ByVal s As String) As LineKind
+    Select Case True
+        Case Len(Trim$(s)) = 0: KindOf = lkBlank
+        Case Left$(s, 1) = "#", Left$(s, 1) = ";": KindOf = lkComment
+        Case s Like "[[]*]": KindOf = lkSection
+        Case InStr(s, "=") > 0: KindOf = lkPair
+        Case Else: Err.Raise 5, , "Bad line: " & s
+    End Select
+End Function
+Private Function Parse(ByVal text As String) As Object
+    Dim ln, out As Object, cur As Object, p As Long, k As String, v As String
+    Set out = CreateObject("Scripting.Dictionary")
+    For Each ln In Split(text, "|")
+        Select Case KindOf(ln)
+            Case lkSection
+                k = Mid$(ln, 2, Len(ln) - 2)
+                If Not out.Exists(k) Then out.Add k, CreateObject("Scripting.Dictionary")
+                Set cur = out(k)
+            Case lkPair
+                p = InStr(ln, "=")
+                v = Mid$(ln, p + 1)
+                If InStr(v, ";") Then v = Left$(v, InStr(v, ";") - 1)
+                cur(Trim$(Left$(ln, p - 1))) = Trim$(v)
+        End Select
+    Next
+    Set Parse = out
+End Function
+Sub Main()
+    Dim ini As Object, s, k
+    Set ini = Parse(SRC)
+    For Each s In ini.Keys
+        Debug.Print s; ":"; ini(s).Count;
+        For Each k In ini(s).Keys
+            Debug.Print " "; k; "="; ini(s)(k); ";";
+        Next
+        Debug.Print
+    Next
+    Debug.Print ini("main")("size") + 1; ini("main")("size") & 1; Val(ini("paths")("empty")); StrReverse(ini("main")("name"))
+    Debug.Print Replace(SRC, "|", "", 1, 3) Like "*main?name*"; InStrRev(SRC, "main"); UBound(Filter(Split(SRC, "|"), "="))
+    On Error Resume Next
+    Parse "oops"
+    Debug.Print Err.Number; Err.Description
+End Sub
+--- prints
+main: 2  name=Ann; size=12;
+paths: 2  home=C:\x y; empty=;
+ 13 121 0 nnA
+True 68  4 
+ 5 Bad line: oops
+=== state_machine_with_events
+--- IState class
+Option Explicit
+Public Function Handle(ByVal ctx As Machine, ByVal ch As String) As IState
+End Function
+Public Property Get Name() As String
+End Property
+--- Idle class
+Option Explicit
+Implements IState
+Private Function IState_Handle(ByVal ctx As Machine, ByVal ch As String) As IState
+    If ch Like "#" Then ctx.Push ch: Set IState_Handle = New Digits Else Set IState_Handle = Me
+End Function
+Private Property Get IState_Name() As String
+    IState_Name = "idle"
+End Property
+--- Digits class
+Option Explicit
+Implements IState
+Private seen As Integer
+Private Sub Class_Initialize()
+    seen = 1
+End Sub
+Private Function IState_Handle(ByVal ctx As Machine, ByVal ch As String) As IState
+    If ch Like "[0-9.]" Then
+        ctx.Push ch: seen = seen + 1
+        Set IState_Handle = Me
+    Else
+        ctx.Flush seen
+        Set IState_Handle = New Idle
+    End If
+End Function
+Private Property Get IState_Name() As String
+    IState_Name = "digits" & seen
+End Property
+--- Machine class
+Option Explicit
+Public Event Token(ByVal t As String, ByRef stopNow As Boolean)
+Private st As IState, buf As String, halted As Boolean
+Private Sub Class_Initialize()
+    Set st = New Idle
+End Sub
+Public Sub Push(ByVal ch As String)
+    buf = buf & ch
+End Sub
+Public Sub Flush(ByVal n As Integer)
+    RaiseEvent Token(buf & "#" & n, halted)
+    buf = ""
+End Sub
+Public Function Run(ByVal s As String) As String
+    Dim i As Integer
+    For i = 1 To Len(s)
+        Set st = st.Handle(Me, Mid$(s, i, 1))
+        If halted Then Exit For
+    Next
+    Run = st.Name & i
+End Function
+--- Sink class
+Option Explicit
+Private WithEvents m As Machine
+Public Got As New Collection
+Public Function Use(ByVal x As Machine) As Sink
+    Set m = x
+    Set Use = Me
+End Function
+Private Sub m_Token(ByVal t As String, stopNow As Boolean)
+    Got.Add t
+    stopNow = Got.Count = 2
+End Sub
+--- M standard
+Option Explicit
+Sub Main()
+    Dim m As New Machine, s As New Sink, v
+    s.Use m
+    Debug.Print m.Run("ab12 c3.5,x77 z")
+    For Each v In s.Got: Debug.Print v;: Next
+    Debug.Print
+    Set m = New Machine
+    Debug.Print m.Run("4 5"); s.Got.Count; TypeOf m Is Machine; s.Got(s.Got.Count)
+End Sub
+--- prints
+idle10
+12#23.5#3
+digits14 2 True3.5#3
+=== bit_flags_and_hex
+--- M standard
+Option Explicit
+Private Type Rec
+    Id As Integer
+    Flags As Byte
+    Name As String * 6
+    Pts(1 To 3) As Single
+End Type
+Private Function Hash(ByRef b() As Byte) As Long
+    Dim i As Long, h As Double
+    h = 5381
+    For i = LBound(b) To UBound(b)
+        h = h * 33 + b(i)
+        h = h - Int(h / 2147483648#) * 2147483648#
+    Next
+    Hash = h
+End Function
+Private Sub Bump(r As Rec, Optional ByVal by As Integer = 1, Optional tag)
+    r.Id = r.Id + by
+    If Not IsMissing(tag) Then r.Name = tag
+    r.Flags = r.Flags Or 2 ^ by
+    r.Pts(by) = r.Id / 4
+End Sub
+Sub Main()
+    Dim b() As Byte, s As String, r(0 To 1) As Rec, q As Rec, x
+    b = StrConv("hello", vbFromUnicode): Debug.Print UBound(b); Hash(b); Chr$(b(1)); AscW("e")
+    b = "hi": Debug.Print UBound(b); b(2); LenB("hi"); MidB("hi", 3, 1) = ChrB$(105)
+    Bump r(0): Bump r(0), 2, "longer-name": q = r(0): Bump q, tag:="z"
+    Debug.Print r(0).Id; r(0).Flags; "["; r(0).Name; "]"; r(0).Pts(1); r(0).Pts(2); r(0).Pts(3)
+    Debug.Print q.Id; q.Flags; "["; q.Name; "]"; Len(q.Name); Len(r(1)); q.Pts(1)
+    s = Space$(3) & String$(2, "ab") & vbTab & "x": Debug.Print Len(s); LTrim$(s); Asc(Right$(s, 2))
+    Mid$(s, 2, 2) = "QRS": Debug.Print s; "|"; LSet_("ab"); "|"; UCase$(LCase$("MiX")); StrComp("a", "B", vbTextCompare); StrComp("a", "B")
+    For Each x In Array(1, "1", 1.5, Null, Empty, #1/2/2024#, True, CDec(2)): Debug.Print VarType(x); : Next: Debug.Print
+    Debug.Print &HFF Xor &HF; 6 And Not 2; (5 > 3) + 1; 7 Mod -3; -7 Mod 3; 2 ^ 3 ^ 2; -2 ^ 2; 10 \ 3 * 3
+End Sub
+Private Function LSet_(ByVal t As String) As String
+    Dim f As String * 4
+    LSet f = t: LSet_ = f
+    RSet f = t: LSet_ = LSet_ & "/" & f
+End Function
+--- prints
+ 4  261238937 e 101 
+ 3  105  4 True
+ 3  6 [longer] 0.25  0.75  0 
+ 4  6 [z     ] 6  21  1 
+ 7 aa	x 9 
+ QRaa	x|ab  /  ab|MIX-1  1 
+ 2  8  5  1  0  7  11  14 
+ 240  4  0  1 -1  64 -4  1 
+=== dictionary_of_records
+--- M standard
+Option Explicit
+Private Type Stat
+    N As Long
+    Sum As Double
+    Mn As Double
+    Mx As Double
+End Type
+Private stats() As Stat
+Private Sub Feed(ByRef s As Stat, ByVal x As Double)
+    With s
+        If .N = 0 Then .Mn = x: .Mx = x
+        If x < .Mn Then .Mn = x
+        If x > .Mx Then .Mx = x
+        .N = .N + 1: .Sum = .Sum + x
+    End With
+End Sub
+Sub Main()
+    Dim d As Object, k, rows, r, f, idx As Object, c As New Collection, s As Stat
+    Set d = CreateObject("Scripting.Dictionary"): d.CompareMode = vbTextCompare
+    Set idx = CreateObject("Scripting.Dictionary")
+    rows = Array("north;10;a", "South;5.5;b", "NORTH;2;c", "south;-1;a", "East;;z")
+    ReDim stats(0)
+    For Each r In rows
+        f = Split(r, ";")
+        If Not d.Exists(f(0)) Then
+            d.Add f(0), d.Count
+            ReDim Preserve stats(d.Count - 1)
+        End If
+        Feed stats(d(f(0))), Val(f(1))
+        If Not idx.Exists(f(2)) Then idx.Add f(2), New Collection
+        idx(f(2)).Add f(0)
+    Next
+    For Each k In d.Keys
+        s = stats(d.Item(k))
+        Debug.Print k; s.N; s.Sum; s.Mn; s.Mx; s.Sum / s.N
+    Next
+    For Each k In idx
+        Debug.Print k; "="; idx(k).Count; idx(k)(1);
+    Next
+    Debug.Print
+    d("north") = d("north") + 5: d("new") = "n": d.Key("East") = "West"
+    Debug.Print Join(d.Keys, ","); d("NORTH"); d.Exists("east"); d("West"); d.Count
+    d.Remove "new": Debug.Print UBound(d.Items); IsEmpty(d("ghost")); d.Count
+    c.Add 1, "a": c.Add 2, , "a": c.Add 3, After:=1
+    For Each k In c: Debug.Print k;: Next: Debug.Print c("a")
+    On Error Resume Next
+    d.Add "WEST", 1: Debug.Print Err.Number: Err.Clear
+    d.Remove "zz": Debug.Print Err.Number: Err.Clear
+    c.Add 9, "A": Debug.Print Err.Number
+End Sub
+--- prints
+north 2  12  2  10  6 
+South 2  4.5 -1  5.5  2.25 
+East 1  0  0  0  0 
+a= 2 northb= 1 Southc= 1 NORTHz= 1 East
+north,South,West,new 5 False 2  4 
+ 2 True 4 
+ 2  3  1  1 
+ 457 
+ 32811 
+ 457 

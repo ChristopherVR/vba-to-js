@@ -109,7 +109,7 @@ export class Places extends Patterns {
 
 	private keyed(key: B.Node, computed: boolean | null | undefined): Cell {
 		const name = fieldName(key, computed);
-		return name === null ? new Cell() : this.field(name);
+		return name === null ? new Cell() : this.field(name, key);
 	}
 
 	/** A method is the function that a field of its name has; a getter gives the field. */
@@ -220,7 +220,7 @@ export class Places extends Patterns {
 	private memberOf(e: Member): Cell {
 		const { property } = e;
 		if (!e.computed) {
-			const field = this.field(fieldName(property) ?? '');
+			const field = this.field(fieldName(property) ?? '', property);
 			this.named.push([this.of(e.object), field]);
 			return field;
 		}
@@ -254,9 +254,12 @@ export class Places extends Patterns {
 			args[0] = this.walked(nodes[0]);
 		if (known) return libraryCall(e, `${known}.${name}`, args);
 		if (name === null) return this.invoke(this.of(callee), args, spread);
-		const isDeclared = this.fields.has(name) || this.methods.has(name);
+		const at = this.privates.get(callee.property);
+		const isDeclared = !!at || this.fields.has(name) || this.methods.has(name);
 		const own =
-			isDeclared || !isListMethod(name) ? this.invoke(this.field(name), args, spread) : null;
+			isDeclared || !isListMethod(name)
+				? this.invoke(this.field(name, callee.property), args, spread)
+				: null;
 		if (!isListMethod(name)) return own ?? new Cell();
 		const list = this.of(on);
 		const [first] = args;

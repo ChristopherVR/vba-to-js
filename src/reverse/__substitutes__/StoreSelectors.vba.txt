@@ -294,18 +294,20 @@ End Sub
 
 Friend Sub TsLambdaonLambda(ByVal env As EmitterEnv)
     Dim items As Variant
-    items = TsSupport.DictGet(all, TsSupport.ToText(env.k))
-    Dim kept As Variant
+    Dim kept As Object
+    Set kept = all
+    items = TsSupport.ItemsOf(TsSupport.DictGet(all, TsSupport.ToText(env.k)))
+    Dim kept2 As Variant
     Dim result As Boolean
     Dim i As Long
-    kept = Array()
+    kept2 = Array()
     For i = LBound(items) To UBound(items)
         Dim g As Variant
         TsSupport.LetAny g, items(i)
         result = Not TsSupport.SameValue(g, env.f)
-        If result Then TsSupport.ArrayPush kept, items(i)
+        If result Then TsSupport.ArrayPush kept2, items(i)
     Next
-    all(TsSupport.ToText(env.k)) = kept
+    kept(TsSupport.ToText(env.k)) = kept2
 End Sub
 ' What console.log prints of the object.
 Public Function ShownFields() As Object
@@ -678,6 +680,21 @@ Public Function IsFunction(ByVal value As Variant) As Boolean
         Case "StoreSelectorsFn", "EmitterFn"
             IsFunction = True
     End Select
+End Function
+
+' What For Each walks in a value, as an array.
+Public Function ItemsOf(ByVal value As Variant) As Variant
+    Dim out As Variant, item As Variant
+    If TypeName(value) = "SharedList" Then value = value.items
+    If IsArray(value) Then
+        ItemsOf = value
+        Exit Function
+    End If
+    out = Array()
+    For Each item In value
+        ArrayPush out, item
+    Next
+    ItemsOf = out
 End Function
 
 ' A new Dictionary with the items of each given Dictionary in turn ({ ...a, ...b }).

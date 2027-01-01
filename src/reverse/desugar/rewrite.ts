@@ -165,6 +165,15 @@ export const variable = (
 		],
 	}) as unknown as B.VariableDeclaration;
 
+/** `log.close ? yes : no`. */
+export const ifThere = (test: B.Expression, yes: B.Expression, no: B.Expression): B.Expression =>
+	({
+		type: 'ConditionalExpression',
+		test,
+		consequent: yes,
+		alternate: no,
+	}) as unknown as B.Expression;
+
 /** The name of a member that is written as a plain name. */
 export const keyName = (m: B.Node): string | null => {
 	const { key, computed } = m as { key?: B.Node; computed?: boolean };

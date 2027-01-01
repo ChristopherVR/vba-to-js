@@ -408,6 +408,9 @@ export class CallbackWriter {
 	/** An immediately invoked function: its body written here once. */
 	immediate(e: B.CallExpression, fn: InlineFunction, value: boolean): Out {
 		this.x.ctx.substitute(e, 'A function called where it is made is its body, written in place');
+		// A parameter that gets nothing here is undefined, which a typed variable cannot be.
+		for (const p of fn.params.slice(e.arguments.length))
+			if (p.type === 'Identifier' && p.optional) p.typeAnnotation = null;
 		const f = new InlineCallback(this.x, fn, []);
 		const args = e.arguments.map((a) => this.x.text(a as B.Expression));
 		const r = value ? this.x.temp('result', f.resultType) : null;

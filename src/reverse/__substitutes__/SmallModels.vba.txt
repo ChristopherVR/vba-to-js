@@ -68,8 +68,8 @@
 ' warning substitute 60:4 every is a loop over the array, with the callback written in place
 ' warning substitute 61:5 every is a loop over the array, with the callback written in place
 ' warning substitute 63:13 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
-' warning substitute 63:70 A member of a class instance by name is CallByName
-' warning substitute 63:78 A member of a class instance by name is CallByName
+' warning substitute 63:70 A member of a class instance by name is found while the program runs
+' warning substitute 63:78 A member of a class instance by name is found while the program runs
 ' warning substitute 83:2 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 86:33 An assignment used as a value is written as a statement before this one
 ' warning substitute 86:37 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
@@ -428,9 +428,9 @@ Friend Function TsLambdaallok(ByVal r As Object) As Boolean
             TsSupport.LetAny w, TsSupport.DictGet(c, TsSupport.ToText(k))
             Dim choice As Variant
             If TsSupport.TypeOfValue(w) = "function" Then
-                TsSupport.LetAny choice, w.Apply(CallByName(r, k, VbGet))
+                TsSupport.LetAny choice, w.Apply(TsSupport.GetMember(r, k))
             Else
-                choice = TsSupport.SameValue(CallByName(r, k, VbGet), w)
+                choice = TsSupport.SameValue(TsSupport.GetMember(r, k), w)
             End If
             TsSupport.LetAny result2, choice
             If Not TsSupport.IsTruthy(result2) Then

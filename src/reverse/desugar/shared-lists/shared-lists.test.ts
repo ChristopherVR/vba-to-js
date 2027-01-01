@@ -67,4 +67,18 @@ export function main(): void {
 		expect(errors).toEqual([]);
 		expect(new Set(names).size).toBe(names.length);
 	});
+
+	it('shares a list that a method called later adds to, whatever other classes call their fields', () => {
+		const { text, errors } =
+			write(`class Stack { private a: number[] = []; push(x: number): number { return this.a.push(x); } peek(): number { return this.a[0]!; } }
+class Log { constructor(private a: string[]) {} say(s: string): void { this.a.push(s); } }
+export function main(): void {
+	const out: string[] = []; const log = new Log(out);
+	const later: (() => void)[] = []; later.push(() => log.say('x')); later[0]!();
+	const s = new Stack(); s.push(1); console.log(out.length, s.peek());
+}`);
+		expect(errors).toEqual([]);
+		expect(text).toMatch(/Dim out As SharedList/);
+		expect(text).toMatch(/Dim s As Stack/);
+	});
 });

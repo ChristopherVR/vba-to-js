@@ -19,7 +19,7 @@
 ' warning substitute 42:12 VBA's New takes no arguments: TsSupport.NewOClass makes the OClass and calls its Init3
 ' warning substitute 44:16 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 53:2 A store into a member of a class instance by name is CallByName
-' warning substitute 54:9 A member of a class instance by name is CallByName
+' warning substitute 54:9 A member of a class instance by name is found while the program runs
 ' warning substitute 1:1 A VBA class is a module of its own: OClass is written as a class module beside this one
 ' warning substitute 6:15 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 18:14 A parameter property is a field, set by the constructor
@@ -91,7 +91,7 @@ Public Function dyn() As String
     Dim g As String
     g = Array(f, "total")(0)
     CallByName b, g, VbLet, "z"
-    out = out & TsSupport.ToText(CallByName(b, g, VbGet))
+    out = out & TsSupport.ToText(TsSupport.GetMember(b, g))
     dyn = out
 End Function
 
@@ -259,6 +259,15 @@ Attribute VB_Name = "TsSupport"
 ' Procedures the reverse translator's substitutes call (vba-to-js).
 Option Explicit
 Private shownDepth As Long
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
 
 ' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
 Public Function NewObject(ParamArray pairs() As Variant) As Object
@@ -585,6 +594,44 @@ Private Function OwnName(ByVal name As String) As String
         Case "call": OwnName = "callValue"
         Case Else: OwnName = name
     End Select
+End Function
+
+' A member of an object of a class: Empty where the class has none of that name.
+Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Variant
+    Dim number As Long
+    Dim source As String
+    Dim text As String
+    On Error Resume Next
+    LetAny ReadProperty, CallByName(value, name, VbGet)
+    number = Err.Number
+    source = Err.Source
+    text = Err.Description
+    On Error GoTo 0
+    If number <> 0 And number <> 438 Then Err.Raise number, source, text
+End Function
+
+' value.name where the kind of the value is not known: Empty for a key that is not there.
+Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Variant
+    Dim out As Variant
+    If IsObject(value) Then
+        If value Is Nothing Then Err.Raise 91
+        If IsRecord(value) Then
+            If name = "size" And Not value.Exists(name) Then out = value.Count Else LetAny out, DictGet(value, name)
+        Else
+            LetAny out, ReadProperty(value, OwnName(name))
+        End If
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        Err.Raise 91
+    ElseIf name = "length" Then
+        If IsArray(value) Then out = ArrayLength(value) Else If VarType(value) = vbString Then out = Len(value)
+    ElseIf Len(name) > 0 And Not name Like "*[!0-9]*" Then
+        If IsArray(value) Then
+            If CDbl(name) < ArrayLength(value) Then LetAny out, value(LBound(value) + name)
+        ElseIf VarType(value) = vbString Then
+            If CDbl(name) < Len(value) Then out = Mid$(value, name + 1, 1)
+        End If
+    End If
+    If IsObject(out) Then Set GetMember = out Else GetMember = out
 End Function
 
 ' The number of items of an array (0 for one without bounds yet).

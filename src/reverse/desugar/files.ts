@@ -35,6 +35,8 @@ export class Project {
 
 	/** The class that arrays with two names live in, when the program has one. */
 	listClass: string | null = null;
+	/** Whether a function that is kept changes an array that something else holds too. */
+	changesLater = false;
 
 	classes(): ClassPlace[] {
 		return this.files.flatMap((file) =>

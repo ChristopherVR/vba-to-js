@@ -59,6 +59,9 @@ const SHARED = new Set(
 const isShared = (e: B.Node): boolean =>
 	e.type === 'MemberExpression' && SHARED.has((e.property as B.Identifier).name);
 
+const isMethodCall = (e: B.Node): e is B.CallExpression =>
+	e.type === 'CallExpression' && e.callee.type === 'MemberExpression';
+
 const saysVoid = (m: B.TSMethodSignature): boolean =>
 	m.typeAnnotation?.typeAnnotation.type === 'TSVoidKeyword';
 
@@ -124,6 +127,12 @@ export function emptyResults(project: Project): void {
 		e.type === 'CallExpression' && isSub(target(e), depth);
 	for (const { program } of project.files)
 		rewrite(program, (n, parent, key) => {
+			// `() => this.tick()` is a Sub too.
+			if (n.type === 'ArrowFunctionExpression' && isMethodCall(n.body) && isEmpty(n.body, 0)) {
+				n.body = { ...block([run(n.body)]), loc: n.body.loc ?? null };
+				n.expression = false;
+				return undefined;
+			}
 			if (n.type === 'ReturnStatement' && n.argument && isEmpty(n.argument, 0))
 				return alone(n.argument, n);
 			if (n.type !== 'CallExpression' || !TAKES.test((parent as B.Node).type)) return undefined;

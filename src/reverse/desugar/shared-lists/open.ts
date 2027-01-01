@@ -2,7 +2,8 @@
 // `for (const x of list.items)`, so that every later pass sees an array.
 import type * as B from '@babel/types';
 import { plain } from '../../array-changes';
-import { find, id } from '../rewrite';
+import { find, id, keyName } from '../rewrite';
+import { keyword, listOf, support } from '../support-call';
 import { FIELD } from './field';
 
 /** The part of the static types that says which class an expression is of. */
@@ -15,6 +16,18 @@ type Member = B.MemberExpression | B.OptionalMemberExpression;
 
 /** Functions of TypeScript that walk what they are given first. */
 const WALK = /^(?:Array\.from|Promise\.all|Object\.fromEntries)$/;
+
+/** Methods that only an array has, which walk it here. */
+const ONLY_LISTS =
+	/^(?:map|filter|some|every|find|findIndex|findLast|findLastIndex|reduce|reduceRight|flatMap)$/;
+
+/** `xs.filter(f)`, which is an array whatever `xs` is. */
+const isMade = (e: B.Node): boolean =>
+	e.type === 'CallExpression' &&
+	e.callee.type === 'MemberExpression' &&
+	/^(?:map|filter|flatMap|slice|concat|sort|reverse|flat|splice|split|toSorted|toReversed)$/.test(
+		keyName({ key: e.callee.property } as unknown as B.Node) ?? '',
+	);
 
 export function openLists(programs: readonly B.Program[], types: Classes, name: string): void {
 	const isList = (e: B.Node): boolean =>
@@ -29,10 +42,30 @@ export function openLists(programs: readonly B.Program[], types: Classes, name: 
 			loc: e.loc,
 		}) as unknown as B.Expression;
 	const changes: (() => void)[] = [];
+	const own = new Set(
+		programs.flatMap((p) =>
+			find(p, (n): n is B.Node => /^(?:Class|Object)Method$/.test(n.type)).map(keyName),
+		),
+	);
+	/** `todos.map(f)` of a value that nothing says the type of: it may be such a list. */
+	const isOpen = (m: Member): boolean =>
+		!m.computed &&
+		m.property.type === 'Identifier' &&
+		ONLY_LISTS.test(m.property.name) &&
+		!own.has(m.property.name) &&
+		!isList(m.object) &&
+		!isMade(plain(m.object)) &&
+		!types.of(plain(m.object));
 	for (const program of programs)
 		for (const n of find(program, (_): _ is B.Node => true)) {
 			if (n.type === 'MemberExpression' || n.type === 'OptionalMemberExpression') {
 				const m: Member = n;
+				if (m.type === 'MemberExpression' && isOpen(m)) {
+					changes.push(() => {
+						m.object = support('ItemsOf', [m.object], listOf(keyword('Any')));
+					});
+					continue;
+				}
 				if (isField(m) || !isList(m.object)) continue;
 				const optional = m.type === 'OptionalMemberExpression' && m.optional;
 				changes.push(() => {

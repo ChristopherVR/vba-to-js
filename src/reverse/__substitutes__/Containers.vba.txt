@@ -107,7 +107,7 @@ Public Sub main()
     For i2 = LBound(items) To UBound(items)
         Dim p As Double
         p = items(i2)
-        Call h.push(TsSupport.NewObject("p", p, "n", "t" & p))
+        h.push TsSupport.NewObject("p", p, "n", "t" & p)
     Next
     Dim out As Variant
     out = Array()
