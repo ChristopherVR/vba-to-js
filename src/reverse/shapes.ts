@@ -42,11 +42,19 @@ const isDouble = (t: VbaType | null): boolean => t?.name === 'Double' && !t.list
 export const maybe = (t: VbaType | null): VbaType | null =>
 	t?.object && !t.list && !t.missing ? { ...t, missing: true } : t;
 
+/** What a field that may be left out gives: a number or a text that need not be there. */
+const leftOut = (t: VbaType | null): VbaType | null =>
+	!t || t.object || t.list || t.array || t.dict || t.name === 'Variant' || t.missing
+		? maybe(t)
+		: { ...t, missing: true };
+
 const allowsNothing = (t: B.Node | null | undefined): boolean =>
 	t?.type === 'TSParenthesizedType'
 		? allowsNothing(t.typeAnnotation)
 		: t?.type === 'TSUnionType' &&
 			t.types.some((x) => x.type === 'TSUndefinedKeyword' || x.type === 'TSNullKeyword');
+
+type Member = B.TSPropertySignature | B.TSMethodSignature | B.TSIndexSignature;
 
 /** `{ a: number; b?: Inner; [key: string]: T }`. */
 export function membersShape(
@@ -54,21 +62,24 @@ export function membersShape(
 	bases: readonly (() => VbaType | null)[],
 	read: (t: B.TSType | null | undefined) => VbaType | null,
 ): Shape {
-	const fields = new Map<string, B.TSPropertySignature>();
+	const fields = new Map<string, B.TSPropertySignature | B.TSMethodSignature>();
 	let index: B.TSIndexSignature | null = null;
 	for (const m of members) {
 		if (m.type === 'TSIndexSignature') index = m;
-		if (m.type !== 'TSPropertySignature') continue;
+		if (m.type !== 'TSPropertySignature' && m.type !== 'TSMethodSignature') continue;
 		const name = keyOf(m.key, m.computed);
 		if (name !== null) fields.set(name, m);
 	}
 	const inherited = (): Shape[] => bases.flatMap((b) => b()?.shape ?? []);
-	const typeOf = (m: B.TSPropertySignature | B.TSIndexSignature): VbaType | null => {
+	const typeOf = (m: Member): VbaType | null => {
+		if (m.type === 'TSMethodSignature')
+			return read({ ...m, type: 'TSFunctionType' } as unknown as B.TSFunctionType);
 		const said = m.typeAnnotation?.typeAnnotation as B.TSType | undefined;
 		const t = said ? part(read(said)) : null;
 		return allowsNothing(said) ? maybe(t) : t;
 	};
-	const holdsPlain = (m: B.TSPropertySignature | B.TSIndexSignature): boolean =>
+	const holdsPlain = (m: Member): boolean =>
+		m.type !== 'TSMethodSignature' &&
 		isPlainValue(read(m.typeAnnotation?.typeAnnotation as B.TSType | undefined));
 	return {
 		get names() {
@@ -210,7 +221,7 @@ export function itemOf(t: VbaType, index: B.Node): VbaType | null {
 /** What `object.name` or `object[key]` of a record gives. */
 export function fieldOf(t: VbaType, name: string | null): Field | undefined {
 	const known = name === null ? undefined : t.shape?.field(name);
-	if (known) return known.optional ? { type: maybe(known.type), optional: true } : known;
+	if (known) return known.optional ? { type: leftOut(known.type), optional: true } : known;
 	return t.shape?.item && { type: maybe(t.shape.item()), optional: true };
 }
 

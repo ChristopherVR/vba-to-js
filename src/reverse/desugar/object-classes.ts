@@ -119,7 +119,7 @@ export class ObjectClasses {
 			return null;
 		}
 		const context = this.context(o, around);
-		const contract = this.contract(context);
+		const contracts = [...new Set(this.contracts(context))];
 		const declares = methodNames(this.project, context);
 		if (context && !declares) {
 			// A Dictionary, as its type says: a method that needs no `this` is a function it holds.
@@ -153,7 +153,15 @@ export class ObjectClasses {
 			parent?.type === 'VariableDeclarator';
 		if (itself) replace(methods, itself.uses, () => self());
 		else if (own && isConst && !fn) replace(methods, named(methods, own.name), () => self());
-		return this.declare(o, methods, own, uses, fn, contract?.id.name ?? null, owner);
+		return this.declare(
+			o,
+			methods,
+			own,
+			uses,
+			fn,
+			contracts.map((d) => d.id.name),
+			owner,
+		);
 	}
 
 	/** Arrows that mean the `this` around the literal: the object holds that one in a field. */
@@ -244,13 +252,15 @@ export class ObjectClasses {
 		return isOpen && !this.chosen ? (fittingType(this.project, o) ?? said) : said;
 	}
 
-	/** The interface with methods or accessors a type names, which VBA writes as a class to implement. */
-	private contract(t: B.TSType | null): B.TSInterfaceDeclaration | null {
-		const d =
-			t?.type === 'TSTypeReference' && t.typeName.type === 'Identifier'
-				? interfaceNamed(this.project, t.typeName.name)
-				: null;
-		return d && isActing(d.body) ? d : null;
+	/** The interfaces with methods or accessors a type names, which VBA writes as classes to implement. */
+	private contracts(t: B.TSType | null, depth = 0): B.TSInterfaceDeclaration[] {
+		// `Plugin & { total(): number }`, and an alias of it.
+		if (t?.type === 'TSIntersectionType') return t.types.flatMap((x) => this.contracts(x, depth));
+		if (t?.type !== 'TSTypeReference' || t.typeName.type !== 'Identifier' || depth > 9) return [];
+		const d = interfaceNamed(this.project, t.typeName.name);
+		if (d) return isActing(d.body) ? [d] : [];
+		const alias = this.project.aliasNamed(t.typeName.name);
+		return alias?.type === 'TSIntersectionType' ? this.contracts(alias, depth + 1) : [];
 	}
 
 	private declare(
@@ -259,10 +269,10 @@ export class ObjectClasses {
 		own: B.Identifier | null,
 		{ used, analysis }: { used: Uses; analysis: CaptureAnalysis | null },
 		fn: B.Function | null,
-		contract: string | null,
+		contracts: readonly string[],
 		owner: Owner | null,
 	): B.Expression {
-		const base = own?.name ?? contract ?? 'Object';
+		const base = own?.name ?? contracts[0] ?? 'Object';
 		const { names } = this.project;
 		const name = names.fresh(`${base.charAt(0).toUpperCase()}${base.slice(1)}Class`);
 		const params: B.Identifier[] = [];
@@ -330,8 +340,11 @@ export class ObjectClasses {
 			id: id(name),
 			superClass: null,
 			body: { type: 'ClassBody', body, ofLiteral: partsOf(o) },
-			...(contract && {
-				implements: [{ type: 'TSExpressionWithTypeArguments', expression: id(contract) }],
+			...(contracts.length && {
+				implements: contracts.map((c) => ({
+					type: 'TSExpressionWithTypeArguments',
+					expression: id(c),
+				})),
 			}),
 		} as unknown as B.ClassDeclaration);
 		return {

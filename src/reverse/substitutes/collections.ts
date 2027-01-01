@@ -373,6 +373,7 @@ export class CollectionWriter {
 			if (name === 'entries')
 				return from?.dict ? listType(tupleType([typeNamed('String'), valuesOf(from)])) : listType();
 			if (name === 'assign') {
+				if (from?.callable) return this.x.ctx.program.statics.of(e);
 				const cls = of && ownerOf(this.x, of);
 				return cls
 					? { ...typeNamed(cls.name), object: true }

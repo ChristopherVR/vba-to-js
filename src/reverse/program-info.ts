@@ -505,10 +505,13 @@ export class ProgramInfo implements TypeNames {
 			cls: null,
 		};
 		const splits = this.splits(source, classes, interfaces, common);
-		// A file of classes alone gives only their modules.
+		// A file of classes alone gives only their modules; VBA has nothing for the types beside them.
+		const isNothing = handwritten
+			? /^(?:ImportDeclaration|EmptyStatement|TSInterfaceDeclaration|TSTypeAliasDeclaration)$/
+			: /^(?:ImportDeclaration|EmptyStatement)$/;
 		const hasOwn = body.some((s) => {
 			const d = declarationOf(s);
-			return d.type !== 'ImportDeclaration' && d.type !== 'EmptyStatement' && !split.has(d);
+			return !isNothing.test(d.type) && !split.has(d);
 		});
 		return hasOwn || splits.length === 0 ? [own, ...splits] : splits;
 	}

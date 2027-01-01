@@ -4,6 +4,7 @@ import { isDeclaredVariant } from '../order/declared-variant';
 import type { AssignmentStatement, Expression } from 'vba-interpreter/lang';
 import {
 	basicAssignment,
+	scalarType,
 	VARIANT,
 	type ObjectType,
 	type StaticType,
@@ -278,6 +279,11 @@ export class AssignTranslator {
 			const hook = hooked(this.x, b.symbol, this.x.expr(s.value));
 			return [stmt(assign(this.x.variable(b.symbol), hook), s)];
 		}
+		if (this.isErr(target) && s.assignment === 'Let') {
+			// `Err = 11` sets its default member.
+			const value = this.storedValue(s, scalarType('Long'));
+			return [stmt(call(this.x.helper('vbLetDefault'), [this.x.helper('Err'), value]), s)];
+		}
 		if (target.kind === 'CallOrIndex') return this.indexed.store(s, target);
 		if (target.kind === 'DictionaryAccess') return this.indexed.dictionary(s, target);
 		const t = this.x.typeOf(target);
@@ -342,6 +348,13 @@ export class AssignTranslator {
 	private stored(s: AssignmentStatement, out: Expr): Expr {
 		if (s.assignment === 'Set') this.ctx.waits?.sets.add(out);
 		return out;
+	}
+
+	/** `Err`, or `Err()`. */
+	private isErr(e: Expression): boolean {
+		if (e.kind === 'CallOrIndex') return e.args.length === 0 && this.isErr(e.target);
+		const b = this.ctx.bound.binding(e);
+		return b?.kind === 'libraryObject' && b.entry.name === 'Err';
 	}
 
 	letDefault(s: AssignmentStatement, target: Expr, type: ObjectType, publicField = false): Stmt[] {

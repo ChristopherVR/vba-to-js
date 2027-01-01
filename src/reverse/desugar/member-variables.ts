@@ -6,7 +6,6 @@ import { namesOf } from '../exports-file';
 import { declared, type HandFile, type Project } from './files';
 import { NameIndex, nameOf } from './name-index';
 import { exported, find, id, isFunction, rewrite, variable } from './rewrite';
-import { spanOf } from '../source';
 import { Bindings, type Binding } from './steps/bindings';
 
 type Members = Map<string, string>;
@@ -88,42 +87,6 @@ class MemberVariables extends NameIndex {
 			this.lists(file);
 		});
 		if (this.of.size) for (const file of this.project.files) this.uses(file);
-		for (const file of this.project.files) this.report(file);
-	}
-
-	/** What is left of them: a function made more than once, or handed on with its properties. */
-	private report({ program, bag }: HandFile): void {
-		const lost = (b: Binding): string =>
-			`${b.name} is a function with properties of its own, which VBA has no form for`;
-		const members = find(
-			program,
-			(n): n is B.MemberExpression => n.type === 'MemberExpression' && !n.computed,
-		);
-		for (const n of find(
-			program,
-			(x): x is B.AssignmentExpression => x.type === 'AssignmentExpression',
-		)) {
-			const b = n.left.type === 'MemberExpression' ? this.binding(n.left.object) : null;
-			if (b && this.holdsFunction(b))
-				bag.error(
-					'subset',
-					`${lost(b)} where the function is made again or given to something else: keep them in an object or a class`,
-					spanOf(n),
-				);
-		}
-		for (const [b, names] of this.of) {
-			const isCalled = (u: Binding['uses'][number]): boolean =>
-				(u.parent as B.CallExpression).callee === u.id ||
-				(u.parent as B.MemberExpression).object === u.id;
-			if (!this.holdsFunction(b) || this.usesOf(b).every(isCalled)) continue;
-			const read = members.find((m) => names.has(nameOf(m.property) ?? ''));
-			if (read)
-				bag.warning(
-					'subset',
-					`${lost(b)} where another name stands for the function: if this is one of them, write ${b.name}.${nameOf(read.property)}`,
-					spanOf(read),
-				);
-		}
 	}
 
 	/** Every list of statements that may give a function a property. */
@@ -148,7 +111,7 @@ class MemberVariables extends NameIndex {
 			/^(?:Optional)?(?:Member|Call)Expression$/.test(u.parent.type) &&
 			((u.parent as B.CallExpression).callee === u.id ||
 				(u.parent as B.MemberExpression).object === u.id);
-		return isTop || b.uses.every(isPlain) ? b : null;
+		return this.usesOf(b).every(isPlain) ? b : null;
 	}
 
 	private holdsFunction(b: Binding): boolean {

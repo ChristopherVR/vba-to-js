@@ -68,6 +68,8 @@ export function predeclared<T extends object>(ctor: new () => T): T {
 
 /** VBA's `Err` object. */
 export const Err = {
+	/** What `TypeName(Err)` gives. */
+	constructor: { name: 'ErrObject' },
 	frame: (): ErrorFrame => new ErrorFrame(),
 	get Number(): number {
 		return session().err.number;

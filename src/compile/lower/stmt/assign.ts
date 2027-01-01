@@ -26,6 +26,9 @@ import { foundLast, storeKinds, objectLast } from '../expr/receiver';
 import type { Lowering } from '../lowering';
 import type { Lowered } from '../repr';
 
+const isErr = (b: Binding | null | undefined): boolean =>
+	b?.kind === 'libraryObject' && b.entry.name === 'Err';
+
 export class AssignmentLowerer {
 	private readonly props: PropertyStoreLowerer;
 	private readonly values: ValueStoreLowerer;
@@ -176,7 +179,8 @@ export class AssignmentLowerer {
 		}
 		// Err's members are synchronous: their value is read here, never left to a Promise.
 		const value =
-			setValue ?? (b?.kind === 'errMember' ? this.letValue(rhs) : this.L.coerce.toValue(rhs));
+			setValue ??
+			(b?.kind === 'errMember' || isErr(b) ? this.letValue(rhs) : this.L.coerce.toValue(rhs));
 		switch (target.kind) {
 			case 'CallOrIndex':
 				return this.indexed(target, value, set, false, rhs.type);
@@ -574,6 +578,9 @@ export class AssignmentLowerer {
 	private named(target: Expression, b: Binding | null, value: JsExpr, set: boolean): JsStmt[] {
 		if (b?.kind === 'procedure') return this.call(target, target, [], value, set);
 		if (b?.kind === 'dynamic') return [this.values.dynamic(b, null, value, set ? 'set' : 'let')];
+		// `Err = 11` sets its default member.
+		if (isErr(b) && !set)
+			return [exprStmt(rtCall('mlet', rt('errObj'), lit('Number'), array([]), value))];
 		throw new LowerError(`Cannot assign to ${b?.kind ?? 'this name'}`, target.span);
 	}
 }

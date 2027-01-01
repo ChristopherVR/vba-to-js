@@ -216,6 +216,27 @@ Public Function ItemOf(ByVal value As Variant, ByVal key As Variant) As Variant
 	If IsObject(out) Then Set ItemOf = out Else ItemOf = out
 End Function`,
 	),
+	FunctionFields: P(
+		['IsFunction'],
+		`' The properties that a function has of its own (counter.count), as a Dictionary.
+Public Function FunctionFields(ByVal fn As Object) As Object
+	If fn.Fields Is Nothing Then Set fn.Fields = CreateObject("Scripting.Dictionary")
+	Set FunctionFields = fn.Fields
+End Function`,
+	),
+	FunctionWith: P(
+		['FunctionFields'],
+		`' Object.assign(fn, { ... }): the function, with these properties.
+Public Function FunctionWith(ByVal fn As Object, ParamArray given() As Variant) As Object
+	Dim item As Variant, key As Variant
+	For Each item In given
+		For Each key In item.Keys
+			If IsObject(item(key)) Then Set FunctionFields(fn)(key) = item(key) Else FunctionFields(fn)(key) = item(key)
+		Next
+	Next
+	Set FunctionWith = fn
+End Function`,
+	),
 	PlacesOf: P(
 		['IsRecord'],
 		`' The keys of a Map or a Set, or the indexes of an array.

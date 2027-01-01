@@ -4819,3 +4819,370 @@ Private Property Get IBox_V() As Variant: IBox_V = Array("p", "q"): End Property
 --- prints
 1b 1  1 
  4 qp
+=== err_held_and_given_a_number
+--- M standard
+Option Explicit
+Sub Main()
+    Dim e As ErrObject, o As Object
+    Set e = Err
+    e.Number = 9
+    Debug.Print Err; e; e.Description
+    e = 11
+    Debug.Print Err; TypeName(e)
+    Set o = Err
+    o = 7
+    Debug.Print Err; TypeName(o); o.Number
+    Debug.Print TypeName(Err)
+    VBA.Err = 3
+    Debug.Print Err
+    With Err
+        .Number = 4
+        Debug.Print .Number
+        .Clear
+    End With
+    Debug.Print Err
+End Sub
+--- prints
+ 9  9 
+ 11 ErrObject
+ 7 ErrObject 7 
+ErrObject
+ 3 
+ 4 
+ 0 
+=== err_given_a_number
+--- M standard
+Option Explicit
+Private Function F(ByVal n As Long) As Long
+    F = n
+End Function
+Sub Main()
+    Err = 11
+    Debug.Print Err; Err.Number; Err.Description
+    Let Err = F(5) + 1
+    Debug.Print Err; "["; Err.Description; "]"; Err.Source
+    Err.Description = "mine"
+    Err = 0
+    Debug.Print Err; "["; Err.Description; "]"
+    Err = "13"
+    Debug.Print Err + 1; Err.Description
+    On Error Resume Next
+    Err = "zz"
+    Debug.Print Err
+    Err = 99999999999#
+    Debug.Print Err
+    If Err Then Debug.Print "yes"
+    Err = 0
+    If Err = 0 Then Debug.Print "no"
+    Dim v As Variant
+    v = Err: Debug.Print TypeName(v); TypeName(Err)
+    Err() = 7
+    Debug.Print Err
+End Sub
+--- prints
+ 11  11 
+ 6 []
+ 0 [mine]
+ 14 mine
+ 13 
+ 6 
+yes
+no
+LongErrObject
+ 7 
+=== errors_raised_through_levels
+--- M standard
+Option Explicit
+Private depth As Integer
+Private Function Lvl(ByVal n As Integer) As String
+    On Error GoTo h
+    depth = depth + 1
+    If n = 0 Then Err.Raise 1000, "Lvl", "deep"
+    Lvl = "[" & Lvl(n - 1) & "]"
+fin:
+    depth = depth - 1
+    Exit Function
+h:
+    If n = 2 Then Lvl = "caught" & Erl & Err.Description: Resume fin
+    Dim num&, d$: num = Err.Number: d = Err.Description
+    depth = depth - 1
+    On Error GoTo 0
+    Err.Raise num + 1, , d & n
+End Function
+Private Sub Lines(ByVal k As Integer)
+10  On Error GoTo h
+20  Debug.Print 10 \ k
+30  Dim a(3) As Integer
+40  a(k) = 32767
+50  a(k) = a(k) + k
+60  Exit Sub
+h:  Debug.Print "line"; Erl; Err
+    If Err = 6 Then Resume 60
+    k = k + 5
+    Resume Next
+End Sub
+Sub Main()
+    Debug.Print Lvl(4); depth
+    Lines 0: Lines 2
+    On Error Resume Next
+    Debug.Print Lvl(1): Debug.Print Err; Err.Description; depth
+    Err.Clear
+    Dim c As Collection
+    c.Add 1: Debug.Print Err;
+    Set c = New Collection: c.Add 1, "k": c.Add 2, "K": Debug.Print Err; c.Count;
+    c.Remove "zz": Debug.Print Err;
+    c.Remove 5: Debug.Print Err;
+    Debug.Print c("q"); Err
+    Err = 11: Debug.Print Err.Description
+    Error 13: Debug.Print Err; Error$(9)
+End Sub
+--- prints
+[[caught0deep01]] 0 
+line 20  11 
+line 40  9 
+line 50  9 
+ 5 
+line 50  6 
+ 1002 deep01 0 
+ 91  457  1  5  9 Invalid procedure call or argument
+ 13 Subscript out of range
+=== events_that_change_and_cancel
+--- Stock class
+Option Explicit
+Public Event Changing(ByVal Old As Double, ByRef NewP As Double, ByRef Cancel As Boolean)
+Public Event Changed(ByVal P As Double)
+Private mP As Double
+Public Sym As String
+Public Property Get Price() As Double
+    Price = mP
+End Property
+Public Property Let Price(ByVal v As Double)
+    Dim c As Boolean
+    RaiseEvent Changing(mP, v, c)
+    If c Then Err.Raise vbObjectError + 513, TypeName(Me) & "." & Sym, "Rejected " & v
+    mP = v
+    RaiseEvent Changed(v)
+End Property
+--- Watch class
+Option Explicit
+Private WithEvents s As Stock
+Public Hits As Long
+Private mCap As Double
+Public Function Init(x As Stock, Optional ByVal Cap As Double = 100) As Watch
+    Set s = x
+    mCap = Cap
+    Set Init = Me
+End Function
+Private Sub s_Changing(ByVal Old As Double, NewP As Double, Cancel As Boolean)
+    If NewP < 0 Then Cancel = True: Exit Sub
+    If NewP > mCap Then NewP = mCap
+End Sub
+Private Sub s_Changed(ByVal P As Double)
+    Hits = Hits + 1
+    Debug.Print s.Sym & "=" & P
+End Sub
+Private Sub Class_Terminate()
+    Debug.Print "bye"; Hits
+End Sub
+--- M standard
+Option Explicit
+Sub Main()
+    Dim a As New Stock, w(1) As Watch, i As Long
+    a.Sym = "MSFT"
+    Set w(0) = New Watch
+    With w(0).Init(a)
+        a.Price = 50
+        a.Price = 500
+        Debug.Print a.Price, .Hits
+    End With
+    Set w(1) = New Watch
+    w(1).Init a, 10
+    a.Price = 70
+    On Error GoTo bad
+    a.Price = -1
+    Debug.Print "not here"
+more:
+    Set w(0) = Nothing
+    a.Price = a.Price + 1
+    For i = 0 To 1: Debug.Print w(i) Is Nothing;: Next
+    Debug.Print
+    Exit Sub
+bad:
+    Debug.Print Err.Number - vbObjectError; Err.Source; "/"; Err.Description
+    Resume more
+End Sub
+--- prints
+MSFT=50
+MSFT=100
+ 100           2 
+MSFT=10
+MSFT=10
+ 513 Stock.MSFT/Rejected -1
+bye 3 
+MSFT=10
+TrueFalse
+bye 2 
+=== text_compare_module_report
+--- M standard
+Option Explicit
+Option Compare Text
+Private Function Wrap(ByVal s As String, ByVal w As Long) As String()
+    Dim words() As String, i As Long, cur As String, out() As String, n As Long
+    words = Split(s)
+    ReDim out(0)
+    For i = 0 To UBound(words)
+        If Len(cur) + Len(words(i)) + 1 > w And cur <> "" Then
+            ReDim Preserve out(n): out(n) = cur: n = n + 1: cur = vbNullString
+        End If
+        cur = cur & IIf(Len(cur) = 0, "", " ") & words(i)
+    Next
+    ReDim Preserve out(n): out(n) = cur
+    Wrap = out
+End Function
+Private Function Count(ByVal hay As String, needle$) As Integer
+    Dim p&
+    p = InStr(hay, needle)
+    While p
+        Count = Count + 1
+        p = InStr(p + Len(needle), hay, needle)
+    Wend
+End Function
+Sub Main()
+    Dim v, s$, k As Integer
+    s = "The quick brown fox jumps over the lazy dog the end"
+    For Each v In Wrap(s, 14)
+        k = k + 1
+        Debug.Print k & ": [" & v & Space$(14 - Len(v)) & "]"
+    Next v
+    Debug.Print Count(s, "THE"), Replace(s, "THE", "a"), Replace(s, "THE", "a", , 1, vbBinaryCompare) = s
+    Debug.Print StrConv(s, vbProperCase); InStrRev(s, "the"); "ABC" = "abc"; "a" Like "[A-C]"
+    Mid$(s, 5, 5) = "slowish": Debug.Print Left$(s, 20); StrComp("a", "B"); StrComp("a", "B", vbBinaryCompare)
+    Select Case "Hello"
+        Case "a" To "h": Debug.Print "low"
+        Case "HELLO": Debug.Print "same"
+        Case Else: Debug.Print "else"
+    End Select
+    Debug.Print Join(Filter(Array("one", "Two", "twofold"), "TWO"), "+"), UBound(Filter(Array("x"), "y"))
+    LSet s = "ab": Debug.Print Len(s); "|"; RTrim$(s); "|"
+    RSet s = "ab": Debug.Print LTrim$(s); Asc(s); Val(" 1 2e2x"); Val("&HFF"); Hex$(-1); Oct$(64)
+End Sub
+--- prints
+1: [The quick     ]
+2: [brown fox     ]
+3: [jumps over the]
+4: [lazy dog the  ]
+5: [end           ]
+ 3            a quick brown fox jumps over a lazy dog a end           True
+The Quick Brown Fox Jumps Over The Lazy Dog The End 45 TrueTrue
+The slowi brown fox -1  1 
+same
+Two+twofold   -1 
+ 51 |ab|
+ab 32  1200  255 FFFF100
+=== formula_tree_through_interface
+--- INode class
+Option Explicit
+Public Function Eval(ByVal x As Double) As Double
+End Function
+Public Property Get Text() As String
+End Property
+--- NumNode class
+Option Explicit
+Implements INode
+Public V As Double
+Private Function INode_Eval(ByVal x As Double) As Double
+    INode_Eval = V
+End Function
+Private Property Get INode_Text() As String
+    INode_Text = CStr(V)
+End Property
+--- VarNode class
+Option Explicit
+Implements INode
+Private Function INode_Eval(ByVal x As Double) As Double
+    INode_Eval = x
+End Function
+Private Property Get INode_Text() As String
+    INode_Text = "x"
+End Property
+--- BinNode class
+Option Explicit
+Implements INode
+Public L As INode, R As INode, Op As String
+Private Function INode_Eval(ByVal x As Double) As Double
+    Dim a As Double, b As Double
+    a = L.Eval(x): b = R.Eval(x)
+    Select Case Op
+        Case "+": INode_Eval = a + b
+        Case "-": INode_Eval = a - b
+        Case "*": INode_Eval = a * b
+        Case "/": INode_Eval = a / b
+        Case "^": INode_Eval = a ^ b
+    End Select
+End Function
+Private Property Get INode_Text() As String
+    INode_Text = "(" & L.Text & " " & Op & " " & R.Text & ")"
+End Property
+--- M standard
+Option Explicit
+Private src As String, pos As Long
+Private Function Peek() As String
+    Do While Mid$(src, pos, 1) = " ": pos = pos + 1: Loop
+    Peek = Mid$(src, pos, 1)
+End Function
+Private Function Bin(ByVal Op As String, l As INode, r As INode) As INode
+    Dim b As New BinNode
+    b.Op = Op: Set b.L = l: Set b.R = r
+    Set Bin = b
+End Function
+Private Function Expr(Optional ByVal lvl As Integer) As INode
+    Dim l As INode, o As String
+    If lvl = 3 Then Set Expr = Atom: Exit Function
+    Set l = Expr(lvl + 1)
+    o = Peek
+    Do While o <> "" And InStr(Choose(lvl + 1, "+-", "*/", "^"), o) > 0
+        pos = pos + 1
+        Set l = Bin(o, l, Expr(lvl + 1))
+        o = Peek()
+    Loop
+    Set Expr = l
+End Function
+Private Function Atom() As INode
+    Dim n As NumNode, st As Long
+    Select Case Peek
+        Case "(": pos = pos + 1: Set Atom = Expr: If Peek <> ")" Then Err.Raise 5, , "expected )"
+            pos = pos + 1
+        Case "x": pos = pos + 1: Set Atom = New VarNode
+        Case "0" To "9"
+            st = pos
+            Do While Mid$(src, pos, 1) Like "[0-9.]": pos = pos + 1: Loop
+            Set n = New NumNode: n.V = Val(Mid$(src, st, pos - st)): Set Atom = n
+        Case Else: Err.Raise 5, , "bad '" & Peek & "' at " & pos
+    End Select
+End Function
+Private Sub Try(ByVal s As String, ParamArray xs())
+    Dim e As INode, x
+    On Error GoTo h
+    src = s: pos = 1
+    Set e = Expr
+    Debug.Print e.Text; " =>";
+    For Each x In xs: Debug.Print e.Eval(x);: Next
+    Debug.Print TypeName(e); TypeOf e Is BinNode
+    Exit Sub
+h:  Debug.Print "!"; Err.Number; Err.Description
+End Sub
+Sub Main()
+    Try "1 + 2 * x ^ 2 - 4/2", 0, 3, -1.5
+    Try "(1+x)*(x-1)", 5
+    Try "7"
+    Try "(1+2", 1
+    Try "3 + $"
+    Try "1 / (x - 2)", 3, 2
+End Sub
+--- prints
+((1 + (2 * (x ^ 2))) - (4 / 2)) =>-1  17  3.5 BinNodeTrue
+((1 + x) * (x - 1)) => 24 BinNodeTrue
+7 =>NumNodeFalse
+! 5 expected )
+! 5 bad '$' at 5
+(1 / (x - 2)) => 1 ! 11 Division by zero

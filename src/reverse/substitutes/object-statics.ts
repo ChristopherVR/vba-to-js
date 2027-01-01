@@ -45,9 +45,8 @@ export function objectStatic(
 	if (ownerOf(x, first))
 		return x.unsupported(e, `Object.${name} of a class instance has no VBA form: name its members`);
 	if (name === 'assign' && x.kindOf(first)?.callable)
-		return x.unsupported(
-			e,
-			'Object.assign to a function has no VBA form (a function has no properties of its own): keep them in a class or in variables',
+		return atom(
+			`${x.ctx.generated.support.call('FunctionWith')}(${args.map((a) => x.text(a)).join(', ')})`,
 		);
 	// (Written where it is used: what an argument needs ahead of the statement comes once.)
 	const of = (): string => wrap(x.write(first), PREC.atom);
@@ -75,7 +74,9 @@ export function objectStatic(
 			x.ctx.substitute(e, 'Object.assign copies the items of each Dictionary into the first');
 			const target = of();
 			const rest = args.slice(1).map((a) => fieldsAsRecord(x, a) ?? x.text(a));
-			return atom(`${x.ctx.generated.support.call('AssignObject')}(${[target, ...rest].join(', ')})`);
+			return atom(
+				`${x.ctx.generated.support.call('AssignObject')}(${[target, ...rest].join(', ')})`,
+			);
 		}
 		case 'freeze':
 		case 'seal':

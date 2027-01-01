@@ -243,11 +243,7 @@ export class LibraryWriter {
 			return items ? listType(items) : null;
 		}
 		if (isGlobal(this.x, c.object, 'Object')) {
-			if (
-				name === 'fromEntries' ||
-				name === 'create' ||
-				name === 'assign'
-			)
+			if (name === 'fromEntries' || name === 'create' || name === 'assign')
 				return dictType('record');
 			if (name === 'freeze' || name === 'seal')
 				return (e.arguments[0] && this.x.kindOf(e.arguments[0])) ?? dictType('record');

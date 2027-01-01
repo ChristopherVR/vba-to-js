@@ -173,6 +173,11 @@ export class SupportLibrary {
 		return MANY.get(procedure) ?? null;
 	}
 
+	/** Whether a function of the program has properties of its own. */
+	get hasFunctionFields(): boolean {
+		return this.used.has('FunctionFields');
+	}
+
 	private use(procedure: string): void {
 		if (this.used.has(procedure)) return;
 		const p = this.replaced[procedure] ?? PROCEDURES[procedure];

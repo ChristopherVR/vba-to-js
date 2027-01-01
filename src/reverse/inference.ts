@@ -365,6 +365,7 @@ export class TypeInference {
 			const constant = this.x.sub.constantType(e);
 			return constant ?? this.field(object, prop);
 		}
+		if (object?.callable && this.ctx.handwritten) return this.field(object, prop);
 		const constant =
 			this.x.sub.constantType(e) ??
 			this.x.sub.support.memberType(e) ??

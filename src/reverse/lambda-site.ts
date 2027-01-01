@@ -143,6 +143,8 @@ export class LambdaSite {
 			'Public Id As Long',
 			'Public Env As Object',
 		];
+		if (this.ctx.generated.support.hasFunctionFields)
+			out.push("' The properties of the function itself.", 'Public Fields As Object');
 		if (this.ctx.isClass) out.push(`Public Self As ${this.ctx.info.name}`);
 		out.push(
 			...this.calls(

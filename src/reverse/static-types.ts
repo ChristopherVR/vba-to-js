@@ -8,6 +8,7 @@ import { Bindings, patternNames, type Binding } from './desugar/steps/bindings';
 import { ExpectedTypes } from './expected-types';
 import { argumentsOf } from './object-types';
 import {
+	bothShapes,
 	fieldOf,
 	itemOf,
 	iteratedOf,
@@ -237,7 +238,7 @@ export class StaticTypes {
 		const object = this.of(e.object);
 		if (!object) return null;
 		if (e.computed && object.list) return itemOf(object, e.property);
-		if (object.dict === 'record')
+		if (object.dict === 'record' || object.callable)
 			return fieldOf(object, keyOf(e.property, e.computed))?.type ?? null;
 		if (e.computed || e.property.type !== 'Identifier') return null;
 		return this.classOf(object)?.members.get(lower(e.property.name))?.type ?? null;
@@ -260,6 +261,10 @@ export class StaticTypes {
 			if (name === 'values') return listType((from?.dict && valuesOf(from)) || VARIANT);
 			if (name === 'entries' && from?.dict)
 				return listType(tupleType([typeNamed('String'), valuesOf(from)]));
+			if (name === 'assign' && from?.callable) {
+				const given = e.arguments.slice(1).flatMap((a) => this.of(a)?.shape ?? []);
+				return { ...from, shape: bothShapes([...(from.shape ? [from.shape] : []), ...given]) };
+			}
 			return name === 'assign' || name === 'freeze' ? from : null;
 		}
 		if (callee.object.type === 'Identifier' && callee.object.name === 'Array' && name === 'from') {

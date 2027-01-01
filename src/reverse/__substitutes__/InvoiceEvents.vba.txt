@@ -155,7 +155,7 @@ Caught:
 Tried:
     Next
     Debug.Print TsSupport.ShowText(log)
-    Debug.Print TsSupport.DictGet(inv, "notes") & " " & CStr(Weekday(TsSupport.WholeSecond(inv("due")), vbSunday) - 1) & " " & TsSupport.JoinText(inv.Keys, ",")
+    Debug.Print TsSupport.ToText(TsSupport.DictGet(inv, "notes")) & " " & CStr(Weekday(TsSupport.WholeSecond(inv("due")), vbSunday) - 1) & " " & TsSupport.JoinText(inv.Keys, ",")
     Dim mapped2 As Variant
     Dim result2 As String
     Dim i3 As Long

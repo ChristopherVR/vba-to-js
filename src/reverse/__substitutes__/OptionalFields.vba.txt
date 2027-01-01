@@ -1,0 +1,233 @@
+' warning substitute 2:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
+' warning substitute 3:1 A VBA class is a module of its own: K is written as a class module beside this one
+' warning substitute 5:16 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 5:50 VBA's New takes no arguments: TsSupport.NewK makes the K and calls its Init
+' warning substitute 5:77 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 5:93 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 6:3 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 9:9 Destructuring is a temporary and one assignment per part
+' warning substitute 1:1 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 13:17 reduce is a loop over the array, with the callback written in place
+' warning substitute 13:43 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 13:78 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 14:64 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
+' warning substitute 16:12 This type has no single VBA type; the variable is a Variant, which holds any of its values
+' warning substitute 3:58 A parameter property is a field, set by the constructor
+' warning substitute 3:46 VBA's New takes no arguments: the constructor is Init, and new K(...) is a support function that makes the object and calls it
+' ==== OptionalFields.bas
+Attribute VB_Name = "OptionalFields"
+' undefined shown
+Public Sub main()
+    Dim l As Object
+    Set l = TsSupport.NewObject("a", 1, "u", Empty)
+    Dim k As K
+    Set k = TsSupport.NewK()
+    Dim arr As Variant
+    arr = Array(TsSupport.NewObject("a", 2, "u", 1), TsSupport.NewObject("a", 3, "d", 4, "s", "x", "u", Empty, "b", False))
+    Debug.Print TsSupport.ToText(TsSupport.DictGet(l, "d")) & " " & TsSupport.ToText(TsSupport.DictGet(l, "s")) & " " & TsSupport.ToText(TsSupport.DictGet(arr(0), "d")) & " " & TsSupport.ToText(TsSupport.DictGet(arr(1), "d")) & " " & TsSupport.ToText(TsSupport.DictGet(arr(1), "s"))
+    Debug.Print TsSupport.ToText(k.q) & " " & TsSupport.ToText(k.t) & " " & TsSupport.ToText(k.z) & " " & (TsSupport.ToText(TsSupport.DictGet(l, "d")) & " " & TsSupport.ToText(k.z) & " " & TsSupport.ToText(TsSupport.DictGet(arr(0), "s"))) & " " & ("p" & TsSupport.ToText(TsSupport.DictGet(l, "d"))) & " " & (TsSupport.ToText(TsSupport.DictGet(l, "s")) & "q")
+    Debug.Print TsSupport.ToText(TsSupport.DictGet(l, "d")) & " " & Join(Array(TsSupport.DictGet(l, "d"), 1), "-") & " " & TsSupport.ToText(IsEmpty(TsSupport.DictGet(l, "d")))
+    Dim d As Variant
+    d = TsSupport.DictGet(l, "d")
+    Dim subject As Variant
+    Dim value As String
+    subject = TsSupport.DictGet(l, "s")
+    If TsSupport.IsNullish(subject) Then
+        value = "def"
+    Else
+        value = subject
+    End If
+    Dim s As Variant
+    s = value
+    Debug.Print TsSupport.ToText(d) & " " & s
+    Dim item As Variant
+    For Each item In arr
+        Dim a As Variant
+        a = item("a")
+        Dim d2 As Variant
+        d2 = TsSupport.DictGet(item, "d")
+        Debug.Print CStr(a) & " " & TsSupport.ToText(d2)
+    Next
+
+    Debug.Print TsSupport.ToText(l("u")) & " " & TsSupport.ToText(arr(0)("u")) & " " & TsSupport.ToText(TsSupport.DictGet(l, "b")) & " " & TsSupport.ToText(TsSupport.DictGet(arr(1), "b")) & " " & CStr(TsSupport.ToText(arr(1)("u")))
+    Dim result As Variant
+    Dim i As Long
+    result = 0
+    For i = LBound(arr) To UBound(arr)
+        Dim t As Double
+        t = result
+        Dim x As Object
+        Set x = arr(i)
+        Dim subject2 As Variant
+        Dim value2 As Double
+        subject2 = TsSupport.DictGet(x, "d")
+        If TsSupport.IsNullish(subject2) Then
+            value2 = 0
+        Else
+            value2 = subject2
+        End If
+        result = t + value2
+    Next
+    Dim total As Double
+    total = result
+    Dim subject3 As Variant
+    Dim value3 As Double
+    subject3 = TsSupport.DictGet(l, "d")
+    If TsSupport.IsNullish(subject3) Then
+        value3 = 1
+    Else
+        value3 = subject3
+    End If
+    Debug.Print CStr(total) & " " & CStr(value3 * 2) & " " & TsSupport.ToText(TsSupport.DictGet(arr(1), "d") + 1) & " " & CStr(TsSupport.DictGet(arr(1), "d") * 2)
+    If TsSupport.DictGet(arr(1), "d") Then
+        Dim value4 As Variant
+        value4 = Empty
+        Dim part As Variant
+        part = TsSupport.DictGet(arr(1), "s")
+        If Not TsSupport.IsNullish(part) Then
+            value4 = UCase$(part)
+        End If
+        Debug.Print TsSupport.ToText(TsSupport.DictGet(arr(1), "d") + 1) & " " & CStr(Len(TsSupport.DictGet(arr(1), "s"))) & " " & TsSupport.ToText(value4)
+    End If
+    Dim n As Double
+    Dim x2 As Variant
+    For Each x2 In arr
+        If Not IsEmpty(TsSupport.DictGet(x2, "d")) Then
+            n = n + TsSupport.DictGet(x2, "d")
+        End If
+    Next
+    Debug.Print CStr(n)
+    Dim y As Variant
+    y = TsSupport.DictGet(arr(1), "d")
+    If Not IsEmpty(y) And y > 3 Then
+        Debug.Print "y" & " " & CStr(y * 2) & " " & Format$(y, "0.0")
+    End If
+    l("d") = 7
+    Debug.Print TsSupport.ToText(TsSupport.DictGet(l, "d")) & " " & CStr(TsSupport.DictGet(l, "d") * 2)
+    l("s") = "set"
+    Debug.Print TsSupport.ToText(TsSupport.DictGet(l, "s")) & " " & CStr(Len(TsSupport.DictGet(l, "s")))
+    TsSupport.DictDelete l, "d"
+    Debug.Print TsSupport.ToText(TsSupport.DictGet(l, "d"))
+    If TsSupport.IsTruthy(TsSupport.DictGet(l, "s")) Then
+        Dim q As Variant
+        q = TsSupport.DictGet(l, "s")
+        Debug.Print TsSupport.ToText(q) & " " & (TsSupport.ToText(q) & CStr(1)) & " " & CStr(Len(q))
+    End If
+End Sub
+' ==== K.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "K"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public z As Variant
+Public q As Variant
+Public t As Variant
+Public Sub Init(Optional ByVal zValue As Variant)
+    If IsMissing(zValue) Then zValue = Empty
+    TsSupport.LetAny z, zValue
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.
+Public Function DictGet(ByVal d As Object, ByVal key As Variant) As Variant
+    If Not d.Exists(key) Then Exit Function
+    If IsObject(d(key)) Then
+        Set DictGet = d(key)
+    Else
+        DictGet = d(key)
+    End If
+End Function
+
+' Removes a key of a Dictionary (m.delete(k)); whether it was there.
+Public Function DictDelete(ByVal d As Object, ByVal key As Variant) As Boolean
+    If Not d.Exists(key) Then Exit Function
+    d.Remove key
+    DictDelete = True
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' A new K, made with the arguments of its TypeScript constructor (new K(...)).
+Public Function NewK(Optional ByVal a1 As Variant) As K
+    Set NewK = New K
+    NewK.Init a1
+End Function

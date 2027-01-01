@@ -68,6 +68,15 @@ function ownNames(text: string): string[] {
 	return out;
 }
 
+/** What a procedure of the support module declares: a local `str` is not the library's. */
+function locals(text: string): ReadonlySet<string> {
+	const given = [...text.matchAll(/\b(?:ByVal|ByRef|ParamArray)\s+(\w+)/g)].map((m) => m[1]);
+	const held = [...text.matchAll(/^\s*(?:Dim|Static)\s+(.+)$/gm)].flatMap((m) =>
+		(m[1] as string).split(',').map((d) => /^\s*(\w+)/.exec(d)?.[1]),
+	);
+	return new Set([...given, ...held].map((n) => (n ?? '').toLowerCase()));
+}
+
 /** A piece of a module: a procedure, or a line between procedures. */
 interface Piece {
 	readonly text: string;
@@ -133,12 +142,14 @@ export function qualifyLibrary(
 		if (translated.has(m.name)) return withoutMarks(m.code);
 		const list = parsed[i] as Piece[];
 		const shared = new Set(list.flatMap((p) => p.shares));
-		const code = list.map(({ text, own }) =>
-			text.replace(
+		const code = list.map(({ text, own }) => {
+			const local = m.name === support ? locals(text) : null;
+			return text.replace(
 				TOKEN,
 				(token, dot: string | undefined, word: string | undefined, at: number) => {
 					if (!word || dot || word.endsWith(MARK)) return token;
 					const key = word.toLowerCase();
+					if (local?.has(key)) return token;
 					if (!(own.has(key) || shared.has(key) || everywhere.has(key))) return token;
 					if (!isLibraryName(word) && !(key === 'collection' && m.name === support)) return token;
 					const next = text.slice(at + word.length, at + word.length + 2);
@@ -151,8 +162,8 @@ export function qualifyLibrary(
 					if (key === 'error' && /\bOn\s+$/i.test(before)) return token;
 					return `VBA.${word}`;
 				},
-			),
-		);
+			);
+		});
 		return withoutMarks(code.join('\n'));
 	});
 }

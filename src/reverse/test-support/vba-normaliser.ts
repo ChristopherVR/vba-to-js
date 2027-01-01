@@ -118,6 +118,14 @@ class Normaliser {
 			case 'MemberAccess':
 				if (isObj(n.object) && n.object.kind === 'Me')
 					return this.node({ kind: 'Name', name: n.member ?? null }, false);
+				// `VBA.Err` is `Err` (a name of the program that hides one of the library keeps the `VBA.`).
+				if (
+					isObj(n.object) &&
+					n.object.kind === 'Name' &&
+					isObj(n.object.name) &&
+					String(n.object.name.name).toLowerCase() === 'vba'
+				)
+					return this.node({ kind: 'Name', name: n.member ?? null }, false);
 				if (
 					isObj(n.object) &&
 					n.object.kind === 'Name' &&

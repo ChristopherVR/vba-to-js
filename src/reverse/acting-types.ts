@@ -8,8 +8,15 @@ type Body = (B.TSInterfaceBody | B.TSTypeLiteral) & { acts?: true };
 const membersOf = (t: Body): readonly B.TSTypeElement[] =>
 	t.type === 'TSInterfaceBody' ? t.body : t.members;
 
+/** A function with members of its own: `interface Counter { (step: number): number; count: number }`. */
+export const callSignature = (
+	t: B.TSInterfaceBody | B.TSTypeLiteral,
+): B.TSCallSignatureDeclaration | null =>
+	membersOf(t).find((m) => m.type === 'TSCallSignatureDeclaration') ?? null;
+
 export const isActing = (t: B.TSInterfaceBody | B.TSTypeLiteral): boolean =>
-	!!(t as Body).acts || membersOf(t).some((m) => m.type === 'TSMethodSignature');
+	!callSignature(t) &&
+	(!!(t as Body).acts || membersOf(t).some((m) => m.type === 'TSMethodSignature'));
 
 export const markActing = (t: B.TSInterfaceBody | B.TSTypeLiteral): void => {
 	(t as Body).acts = true;

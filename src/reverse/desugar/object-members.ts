@@ -57,6 +57,15 @@ export function bodyOf(
 	t: B.TSType | null,
 ): B.TSInterfaceBody | B.TSTypeLiteral | null {
 	if (t?.type === 'TSTypeLiteral') return t;
+	if (t?.type === 'TSParenthesizedType') return bodyOf(project, t.typeAnnotation);
+	if (t?.type === 'TSIntersectionType') {
+		const all = t.types.map((x) => bodyOf(project, x));
+		if (all.some((b) => !b)) return null;
+		const members = all.flatMap((b) =>
+			b?.type === 'TSInterfaceBody' ? b.body : (b?.members ?? []),
+		);
+		return { type: 'TSTypeLiteral', members } as B.TSTypeLiteral;
+	}
 	if (t?.type !== 'TSTypeReference' || t.typeName.type !== 'Identifier') return null;
 	const { name } = t.typeName;
 	return interfaceNamed(project, name)?.body ?? bodyOf(project, project.aliasNamed(name));

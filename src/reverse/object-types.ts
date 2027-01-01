@@ -87,6 +87,12 @@ export function objectType(t: B.TSType, names: TypeNames, read: Read): VbaType |
 	switch (t.type) {
 		case 'TSIntersectionType': {
 			const all = t.types.map(read);
+			// `((n: number) => number) & { hits: number }`
+			const fn = all.find((p) => p?.callable);
+			if (fn) return { ...fn, shape: bothShapes(all.flatMap((p) => p?.shape ?? [])) };
+			// (An object of a class, whose other members are found when the program runs.)
+			if (all.some((p) => p?.object && !p.dict && !p.list && !p.array))
+				return { ...VARIANT, name: 'Object', object: true };
 			return all.every((p) => p?.dict === 'record')
 				? record(bothShapes(all.flatMap((p) => p?.shape ?? [])))
 				: null;

@@ -108,7 +108,7 @@ Public Sub main()
     For Each path In Array("/home", "/admin/x")
         Dim r As Object
         Set r = pipe.Apply(TsSupport.NewObject("path", path, "log", Array()))
-        Debug.Print CStr(TsSupport.DictGet(r, "status")) & " " & Join(r("log"), "")
+        Debug.Print TsSupport.ToText(TsSupport.DictGet(r, "status")) & " " & Join(r("log"), "")
     Next
 End Sub
 

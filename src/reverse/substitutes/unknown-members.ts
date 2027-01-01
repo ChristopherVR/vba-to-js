@@ -16,6 +16,11 @@ const COLLECTION: ReadonlySet<string> = new Set([
 	...['has', 'get', 'set', 'add', 'delete', 'clear', 'keys', 'values', 'entries', 'forEach'],
 ]);
 
+/** What every function has. */
+const FUNCTION: ReadonlySet<string> = new Set([
+	...['apply', 'bind', 'call', 'constructor', 'length', 'name', 'prototype', 'toString'],
+]);
+
 export class UnknownMembers {
 	constructor(private readonly x: ExpressionWriter) {}
 
@@ -30,10 +35,18 @@ export class UnknownMembers {
 		const key = e.property;
 		if (e.computed ? !this.x.isString(key) : key.type !== 'Identifier') return null;
 		const name = keyOf(key, e.computed);
+		if (this.isFunctionField(e.object, name)) return { object: e.object, key: key as B.Expression };
 		const isKnown = name === 'size' || (name !== null && COLLECTION.has(name));
 		if (name !== null && !isKnown && !this.x.ctx.program.keys.mayBeKey(name)) return null;
 		if (!this.x.types.isUnknown(e.object)) return null;
 		return { object: e.object, key: key as B.Expression };
+	}
+
+	/** `c.count` of a function with properties of its own. */
+	private isFunctionField(object: B.Expression, name: string | null): boolean {
+		if (name === null || FUNCTION.has(name) || !this.x.kindOf(object)?.callable) return false;
+		this.support.call('FunctionFields');
+		return true;
 	}
 
 	private key(key: B.Expression, e: Member): string {
@@ -100,6 +113,7 @@ export class UnknownMembers {
 	/** Whether an object literal may hold a function of that name: else a method is meant. */
 	private mayCall(callee: B.MemberExpression): boolean {
 		const { name } = callee.property as B.Identifier;
+		if (this.x.kindOf(callee.object)?.callable) return true;
 		return COLLECTION.has(name) || this.x.ctx.program.keys.isKey(name);
 	}
 

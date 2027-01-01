@@ -6,7 +6,7 @@
 // function object (`Object` with an `Apply` method), `Promise<T>` is `T`, and a union of literal
 // types is their common type.
 import type * as B from '@babel/types';
-import { isActing } from './acting-types';
+import { callSignature, isActing } from './acting-types';
 import { fixedStringAliasWidth } from '../bridge/fixed-string';
 import { vbaIdentifier } from './own-names';
 import { VBA_TYPE_OF_TS } from '../bridge/types';
@@ -143,6 +143,11 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 	if (t.type === 'TSTypeLiteral') {
 		const bases = ((t as ObjectLiteralType).extends ?? []).map((b) => () => read(b));
 		const shape = membersShape(t.members, bases, read);
+		const called = callSignature(t);
+		if (called) {
+			const fn = read({ ...called, type: 'TSFunctionType' } as unknown as B.TSFunctionType);
+			return { type: fn && { ...fn, shape }, unsupported: false };
+		}
 		return { type: { ...dictType('record'), shape }, unsupported: false };
 	}
 	const object = objectType(t, names, read);
