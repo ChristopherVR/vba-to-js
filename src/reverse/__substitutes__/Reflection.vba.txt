@@ -9,7 +9,7 @@
 ' warning substitute 3:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
 ' warning substitute 4:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
 ' warning substitute 9:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
-' warning substitute 9:70 parseInt is Fix(Val(s)): text that is not a number gives 0 (TypeScript: NaN)
+' warning substitute 9:70 parseInt is TsSupport.ParseInt: text that is not a number gives 0 (TypeScript: NaN)
 ' warning substitute 10:33 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 12:35 k in o is Dictionary.Exists
 ' warning substitute 13:46 k in o is Dictionary.Exists
@@ -38,7 +38,7 @@ Public Sub main()
     If Not initialised Then Initialise
     counter2 = 1
     counter2 = TsSupport.Add(counter2, 2)
-    Debug.Print TsSupport.ShowText(counter2) & " " & TsSupport.ToText(TsSupport.MaxOf(1, 4)) & " " & CStr(Fix(Val("12")))
+    Debug.Print TsSupport.ShowText(counter2) & " " & TsSupport.ToText(TsSupport.MaxOf(1, 4)) & " " & CStr(TsSupport.ParseInt("12"))
     Dim o As Object
     Set o = TsSupport.NewObject("a", 1)
     o("b") = 2
@@ -560,6 +560,39 @@ Public Function Add(ByVal a As Variant, ByVal b As Variant) As Variant
     Else
         Add = ToNumber(a) + ToNumber(b)
     End If
+End Function
+
+' parseInt(value, radix), with Null for NaN: the whole number that the text starts with.
+Public Function LeadingInteger(ByVal value As Variant, Optional ByVal radix As Long = 0) As Variant
+    Dim text As String, digit As Long, minus As Boolean, digits As Boolean, total As Double
+    LeadingInteger = Null
+    If IsNull(value) Or IsEmpty(value) Then Exit Function
+    If VarType(value) <> vbString And IsNumeric(value) Then text = Trim$(Str$(value)) Else text = UCase$(CStr(value))
+    Do While Len(text) > 0 And InStr(" " & vbTab & vbCr & vbLf & ChrW$(160), Left$(text, 1)) > 0
+        text = Mid$(text, 2)
+    Loop
+    minus = Left$(text, 1) = "-"
+    If minus Or Left$(text, 1) = "+" Then text = Mid$(text, 2)
+    If (radix = 0 Or radix = 16) And Left$(text, 2) = "0X" Then
+        text = Mid$(text, 3)
+        radix = 16
+    End If
+    If radix = 0 Then radix = 10
+    Do While Len(text) > 0
+        digit = InStr("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ", Left$(text, 1)) - 1
+        If digit < 0 Or digit >= radix Then Exit Do
+        total = total * radix + digit
+        digits = True
+        text = Mid$(text, 2)
+    Loop
+    If digits Then LeadingInteger = IIf(minus, -total, total)
+End Function
+
+' parseInt(value, radix), with 0 for text that does not start with a number.
+Public Function ParseInt(ByVal value As Variant, Optional ByVal radix As Long = 0) As Double
+    Dim found As Variant
+    found = LeadingInteger(value, radix)
+    If Not IsNull(found) Then ParseInt = found
 End Function
 
 ' The milliseconds from 1970 to a date (d.getTime()); Null for an invalid one.

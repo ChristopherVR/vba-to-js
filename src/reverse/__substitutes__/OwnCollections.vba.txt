@@ -395,7 +395,7 @@ Public Sub Init2(ByRef listGiven As Variant)
 End Sub
 Public Function moveNext() As Boolean
     If position >= TsSupport.ArrayLength(list) Then
-        TsSupport.LetAny current, Empty
+        current = Empty
         moveNext = False
         Exit Function
     End If

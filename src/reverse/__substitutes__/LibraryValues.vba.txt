@@ -17,7 +17,7 @@
 ' warning substitute 17:55 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 19:20 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 1:1 The rest parameter of a function that is a value is one array argument
-' warning substitute 1:1 parseInt is Fix(Val(s)): text that is not a number gives 0 (TypeScript: NaN)
+' warning substitute 1:1 parseInt is TsSupport.ParseInt: text that is not a number gives 0 (TypeScript: NaN)
 ' ==== LibraryValues.bas
 Attribute VB_Name = "LibraryValues"
 ' Functions of the JavaScript library used as values.
@@ -147,7 +147,7 @@ Public Function TsLambdamainLambda2(ByVal value As Double) As Variant
 End Function
 
 Public Function TsLambdamainparse(ByVal value As Variant) As Variant
-    TsLambdamainparse = Fix(Val(value))
+    TsLambdamainparse = TsSupport.ParseInt(value)
 End Function
 
 Public Function TsLambdamainLambda3(ByVal value As Double) As Variant
@@ -609,6 +609,39 @@ Private Function IsNumberText(ByVal text As String) As Boolean
         End If
     Next
     IsNumberText = digits > 0
+End Function
+
+' parseInt(value, radix), with Null for NaN: the whole number that the text starts with.
+Public Function LeadingInteger(ByVal value As Variant, Optional ByVal radix As Long = 0) As Variant
+    Dim text As String, digit As Long, minus As Boolean, digits As Boolean, total As Double
+    LeadingInteger = Null
+    If IsNull(value) Or IsEmpty(value) Then Exit Function
+    If VarType(value) <> vbString And IsNumeric(value) Then text = Trim$(Str$(value)) Else text = UCase$(CStr(value))
+    Do While Len(text) > 0 And InStr(" " & vbTab & vbCr & vbLf & ChrW$(160), Left$(text, 1)) > 0
+        text = Mid$(text, 2)
+    Loop
+    minus = Left$(text, 1) = "-"
+    If minus Or Left$(text, 1) = "+" Then text = Mid$(text, 2)
+    If (radix = 0 Or radix = 16) And Left$(text, 2) = "0X" Then
+        text = Mid$(text, 3)
+        radix = 16
+    End If
+    If radix = 0 Then radix = 10
+    Do While Len(text) > 0
+        digit = InStr("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ", Left$(text, 1)) - 1
+        If digit < 0 Or digit >= radix Then Exit Do
+        total = total * radix + digit
+        digits = True
+        text = Mid$(text, 2)
+    Loop
+    If digits Then LeadingInteger = IIf(minus, -total, total)
+End Function
+
+' parseInt(value, radix), with 0 for text that does not start with a number.
+Public Function ParseInt(ByVal value As Variant, Optional ByVal radix As Long = 0) As Double
+    Dim found As Variant
+    found = LeadingInteger(value, radix)
+    If Not IsNull(found) Then ParseInt = found
 End Function
 
 ' The milliseconds from 1970 to a date (d.getTime()); Null for an invalid one.

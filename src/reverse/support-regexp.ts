@@ -146,12 +146,19 @@ Public Function StrSearch(ByVal str As String, ByVal r As Object) As Long
 	If found.Count = 0 Then StrSearch = -1 Else StrSearch = found(0).FirstIndex
 End Function`,
 	),
+	StrReplaceAny: P(
+		['StrReplaceWith', 'RegExpTemplate'],
+		`' s.replace(r, by), where by is a text or a function.
+Public Function StrReplaceAny(ByVal str As String, ByVal r As Object, ByVal by As Variant) As String
+	If IsObject(by) Then StrReplaceAny = StrReplaceWith(str, r, by, -1) Else StrReplaceAny = r.Replace(str, RegExpTemplate(by))
+End Function`,
+	),
 	StrReplaceWith: P(
 		[],
-		`' s.replace(r, f): each match replaced by what the function gives for its first count arguments:
-' the text matched, its groups, its position and the whole text.
+		`' s.replace(r, f): each match replaced by what the function gives for its first count arguments
+' (all of them for -1): the text matched, its groups, its position and the whole text.
 Public Function StrReplaceWith(ByVal str As String, ByVal r As Object, ByVal f As Object, ByVal count As Long) As String
-	Dim found As Object, one As Object, args(0 To 5) As Variant, at As Long, i As Long, out As String
+	Dim found As Object, one As Object, args(0 To 5) As Variant, given() As Variant, at As Long, i As Long, out As String
 	at = 1
 	Set found = r.Execute(str)
 	For Each one In found
@@ -164,6 +171,15 @@ Public Function StrReplaceWith(ByVal str As String, ByVal r As Object, ByVal f A
 		If i + 1 <= 5 Then args(i + 1) = str
 		out = out & Mid$(str, at, one.FirstIndex + 1 - at)
 		Select Case count
+			Case -1
+				ReDim given(0 To i + 1)
+				given(0) = one.Value
+				given(i) = one.FirstIndex
+				given(i + 1) = str
+				For i = 1 To one.SubMatches.Count
+					given(i) = one.SubMatches(i - 1)
+				Next
+				out = out & f.ApplyAll(given)
 			Case 0: out = out & f.Apply()
 			Case 1: out = out & f.Apply(args(0))
 			Case 2: out = out & f.Apply(args(0), args(1))

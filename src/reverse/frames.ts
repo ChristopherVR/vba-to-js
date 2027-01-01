@@ -58,6 +58,8 @@ export interface ExitFrame {
 	 * puts back the enclosing error handler), or null when no jump may leave it.
 	 */
 	jumpOut(): string[] | null;
+	/** The lines in place of a jump that is made later, once a `finally` has run. */
+	jumpLater?(s: B.BreakStatement | B.ContinueStatement): string[];
 }
 
 /** Where a jump from `frames` to `target` goes, in VBA: an `Exit` statement or a `GoTo`. */

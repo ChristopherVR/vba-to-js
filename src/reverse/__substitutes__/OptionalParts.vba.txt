@@ -71,6 +71,7 @@
 ' warning substitute 8:51 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 4:10 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
 ' warning substitute 1:1 Visual Basic refuses next as the name of something a project declares: it is nextValue
+' warning substitute 1:1 Visual Basic refuses on as the name of something a project declares: it is onValue
 ' ==== OptionalParts.bas
 Attribute VB_Name = "OptionalParts"
 ' Parts of objects that may be missing, null or undefined.
@@ -176,7 +177,7 @@ Public Sub main()
         End If
         Debug.Print TsSupport.ToText(value6)
     End If
-    If IsObject(Empty) Then Set a("data") = Empty Else a("data") = Empty
+    a("data") = Empty
     Dim value8 As Variant
     Dim subject3 As Variant
     Dim value7 As Variant
@@ -819,6 +820,7 @@ End Function
 Private Function OwnName(ByVal name As String) As String
     Select Case name
         Case "next": OwnName = "nextValue"
+        Case "on": OwnName = "onValue"
         Case Else: OwnName = name
     End Select
 End Function
@@ -840,13 +842,23 @@ End Function
 ' A member of an object of a class: Empty where the class has none of that name.
 Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Variant
     Dim number As Long
+    Dim source As String
     Dim text As String
     On Error Resume Next
-    LetAny ReadProperty, CallByName(value, name, VbGet)
+    Select Case name
+        Case "on": LetAny ReadProperty, value.onValue
+        Case "m": LetAny ReadProperty, value.m
+        Case "q": LetAny ReadProperty, value.q
+        Case "b": LetAny ReadProperty, value.b
+        Case "a": LetAny ReadProperty, value.a
+        Case Else
+            LetAny ReadProperty, CallByName(value, name, VbGet)
+    End Select
     number = Err.Number
+    source = Err.Source
     text = Err.Description
     On Error GoTo 0
-    If number <> 0 And number <> 438 Then Err.Raise number, , text
+    If number <> 0 And number <> 438 Then Err.Raise number, source, text
 End Function
 
 ' value.name where the kind of the value is not known: Empty for a key that is not there.

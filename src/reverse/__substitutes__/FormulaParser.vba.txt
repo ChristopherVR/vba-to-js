@@ -69,7 +69,7 @@
 ' warning substitute 75:40 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 75:8 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 81:11 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 87:44 parseFloat is Val: text that is not a number gives 0 (TypeScript: NaN)
+' warning substitute 87:44 parseFloat is TsSupport.ParseFloat: text that is not a number gives 0 (TypeScript: NaN)
 ' warning substitute 87:29 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 89:35 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 98:11 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
@@ -415,7 +415,7 @@ Private Function expr(ByVal min As Double) As Object
         If cur("t") = T_Op Then
             TsSupport.LetAny choice, TsSupport.DictGet(FormulaParser.Parser_prec, op)
         Else
-            TsSupport.LetAny choice, Empty
+            choice = Empty
         End If
         Dim pr
         TsSupport.LetAny pr, choice
@@ -452,7 +452,7 @@ Private Function atom() As Object
     Dim t As Object
     Set t = eat
     If t("t") = T_Num Then
-        Set atom = TsSupport.NewObject("k", "num", "v", Val(t("v")))
+        Set atom = TsSupport.NewObject("k", "num", "v", TsSupport.ParseFloat(t("v")))
         Exit Function
     End If
     If t("t") = T_Id Then
@@ -588,7 +588,7 @@ Public Sub Init5(ByRef listGiven As Variant)
 End Sub
 Public Function moveNext() As Boolean
     If position >= TsSupport.ArrayLength(list) Then
-        TsSupport.LetAny current, Empty
+        current = Empty
         moveNext = False
         Exit Function
     End If
@@ -952,13 +952,26 @@ End Function
 ' A member of an object of a class: Empty where the class has none of that name.
 Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Variant
     Dim number As Long
+    Dim source As String
     Dim text As String
     On Error Resume Next
-    LetAny ReadProperty, CallByName(value, name, VbGet)
+    Select Case name
+        Case "v": LetAny ReadProperty, value.v
+        Case "name": LetAny ReadProperty, value.name
+        Case "e": LetAny ReadProperty, value.e
+        Case "fn": LetAny ReadProperty, value.fn
+        Case "args": LetAny ReadProperty, value.args
+        Case "l": LetAny ReadProperty, value.l
+        Case "r": LetAny ReadProperty, value.r
+        Case "op": LetAny ReadProperty, value.op
+        Case Else
+            LetAny ReadProperty, CallByName(value, name, VbGet)
+    End Select
     number = Err.Number
+    source = Err.Source
     text = Err.Description
     On Error GoTo 0
-    If number <> 0 And number <> 438 Then Err.Raise number, , text
+    If number <> 0 And number <> 438 Then Err.Raise number, source, text
 End Function
 
 ' value.name where the kind of the value is not known: Empty for a key that is not there.
@@ -1256,7 +1269,8 @@ Private Function ErrorHeld(ByVal keep As Boolean, ByRef value As Variant, ByVal 
         heldSource = source
         heldDescription = description
     Else
-        If heldNumber <> 0 And number = heldNumber And source = heldSource And description = heldDescription Then
+        ' (CallByName gives error 440 for each error of what it calls.)
+        If heldNumber <> 0 And (number = 440 Or (number = heldNumber And source = heldSource And description = heldDescription)) Then
             If IsObject(held) Then Set value = held Else value = held
             ErrorHeld = True
         End If
@@ -1342,6 +1356,41 @@ Public Function Add(ByVal a As Variant, ByVal b As Variant) As Variant
     Else
         Add = ToNumber(a) + ToNumber(b)
     End If
+End Function
+
+' parseFloat(value), with Null for NaN: the number that the text starts with.
+Public Function LeadingNumber(ByVal value As Variant) As Variant
+    Dim text As String, i As Long, c As String, digits As Boolean, point As Boolean, power As Boolean
+    LeadingNumber = Null
+    If IsNull(value) Or IsEmpty(value) Then Exit Function
+    If VarType(value) <> vbString And IsNumeric(value) Then text = Trim$(Str$(value)) Else text = CStr(value)
+    Do While Len(text) > 0 And InStr(" " & vbTab & vbCr & vbLf & ChrW$(160), Left$(text, 1)) > 0
+        text = Mid$(text, 2)
+    Loop
+    i = 1
+    If Left$(text, 1) = "-" Or Left$(text, 1) = "+" Then i = 2
+    Do While i <= Len(text)
+        c = Mid$(text, i, 1)
+        If c Like "#" Then
+            digits = True
+        ElseIf c = "." And Not point And Not power Then
+            point = True
+        ElseIf LCase$(c) = "e" And digits And Not power And (Mid$(text, i + 1, 1) Like "#" Or Mid$(text, i + 1, 2) Like "[+-]#") Then
+            power = True
+            i = i + 1
+        Else
+            Exit Do
+        End If
+        i = i + 1
+    Loop
+    If digits Then LeadingNumber = Val(Left$(text, i - 1))
+End Function
+
+' parseFloat(value), with 0 for text that does not start with a number.
+Public Function ParseFloat(ByVal value As Variant) As Double
+    Dim found As Variant
+    found = LeadingNumber(value)
+    If Not IsNull(found) Then ParseFloat = found
 End Function
 
 ' A new TsReferenceError, made with the arguments of its TypeScript constructor (new TsReferenceError(...)).

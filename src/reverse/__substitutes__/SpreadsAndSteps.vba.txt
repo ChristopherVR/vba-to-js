@@ -2094,7 +2094,7 @@ Public Sub Init9(ByRef listGiven As Variant)
 End Sub
 Public Function moveNext() As Boolean
     If position >= TsSupport.ArrayLength(list) Then
-        TsSupport.LetAny current, Empty
+        current = Empty
         moveNext = False
         Exit Function
     End If
@@ -2104,7 +2104,7 @@ Public Function moveNext() As Boolean
 End Function
 Public Function finish() As Boolean
     position = TsSupport.ArrayLength(list)
-    TsSupport.LetAny current, Empty
+    current = Empty
 End Function
 ' ==== SpreadsAndStepsFn.cls
 VERSION 1.0 CLASS
@@ -2363,13 +2363,19 @@ End Function
 ' A member of an object of a class: Empty where the class has none of that name.
 Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Variant
     Dim number As Long
+    Dim source As String
     Dim text As String
     On Error Resume Next
-    LetAny ReadProperty, CallByName(value, name, VbGet)
+    Select Case name
+        Case "k": LetAny ReadProperty, value.k
+        Case Else
+            LetAny ReadProperty, CallByName(value, name, VbGet)
+    End Select
     number = Err.Number
+    source = Err.Source
     text = Err.Description
     On Error GoTo 0
-    If number <> 0 And number <> 438 Then Err.Raise number, , text
+    If number <> 0 And number <> 438 Then Err.Raise number, source, text
 End Function
 
 ' value.name where the kind of the value is not known: Empty for a key that is not there.

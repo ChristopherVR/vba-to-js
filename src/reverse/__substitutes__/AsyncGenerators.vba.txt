@@ -360,14 +360,14 @@ Public Function moveNext() As Boolean
                     moveNext = True
                     Exit Function
                 End If
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
             Case 2
                 i = i + 1
                 at = 1
             Case Else
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
         End Select
@@ -437,14 +437,14 @@ Public Function moveNext() As Boolean
                     moveNext = True
                     Exit Function
                 End If
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
             Case 4
                 position = position + 1
                 at = 3
             Case Else
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
         End Select
@@ -494,11 +494,11 @@ Public Function moveNext() As Boolean
                     moveNext = True
                     Exit Function
                 End If
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
             Case Else
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
         End Select
@@ -546,14 +546,14 @@ Public Function moveNext() As Boolean
                     moveNext = True
                     Exit Function
                 End If
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
             Case 2
                 position = position + 1
                 at = 1
             Case Else
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
         End Select
@@ -602,11 +602,11 @@ Public Function moveNext() As Boolean
                     moveNext = True
                     Exit Function
                 End If
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
             Case Else
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
         End Select
@@ -645,7 +645,7 @@ Public Function moveNext() As Boolean
             state = 0
             moveNext = True
         Case Else
-            TsSupport.LetAny current, Empty
+            current = Empty
             moveNext = False
     End Select
 End Function
@@ -691,14 +691,14 @@ Public Function moveNext() As Boolean
                     moveNext = True
                     Exit Function
                 End If
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
             Case 2
                 i = i + 1
                 at = 1
             Case Else
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
         End Select
@@ -727,7 +727,7 @@ Public Sub Init5(ByRef listGiven As Variant)
 End Sub
 Public Function moveNext() As Boolean
     If position >= TsSupport.ArrayLength(list) Then
-        TsSupport.LetAny current, Empty
+        current = Empty
         moveNext = False
         Exit Function
     End If

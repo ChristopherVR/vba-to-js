@@ -303,13 +303,13 @@ Public Function moveNext() As Boolean
     Select Case at
         Case 0
             current = "name?"
-            TsSupport.LetAny sent, Empty
+            sent = Empty
             state = 1
             moveNext = True
         Case 1
             TsSupport.LetAny name, sent
             current = "age of " & TsSupport.ToText(name) & "?"
-            TsSupport.LetAny sent, Empty
+            sent = Empty
             state = 2
             moveNext = True
         Case 2
@@ -317,7 +317,7 @@ Public Function moveNext() As Boolean
             current = TsSupport.ToText(name) & " is " & TsSupport.ToText(age)
             moveNext = False
         Case Else
-            TsSupport.LetAny current, Empty
+            current = Empty
             moveNext = False
     End Select
 End Function
@@ -366,7 +366,7 @@ Public Function moveNext() As Boolean
                 Exit Function
             Case 1
                 handler = 0
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
             Case 2
@@ -417,7 +417,7 @@ Public Function moveNext() As Boolean
                 handler = 0
                 Err.Raise vbObjectError + 513, , pending
             Case Else
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
         End Select
@@ -496,7 +496,7 @@ Public Function moveNext() As Boolean
                 TsSupport.LetAny b, TsSupport.ArrayItem(parts2, 1)
                 at = 1
             Case Else
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
         End Select
@@ -544,10 +544,10 @@ Public Function moveNext() As Boolean
             moveNext = True
         Case 2
             Debug.Print "end"
-            TsSupport.LetAny current, Empty
+            current = Empty
             moveNext = False
         Case Else
-            TsSupport.LetAny current, Empty
+            current = Empty
             moveNext = False
     End Select
 End Function
@@ -604,7 +604,7 @@ Public Function moveNext() As Boolean
                 at = 4
             Case 1
                 handler = 0
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
             Case 2
@@ -622,7 +622,7 @@ Public Function moveNext() As Boolean
                     old = i
                     i = i + 1
                     If old >= count Then
-                        TsSupport.LetAny returned, Empty
+                        returned = Empty
                         after = 5
                         handler = 0
                         at = 3
@@ -655,7 +655,7 @@ Public Function moveNext() As Boolean
                 handler = 0
                 Err.Raise vbObjectError + 513, , pending
             Case Else
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
         End Select
@@ -731,7 +731,7 @@ Public Function moveNext() As Boolean
                 moveNext = True
                 Exit Function
             Case Else
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
         End Select
@@ -767,7 +767,7 @@ Public Sub Init4(ByRef listGiven As Variant)
 End Sub
 Public Function moveNext() As Boolean
     If position >= TsSupport.ArrayLength(list) Then
-        TsSupport.LetAny current, Empty
+        current = Empty
         moveNext = False
         Exit Function
     End If
@@ -777,7 +777,7 @@ Public Function moveNext() As Boolean
 End Function
 Public Function finish() As Boolean
     position = TsSupport.ArrayLength(list)
-    TsSupport.LetAny current, Empty
+    current = Empty
 End Function
 Public Function takeNext(Optional ByVal value As Variant) As IteratorStep
     If IsMissing(value) And TypeName(value) = "Error" Then value = Empty

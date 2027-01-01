@@ -152,10 +152,10 @@ Public Sub main()
 
     Dim cache As Variant
     If TsSupport.IsNullish(cache) Then
-        TsSupport.LetAny cache, "filled"
+        cache = "filled"
     End If
     If TsSupport.IsNullish(cache) Then
-        TsSupport.LetAny cache, "ignored"
+        cache = "ignored"
     End If
     Debug.Print TsSupport.ToText(cache)
     Dim count As Double

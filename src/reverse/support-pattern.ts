@@ -244,10 +244,17 @@ Public Function PatternReplace(ByVal str As String, ByVal r As Object, ByVal tem
 	PatternReplace = out & Mid$(str, at + 1)
 End Function`,
 	),
+	PatternReplaceAny: P(
+		['PatternReplaceWith', 'PatternReplace'],
+		`' s.replace(r, by), where by is a text or a function.
+Public Function PatternReplaceAny(ByVal str As String, ByVal r As Object, ByVal by As Variant) As String
+	If IsObject(by) Then PatternReplaceAny = PatternReplaceWith(str, r, by, -1) Else PatternReplaceAny = PatternReplace(str, r, by)
+End Function`,
+	),
 	PatternReplaceWith: P(
 		['PatternAll', 'PatternMatch', 'ToText'],
-		`' s.replace(r, f): each match replaced by what the function gives for its first count arguments:
-' the text matched, its groups, its position, the whole text and the named groups.
+		`' s.replace(r, f): each match replaced by what the function gives for its first count arguments
+' (all of them for -1): the text matched, its groups, its position, the whole text and the named groups.
 Public Function PatternReplaceWith(ByVal str As String, ByVal r As Object, ByVal f As Object, ByVal count As Long) As String
 	Dim marks As Variant, args() As Variant, at As Long, i As Long, out As String, m As Object, given As Variant
 	If InStr(r("flags"), "g") > 0 Then r("lastIndex") = 0
@@ -261,6 +268,10 @@ Public Function PatternReplaceWith(ByVal str As String, ByVal r As Object, ByVal
 		args(i + 1) = str
 		If m.Exists("groups") Then Set args(i + 2) = m("groups")
 		Select Case count
+			Case -1
+				If m.Exists("groups") Then i = i + 1
+				ReDim Preserve args(0 To i + 1)
+				given = f.ApplyAll(args)
 			Case 0: given = f.Apply()
 			Case 1: given = f.Apply(args(0))
 			Case 2: given = f.Apply(args(0), args(1))

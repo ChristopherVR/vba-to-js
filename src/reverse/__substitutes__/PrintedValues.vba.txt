@@ -456,10 +456,10 @@ Public Function moveNext() As Boolean
             state = 2
             moveNext = True
         Case 2
-            TsSupport.LetAny current, Empty
+            current = Empty
             moveNext = False
         Case Else
-            TsSupport.LetAny current, Empty
+            current = Empty
             moveNext = False
     End Select
 End Function

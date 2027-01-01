@@ -41,11 +41,7 @@ export class NumberReads {
 		if (!value) return null;
 		if (name === 'parse') return support('DateMs', [support('ParseDate', [value])]);
 		if (name === 'Number') return support('NumberOrNull', [value], notNumber());
-		if (radix && !(radix.type === 'NumericLiteral' && radix.value === 10)) return null;
-		return support(
-			'LeadingNumber',
-			[value, { type: 'BooleanLiteral', value: name === 'parseInt' } as B.BooleanLiteral],
-			notNumber(),
-		);
+		if (name === 'parseFloat') return support('LeadingNumber', [value], notNumber());
+		return support('LeadingInteger', radix ? [value, radix] : [value], notNumber());
 	}
 }

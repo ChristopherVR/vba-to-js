@@ -117,7 +117,7 @@ Public Sub main()
         For i5 = LBound(items7) To UBound(items7)
             Dim c As Variant
             TsSupport.LetAny c, items7(i5)
-            TsSupport.LetAny result4, TsSupport.TypeOfValue(c) = "number"
+            result4 = TsSupport.TypeOfValue(c) = "number"
             If TsSupport.IsTruthy(result4) Then TsSupport.ArrayPush kept, items7(i5)
         Next
         result5 = 0

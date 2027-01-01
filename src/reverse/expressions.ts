@@ -22,6 +22,7 @@ import { Substitutes } from './substitutes/index';
 import { bare } from './substitutes/bare';
 import { atom, isCall, numberOut, PREC, stringOut, wrap, type Out } from './syntax';
 import { VARIANT, type VbaType } from './types';
+import { isPlainValue } from './vba-types';
 
 const lower = (s: string): string => s.toLowerCase();
 
@@ -255,6 +256,8 @@ export class ExpressionWriter {
 		const nullable = this.ctx.handwritten && !!this.kindOf(value)?.nullable;
 		if (!missing && !nullable && t && (t.name !== 'Variant' || t.list || t.array || t.big || t.nan))
 			return `${target} = ${text}`;
+		// (`Set x = "text"` does not compile, though it would never run.)
+		if (this.ctx.handwritten && this.isSurelyPlain(value)) return `${target} = ${text}`;
 		// A local declared with a type of its own takes a plain store (LetAny needs a Variant).
 		const as = /^[A-Za-z_]\w*$/.test(target) ? this.proc.declaredAs(target) : undefined;
 		if (as === 'Object' || (as !== undefined && this.ctx.program.classes.has(as.toLowerCase())))
@@ -275,6 +278,14 @@ export class ExpressionWriter {
 			this.before(() => this.st.emit(`${this.ctx.generated.support.call('LetAny')} ${v}, ${text}`));
 		}
 		return `If IsObject(${v}) Then Set ${target} = ${v} Else ${target} = ${v}`;
+	}
+
+	/** Whether a value is text, a number, a boolean or undefined, and never an object or null. */
+	private isSurelyPlain(e: B.Node): boolean {
+		const at = bare(e);
+		if (at.type === 'Identifier' && at.name === 'undefined') return true;
+		const t = this.kindOf(at);
+		return !!t && !t.nul && !t.nullable && !t.missing && !t.nan && isPlainValue(t);
 	}
 
 	/** Whether a value that is an object may be undefined, which is Empty and no object. */

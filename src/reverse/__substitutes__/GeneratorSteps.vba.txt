@@ -315,11 +315,11 @@ Public Function moveNext() As Boolean
                 position = position + 1
                 at = 3
             Case 5
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
             Case Else
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
         End Select
@@ -393,28 +393,28 @@ Public Function moveNext() As Boolean
         Select Case at
             Case 0
                 current = "a"
-                TsSupport.LetAny sent, Empty
+                sent = Empty
                 state = 1
                 moveNext = True
                 Exit Function
             Case 1
                 TsSupport.LetAny kept, sent
                 current = "b"
-                TsSupport.LetAny sent, Empty
+                sent = Empty
                 state = 2
                 moveNext = True
                 Exit Function
             Case 2
                 Debug.Print "sum" & " " & TsSupport.ToText(TsSupport.Add(kept, sent))
                 current = "c"
-                TsSupport.LetAny sent, Empty
+                sent = Empty
                 state = 3
                 moveNext = True
                 Exit Function
             Case 3
                 TsSupport.LetAny kept2, sent
                 current = "d"
-                TsSupport.LetAny sent, Empty
+                sent = Empty
                 state = 4
                 moveNext = True
                 Exit Function
@@ -422,7 +422,7 @@ Public Function moveNext() As Boolean
                 list = Array(kept2, 5, sent)
                 Debug.Print TsSupport.JoinText(list, "+")
                 current = "e"
-                TsSupport.LetAny sent, Empty
+                sent = Empty
                 state = 6
                 moveNext = True
                 Exit Function
@@ -432,20 +432,20 @@ Public Function moveNext() As Boolean
                 t = 10
                 TsSupport.LetAny kept3, t
                 current = "t"
-                TsSupport.LetAny sent, Empty
+                sent = Empty
                 state = 9
                 moveNext = True
                 Exit Function
             Case 6
                 If sent > 3 Then
                     current = "big"
-                    TsSupport.LetAny sent, Empty
+                    sent = Empty
                     state = 7
                     moveNext = True
                     Exit Function
                 End If
                 current = "small"
-                TsSupport.LetAny sent, Empty
+                sent = Empty
                 state = 8
                 moveNext = True
                 Exit Function
@@ -461,7 +461,7 @@ Public Function moveNext() As Boolean
                 at = 10
             Case 10
                 current = "more"
-                TsSupport.LetAny sent, Empty
+                sent = Empty
                 state = 11
                 moveNext = True
                 Exit Function
@@ -470,12 +470,12 @@ Public Function moveNext() As Boolean
                     Debug.Print "again"
                     at = 10
                 Else
-                    TsSupport.LetAny current, Empty
+                    current = Empty
                     moveNext = False
                     Exit Function
                 End If
             Case Else
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
         End Select
@@ -560,7 +560,7 @@ Public Function moveNext() As Boolean
                         Exit Function
                     End If
                 Else
-                    TsSupport.LetAny current, Empty
+                    current = Empty
                     moveNext = False
                     Exit Function
                 End If
@@ -609,7 +609,7 @@ Public Function moveNext() As Boolean
                     at = 8
                 Else
                     If i = 2 Then
-                        TsSupport.LetAny returned, Empty
+                        returned = Empty
                         after2 = 13
                         handler = 4
                         at = 8
@@ -641,7 +641,7 @@ Public Function moveNext() As Boolean
                 handler = 0
                 Err.Raise vbObjectError + 513, , pending
             Case Else
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
         End Select
@@ -828,7 +828,7 @@ Public Function moveNext() As Boolean
                 moveNext = False
                 Exit Function
             Case Else
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
         End Select
@@ -938,11 +938,11 @@ Public Function moveNext() As Boolean
                 at = 1
             Case 1
                 If TsSupport.IsTruthy(more) Then
-                    TsSupport.LetAny thrown, Empty
+                    thrown = Empty
                     handler = 3
                     TsSupport.LetAny kept, inner
                     TsSupport.LetAny current, inner.current
-                    TsSupport.LetAny sent, Empty
+                    sent = Empty
                     state = 4
                     moveNext = True
                     Exit Function
@@ -950,7 +950,7 @@ Public Function moveNext() As Boolean
                 TsSupport.LetAny result, inner.current
                 TsSupport.LetAny n, result
                 current = "seen " & TsSupport.ToText(n)
-                TsSupport.LetAny sent, Empty
+                sent = Empty
                 state = 5
                 moveNext = True
                 Exit Function
@@ -983,7 +983,7 @@ Public Function moveNext() As Boolean
                     at = 7
                 Else
                     current = "k" & k
-                    TsSupport.LetAny sent, Empty
+                    sent = Empty
                     state = 7
                     moveNext = True
                     Exit Function
@@ -1000,7 +1000,7 @@ Public Function moveNext() As Boolean
                 If position < TsSupport.ArrayLength(items) Then
                     TsSupport.LetAny key, items(position)
                     TsSupport.LetAny current, key
-                    TsSupport.LetAny sent, Empty
+                    sent = Empty
                     state = 9
                     moveNext = True
                     Exit Function
@@ -1018,7 +1018,7 @@ Public Function moveNext() As Boolean
                     TsSupport.LetAny name, parts(0)
                     TsSupport.LetAny size, parts(1)
                     current = TsSupport.ToText(name) & TsSupport.ToText(size)
-                    TsSupport.LetAny sent, Empty
+                    sent = Empty
                     state = 11
                     moveNext = True
                     Exit Function
@@ -1033,19 +1033,19 @@ Public Function moveNext() As Boolean
                 If position3 < TsSupport.ArrayLength(items3) Then
                     c = items3(position3)
                     current = c
-                    TsSupport.LetAny sent, Empty
+                    sent = Empty
                     state = 13
                     moveNext = True
                     Exit Function
                 End If
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
             Case 13
                 position3 = position3 + 1
                 at = 12
             Case Else
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
         End Select
@@ -1204,7 +1204,7 @@ Public Function moveNext() As Boolean
                 moveNext = True
                 Exit Function
             Case Else
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
         End Select

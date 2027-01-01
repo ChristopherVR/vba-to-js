@@ -2,6 +2,7 @@
 // `#private` members, generators, local classes and tagged templates, rewritten in the syntax tree
 // before anything reads it. The writers then meet only what they have a VBA form for, and what a
 // pass leaves alone is refused where it is written.
+import { accessorTypes } from './accessor-types';
 import { arrayParameters } from './array-parameters';
 import { arrowResults } from './arrow-results';
 import { localClasses } from './local-classes';
@@ -83,6 +84,7 @@ export function desugar(
 	if (!files.length)
 		return { bases: new Map(), collections: new Map(), errorClass: null, regexps: {} };
 	const project = new Project(files, names);
+	accessorTypes(project);
 	tupleSpreads(project);
 	restMethods(project);
 	const list = unshown === 'none' ? null : sharedLists(project, unshown);

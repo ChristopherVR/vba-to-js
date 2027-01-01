@@ -671,13 +671,20 @@ End Function
 ' A member of an object of a class: Empty where the class has none of that name.
 Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Variant
     Dim number As Long
+    Dim source As String
     Dim text As String
     On Error Resume Next
-    LetAny ReadProperty, CallByName(value, name, VbGet)
+    Select Case name
+        Case "x": LetAny ReadProperty, value.x
+        Case "vx": LetAny ReadProperty, value.vx
+        Case Else
+            LetAny ReadProperty, CallByName(value, name, VbGet)
+    End Select
     number = Err.Number
+    source = Err.Source
     text = Err.Description
     On Error GoTo 0
-    If number <> 0 And number <> 438 Then Err.Raise number, , text
+    If number <> 0 And number <> 438 Then Err.Raise number, source, text
 End Function
 
 ' value.name where the kind of the value is not known: Empty for a key that is not there.
@@ -704,7 +711,11 @@ Public Sub SetMember(ByVal value As Variant, ByVal name As Variant, ByVal item A
     If Not IsObject(value) Then Err.Raise 424
     If value Is Nothing Then Err.Raise 91
     If Not IsRecord(value) Then
-        If IsObject(item) Then CallByName value, OwnName(name), VbSet, item Else CallByName value, OwnName(name), VbLet, item
+        Select Case name
+            Case "x": If IsObject(item) Then Set value.x = item Else value.x = item
+            Case Else
+                If IsObject(item) Then CallByName value, OwnName(name), VbSet, item Else CallByName value, OwnName(name), VbLet, item
+        End Select
     ElseIf IsObject(item) Then
         Set value(name) = item
     Else

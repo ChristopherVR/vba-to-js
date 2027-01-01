@@ -42,8 +42,9 @@ export class Replacements {
 
 	/** `s.replace(r, by)`, with a text or a function; what is known of `r` when it is no plain text. */
 	replace(s: string, r: string, by: B.Expression, regex: PatternFacts | undefined): Out {
-		return this.isCallable(by)
-			? this.withFunction(s, r, by, regex)
+		if (this.isCallable(by)) return this.withFunction(s, r, by, regex);
+		return this.x.types.isUnknown(by)
+			? this.withEither(s, r, by, regex)
 			: this.withText(s, r, by, regex);
 	}
 
@@ -70,6 +71,15 @@ export class Replacements {
 		return atom(`${wrap(atom(r), PREC.atom)}.Replace(${s}, ${given})`);
 	}
 
+	/** A value that is a text or a function, which only shows when it runs. */
+	private withEither(s: string, r: string, by: B.Expression, regex: PatternFacts | undefined): Out {
+		const { own } = this.regexps;
+		if (!own && regex?.groups?.some((g) => g !== null)) return this.regexps.needOwn();
+		this.support.appliesAll = true;
+		const name = own ? 'PatternReplaceAny' : 'StrReplaceAny';
+		return atom(`${this.support.call(name)}(${s}, ${r}, ${this.x.text(by)})`);
+	}
+
 	private withFunction(
 		s: string,
 		r: string,
@@ -91,7 +101,12 @@ export class Replacements {
 			)
 				return this.regexps.needOwn();
 			typeParameters(by, regex?.groups ?? (regex ? undefined : []));
-		} else if (by.type === 'Identifier') count = this.x.sub.lambdas.moduleCallee(by)?.params ?? 1;
+		} else {
+			const known = by.type === 'Identifier' && this.x.sub.lambdas.moduleCallee(by);
+			// Nothing says how many a function takes that is only known when it runs.
+			if (!known) this.support.appliesAll = true;
+			count = known ? known.params : -1;
+		}
 		return this.regexps.run('replaceWith', s, r, this.x.text(by), String(Math.min(count, 6)));
 	}
 }

@@ -563,13 +563,20 @@ End Function
 ' A member of an object of a class: Empty where the class has none of that name.
 Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Variant
     Dim number As Long
+    Dim source As String
     Dim text As String
     On Error Resume Next
-    LetAny ReadProperty, CallByName(value, name, VbGet)
+    Select Case name
+        Case "size": LetAny ReadProperty, value.size
+        Case "q": LetAny ReadProperty, value.q
+        Case Else
+            LetAny ReadProperty, CallByName(value, name, VbGet)
+    End Select
     number = Err.Number
+    source = Err.Source
     text = Err.Description
     On Error GoTo 0
-    If number <> 0 And number <> 438 Then Err.Raise number, , text
+    If number <> 0 And number <> 438 Then Err.Raise number, source, text
 End Function
 
 ' value.name where the kind of the value is not known: Empty for a key that is not there.
@@ -724,15 +731,30 @@ Public Function CallMember(ByVal value As Variant, ByVal name As String, ParamAr
         Set target = GetMember(value, name)
         method = "Apply"
     End If
-    Select Case UBound(args)
-        Case -1: LetAny out, CallByName(target, method, VbMethod)
-        Case 0: LetAny out, CallByName(target, method, VbMethod, args(0))
-        Case 1: LetAny out, CallByName(target, method, VbMethod, args(0), args(1))
-        Case 2: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2))
-        Case 3: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2), args(3))
-        Case 4: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2), args(3), args(4))
-        Case 5: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2), args(3), args(4), args(5))
-        Case Else: Err.Raise 5, , "A call by name takes at most 6 arguments"
+    Select Case method & "/" & (UBound(args) + 1)
+        Case "keys/0": LetAny out, target.keys()
+        Case "Apply/0": LetAny out, target.Apply()
+        Case "Apply/2": LetAny out, target.Apply(args(0), args(1))
+        Case "Apply/1": LetAny out, target.Apply(args(0))
+        Case "values/0": LetAny out, target.values()
+        Case "entries/0": LetAny out, target.entries()
+        Case "set/2": LetAny out, target.setValue(args(0), args(1))
+        Case "delete/1": LetAny out, target.delete(args(0))
+        Case "has/1": LetAny out, target.has(args(0))
+        Case "get/1": LetAny out, target.getValue(args(0))
+        Case "add/1": LetAny out, target.add(args(0))
+        Case "clear/0": LetAny out, target.clear()
+        Case Else
+            Select Case UBound(args)
+                Case -1: LetAny out, CallByName(target, method, VbMethod)
+                Case 0: LetAny out, CallByName(target, method, VbMethod, args(0))
+                Case 1: LetAny out, CallByName(target, method, VbMethod, args(0), args(1))
+                Case 2: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2))
+                Case 3: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2), args(3))
+                Case 4: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2), args(3), args(4))
+                Case 5: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2), args(3), args(4), args(5))
+                Case Else: Err.Raise 5, , "A call by name takes at most 6 arguments"
+            End Select
     End Select
     If IsObject(out) Then Set CallMember = out Else CallMember = out
 End Function

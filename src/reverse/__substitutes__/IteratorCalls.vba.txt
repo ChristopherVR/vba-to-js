@@ -280,7 +280,7 @@ Public Function moveNext() As Boolean
                 at = 1
             Case 1
                 If i >= n Then
-                    TsSupport.LetAny current, Empty
+                    current = Empty
                     moveNext = False
                     Exit Function
                 End If
@@ -292,7 +292,7 @@ Public Function moveNext() As Boolean
                 moveNext = True
                 Exit Function
             Case Else
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
         End Select
@@ -357,7 +357,7 @@ Public Function moveNext() As Boolean
                 Exit Function
             Case 1
                 handler = 0
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
             Case 2
@@ -413,7 +413,7 @@ Public Function moveNext() As Boolean
                 Debug.Print "b"
                 at = after
             Case Else
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
         End Select
@@ -528,7 +528,7 @@ Public Function moveNext() As Boolean
                 at = after
             Case 4
                 If TsSupport.IsTruthy(more) Then
-                    TsSupport.LetAny thrown, Empty
+                    thrown = Empty
                     handler = 6
                     TsSupport.LetAny current, inner2.current
                     state = 7
@@ -574,11 +574,11 @@ Public Function moveNext() As Boolean
                 handler = 0
                 Err.Raise vbObjectError + 513, , pending
             Case 10
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
             Case Else
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
         End Select
@@ -746,7 +746,7 @@ Public Function moveNext() As Boolean
                 handler = 0
                 Err.Raise vbObjectError + 513, , pending
             Case Else
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
         End Select
@@ -824,7 +824,7 @@ Public Sub Init3(ByRef listGiven As Variant)
 End Sub
 Public Function moveNext() As Boolean
     If position >= TsSupport.ArrayLength(list) Then
-        TsSupport.LetAny current, Empty
+        current = Empty
         moveNext = False
         Exit Function
     End If
@@ -834,7 +834,7 @@ Public Function moveNext() As Boolean
 End Function
 Public Function finish() As Boolean
     position = TsSupport.ArrayLength(list)
-    TsSupport.LetAny current, Empty
+    current = Empty
 End Function
 Public Function takeNext() As IteratorStep
     Dim more As Boolean

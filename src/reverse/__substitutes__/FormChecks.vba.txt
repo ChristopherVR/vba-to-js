@@ -191,7 +191,7 @@ Public Function parse(ByVal v As Variant, Optional ByVal at As Variant = "value"
     For i2 = LBound(mapped) To UBound(mapped)
         Dim e As Variant
         TsSupport.LetAny e, mapped(i2)
-        TsSupport.LetAny result2, Not IsEmpty(e)
+        result2 = Not IsEmpty(e)
         If TsSupport.IsTruthy(result2) Then TsSupport.ArrayPush kept, mapped(i2)
     Next
     mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(kept))
@@ -233,7 +233,7 @@ Private Function coerce(ByVal v As Variant) As Variant
     If VarType(v) = vbString Then
         TsSupport.LetAny choice, v
     Else
-        TsSupport.LetAny choice, Empty
+        choice = Empty
     End If
     If IsObject(choice) Then Set coerce = choice Else coerce = choice
 End Function
@@ -275,7 +275,7 @@ Public Function parse(ByVal v As Variant, Optional ByVal at As Variant = "value"
         Exit Function
     End If
     Dim c
-    TsSupport.LetAny c, coerce(v)
+    c = coerce(v)
     If IsEmpty(c) Then
         Set parse = TsSupport.NewObject("errors", Array(TsSupport.ToText(at) & ": wrong type"))
         Exit Function
@@ -300,7 +300,7 @@ Public Function parse(ByVal v As Variant, Optional ByVal at As Variant = "value"
     For i2 = LBound(mapped) To UBound(mapped)
         Dim e As Variant
         TsSupport.LetAny e, mapped(i2)
-        TsSupport.LetAny result2, Not IsEmpty(e)
+        result2 = Not IsEmpty(e)
         If TsSupport.IsTruthy(result2) Then TsSupport.ArrayPush kept, mapped(i2)
     Next
     mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(kept))
@@ -331,7 +331,7 @@ Friend Function TsLambdaminLambda(ByVal env As StrEnv, ByVal s As Variant) As Va
     If TsSupport.GetMember(s, "length") < env.n Then
         choice = "at least " & env.n & " characters"
     Else
-        TsSupport.LetAny choice, Empty
+        choice = Empty
     End If
     If IsObject(choice) Then Set TsLambdaminLambda = choice Else TsLambdaminLambda = choice
 End Function
@@ -340,7 +340,7 @@ Friend Function TsLambdamatchLambda(ByVal env As StrEnv2, ByVal s As Variant) As
     If Not FormChecks.initialised Then FormChecks.Initialise
     Dim choice As Variant
     If env.r.Test(s) Then
-        TsSupport.LetAny choice, Empty
+        choice = Empty
     Else
         TsSupport.LetAny choice, env.m
     End If
@@ -381,7 +381,7 @@ Private Function coerce(ByVal v As Variant) As Variant
     TsSupport.LetAny n, choice
     Dim choice3 As Variant
     If TsSupport.IsNotNumber(n) Then
-        TsSupport.LetAny choice3, Empty
+        choice3 = Empty
     Else
         choice3 = n
     End If
@@ -422,7 +422,7 @@ Public Function parse(ByVal v As Variant, Optional ByVal at As Variant = "value"
         Exit Function
     End If
     Dim c
-    TsSupport.LetAny c, coerce(v)
+    c = coerce(v)
     If IsEmpty(c) Then
         Set parse = TsSupport.NewObject("errors", Array(TsSupport.ToText(at) & ": wrong type"))
         Exit Function
@@ -447,7 +447,7 @@ Public Function parse(ByVal v As Variant, Optional ByVal at As Variant = "value"
     For i2 = LBound(mapped) To UBound(mapped)
         Dim e As Variant
         TsSupport.LetAny e, mapped(i2)
-        TsSupport.LetAny result2, Not IsEmpty(e)
+        result2 = Not IsEmpty(e)
         If TsSupport.IsTruthy(result2) Then TsSupport.ArrayPush kept, mapped(i2)
     Next
     mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(kept))
@@ -483,7 +483,7 @@ Friend Function TsLambdabetweenLambda(ByVal env As NumEnv, ByVal n As Variant) A
     If test2 Then
         choice = "not in " & env.a & ".." & env.b
     Else
-        TsSupport.LetAny choice, Empty
+        choice = Empty
     End If
     If IsObject(choice) Then Set TsLambdabetweenLambda = choice Else TsLambdabetweenLambda = choice
 End Function
@@ -492,7 +492,7 @@ Friend Function TsLambdaintLambda(ByVal n As Variant) As Variant
     If Not FormChecks.initialised Then FormChecks.Initialise
     Dim choice As Variant
     If TsSupport.IsInteger(n) Then
-        TsSupport.LetAny choice, Empty
+        choice = Empty
     Else
         choice = "not whole"
     End If
@@ -528,7 +528,7 @@ Private Function coerce(ByVal v As Variant) As Object
     If test2 Then
         TsSupport.LetAny choice, v
     Else
-        TsSupport.LetAny choice, Empty
+        choice = Empty
     End If
     Set coerce = TsSupport.ObjectOf(choice)
 End Function
@@ -855,13 +855,21 @@ End Function
 ' A member of an object of a class: Empty where the class has none of that name.
 Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Variant
     Dim number As Long
+    Dim source As String
     Dim text As String
     On Error Resume Next
-    LetAny ReadProperty, CallByName(value, name, VbGet)
+    Select Case name
+        Case "length": LetAny ReadProperty, value.length
+        Case "errors": LetAny ReadProperty, value.errors
+        Case "value": LetAny ReadProperty, value.value
+        Case Else
+            LetAny ReadProperty, CallByName(value, name, VbGet)
+    End Select
     number = Err.Number
+    source = Err.Source
     text = Err.Description
     On Error GoTo 0
-    If number <> 0 And number <> 438 Then Err.Raise number, , text
+    If number <> 0 And number <> 438 Then Err.Raise number, source, text
 End Function
 
 ' value.name where the kind of the value is not known: Empty for a key that is not there.

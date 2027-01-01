@@ -45,6 +45,9 @@ export class UnknownMembers {
 		const at = this.lookup(e);
 		if (!at) return null;
 		this.note(e);
+		const name = e.computed ? null : (at.key as B.Identifier).name;
+		// (A method that is read is not called.)
+		if (name !== null && !this.isMethod(name)) this.support.named.read(name);
 		const object = this.x.text(at.object);
 		return atom(`${this.support.call('GetMember')}(${object}, ${this.key(at.key, e)})`);
 	}
@@ -59,6 +62,7 @@ export class UnknownMembers {
 		this.note(e);
 		const object = this.x.text(e.object);
 		const key = this.key(e.property as B.Expression, e);
+		if (!e.computed) this.support.named.store((e.property as B.Identifier).name);
 		return `${this.support.call('SetMember')} ${object}, ${key}, ${value}`;
 	}
 
@@ -85,8 +89,16 @@ export class UnknownMembers {
 			this.key(at.key, callee),
 			...(args.length ? [this.x.calls.args(args, undefined, true)] : []),
 		].join(', ');
+		this.support.named.call((callee.property as B.Identifier).name, args.length);
 		const name = this.support.call('CallMember');
 		return { value: atom(`${name}(${list})`), statement: `${name} ${list}` };
+	}
+
+	/** Whether a class of the program has a method of that name. */
+	private isMethod(name: string): boolean {
+		return [...this.x.ctx.program.classes.values()].some(
+			(c) => c.members.get(name.toLowerCase())?.kind === 'method',
+		);
 	}
 
 	/** Whether an object literal may hold a function of that name: else a method is meant. */

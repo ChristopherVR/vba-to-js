@@ -3,8 +3,8 @@
 ' warning substitute 34:14 Math.round uses a generated VBA helper for finite numbers; JavaScript signed zero is not preserved
 ' warning substitute 34:31 Math.round uses a generated VBA helper for finite numbers; JavaScript signed zero is not preserved
 ' warning substitute 36:3 Number(x) is TsSupport.ToNumber(x), which fails on text that is not a number (TypeScript: NaN)
-' warning substitute 37:3 parseInt is Fix(Val(s)): text that is not a number gives 0 (TypeScript: NaN)
-' warning substitute 38:3 parseFloat is Val: text that is not a number gives 0 (TypeScript: NaN)
+' warning substitute 37:3 parseInt is TsSupport.ParseInt: text that is not a number gives 0 (TypeScript: NaN)
+' warning substitute 38:3 parseFloat is TsSupport.ParseFloat: text that is not a number gives 0 (TypeScript: NaN)
 ' warning substitute 1:1 Visual Basic refuses _ as the name of something a project declares: it is unusedValue
 ' ==== Library.bas
 Attribute VB_Name = "Library"
@@ -50,7 +50,7 @@ Public Sub main()
 
     Debug.Print TsSupport.ToText(TsSupport.MaxOf(1, 5, 3)) & " " & TsSupport.ToText(TsSupport.MinOf(4, 2)) & " " & CStr(Abs(-3)) & " " & CStr(Int(2.7)) & " " & CStr(-Int(-2.1))
     Debug.Print CStr(TsSupport.JsRound(2.5)) & " " & CStr(TsSupport.JsRound(3.5)) & " " & CStr(Sqr(16)) & " " & CStr(2 ^ 10) & " " & CStr(2 ^ 3)
-    Debug.Print CStr(TsSupport.ToNumber("12") + 1) & " " & CStr(Fix(Val("42px"))) & " " & CStr(Val("2.5")) & " " & TsSupport.ToText(TsSupport.IsInteger(4)) & " " & Format$(3.14159, "0.00")
+    Debug.Print CStr(TsSupport.ToNumber("12") + 1) & " " & CStr(TsSupport.ParseInt("42px")) & " " & CStr(TsSupport.ParseFloat("2.5")) & " " & TsSupport.ToText(TsSupport.IsInteger(4)) & " " & Format$(3.14159, "0.00")
     Debug.Print CStr(12) & "!" & " " & LCase$(Hex$(255)) & " " & CStr(Fix(-2.5)) & " " & CStr(Sgn(-4))
 End Sub
 ' ==== TsSupport.bas
@@ -580,4 +580,72 @@ Private Function IsNumberText(ByVal text As String) As Boolean
         End If
     Next
     IsNumberText = digits > 0
+End Function
+
+' parseFloat(value), with Null for NaN: the number that the text starts with.
+Public Function LeadingNumber(ByVal value As Variant) As Variant
+    Dim text As String, i As Long, c As String, digits As Boolean, point As Boolean, power As Boolean
+    LeadingNumber = Null
+    If IsNull(value) Or IsEmpty(value) Then Exit Function
+    If VarType(value) <> vbString And IsNumeric(value) Then text = Trim$(Str$(value)) Else text = CStr(value)
+    Do While Len(text) > 0 And InStr(" " & vbTab & vbCr & vbLf & ChrW$(160), Left$(text, 1)) > 0
+        text = Mid$(text, 2)
+    Loop
+    i = 1
+    If Left$(text, 1) = "-" Or Left$(text, 1) = "+" Then i = 2
+    Do While i <= Len(text)
+        c = Mid$(text, i, 1)
+        If c Like "#" Then
+            digits = True
+        ElseIf c = "." And Not point And Not power Then
+            point = True
+        ElseIf LCase$(c) = "e" And digits And Not power And (Mid$(text, i + 1, 1) Like "#" Or Mid$(text, i + 1, 2) Like "[+-]#") Then
+            power = True
+            i = i + 1
+        Else
+            Exit Do
+        End If
+        i = i + 1
+    Loop
+    If digits Then LeadingNumber = Val(Left$(text, i - 1))
+End Function
+
+' parseInt(value, radix), with Null for NaN: the whole number that the text starts with.
+Public Function LeadingInteger(ByVal value As Variant, Optional ByVal radix As Long = 0) As Variant
+    Dim text As String, digit As Long, minus As Boolean, digits As Boolean, total As Double
+    LeadingInteger = Null
+    If IsNull(value) Or IsEmpty(value) Then Exit Function
+    If VarType(value) <> vbString And IsNumeric(value) Then text = Trim$(Str$(value)) Else text = UCase$(CStr(value))
+    Do While Len(text) > 0 And InStr(" " & vbTab & vbCr & vbLf & ChrW$(160), Left$(text, 1)) > 0
+        text = Mid$(text, 2)
+    Loop
+    minus = Left$(text, 1) = "-"
+    If minus Or Left$(text, 1) = "+" Then text = Mid$(text, 2)
+    If (radix = 0 Or radix = 16) And Left$(text, 2) = "0X" Then
+        text = Mid$(text, 3)
+        radix = 16
+    End If
+    If radix = 0 Then radix = 10
+    Do While Len(text) > 0
+        digit = InStr("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ", Left$(text, 1)) - 1
+        If digit < 0 Or digit >= radix Then Exit Do
+        total = total * radix + digit
+        digits = True
+        text = Mid$(text, 2)
+    Loop
+    If digits Then LeadingInteger = IIf(minus, -total, total)
+End Function
+
+' parseFloat(value), with 0 for text that does not start with a number.
+Public Function ParseFloat(ByVal value As Variant) As Double
+    Dim found As Variant
+    found = LeadingNumber(value)
+    If Not IsNull(found) Then ParseFloat = found
+End Function
+
+' parseInt(value, radix), with 0 for text that does not start with a number.
+Public Function ParseInt(ByVal value As Variant, Optional ByVal radix As Long = 0) As Double
+    Dim found As Variant
+    found = LeadingInteger(value, radix)
+    If Not IsNull(found) Then ParseInt = found
 End Function

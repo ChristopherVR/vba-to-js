@@ -109,7 +109,7 @@ Public Function pick(ByRef ts As Variant, ByVal k As String) As Object
     i = position
     Dim choice As Variant
     If i < 0 Then
-        TsSupport.LetAny choice, Empty
+        choice = Empty
     Else
         TsSupport.LetAny choice, TsSupport.ArrayItem(ts, i)
     End If
@@ -131,11 +131,11 @@ Public Function deep(ByVal b As Box, ByVal a As Boolean, ByVal c As Boolean) As 
         If c Then
             TsSupport.LetAny choice2, b
         Else
-            TsSupport.LetAny choice2, Empty
+            choice2 = Empty
         End If
         TsSupport.LetAny choice, choice2
     Else
-        TsSupport.LetAny choice, Empty
+        choice = Empty
     End If
     Set deep = TsSupport.ObjectOf(choice)
 End Function
@@ -145,7 +145,7 @@ Public Function lists(ByRef xs As Variant, ByVal ok As Boolean) As Variant
     If ok Then
         choice = xs
     Else
-        TsSupport.LetAny choice, Empty
+        choice = Empty
     End If
     If IsObject(choice) Then Set lists = choice Else lists = choice
 End Function
@@ -161,7 +161,7 @@ Public Function last(ByVal t As Object) As Object
         If TsSupport.IsTruthy(TsSupport.DictGet(cur, "n")) Then
             TsSupport.LetAny choice, TsSupport.DictGet(cur, "n")
         Else
-            TsSupport.LetAny choice, Empty
+            choice = Empty
         End If
         Set cur = TsSupport.ObjectOf(choice)
     Loop
@@ -220,7 +220,7 @@ Public Sub missing()
     Debug.Print TsSupport.ToText(value4) & " " & TsSupport.ToText(value5) & " " & TsSupport.ShowText(value6) & " " & last(a)("k") & " " & TsSupport.ShowText(lists(Array(1), True)) & " " & TsSupport.ShowText(lists(Array(1), False))
     Dim choice As Variant
     If Abs(-1) > 0 Then
-        TsSupport.LetAny choice, Empty
+        choice = Empty
     Else
         TsSupport.LetAny choice, b
     End If
@@ -238,7 +238,7 @@ Public Sub missing()
     If a("k") = "q" Then
         TsSupport.LetAny choice2, b
     Else
-        TsSupport.LetAny choice2, Empty
+        choice2 = Empty
     End If
     Dim holder As Object
     Set holder = TsSupport.NewObject("box", choice2, "t", IIf(a("k") = "a", a, Nothing))
@@ -256,13 +256,13 @@ Public Sub missing()
     If cur.v > 5 Then
         TsSupport.LetAny choice3, cur
     Else
-        TsSupport.LetAny choice3, Empty
+        choice3 = Empty
     End If
     Set cur = TsSupport.ObjectOf(choice3)
     Debug.Print TsSupport.ShowText(TsSupport.OrUndefined(cur)) & " " & TsSupport.ToText(Not TsSupport.IsTruthy(cur))
     Dim choice4 As Variant
     If TsSupport.IsTruthy(cur) Then
-        TsSupport.LetAny choice4, Empty
+        choice4 = Empty
     Else
         TsSupport.LetAny choice4, b
     End If
@@ -288,7 +288,7 @@ Public Sub missing()
         If TsSupport.JsRemainder(n, 2) Then
             TsSupport.LetAny choice5, TsSupport.NewBox(n)
         Else
-            TsSupport.LetAny choice5, Empty
+            choice5 = Empty
         End If
         TsSupport.LetAny result, choice5
         If IsObject(result) Then Set mapped(i2 - LBound(items)) = result Else mapped(i2 - LBound(items)) = result
@@ -337,10 +337,10 @@ Public Sub missing()
     If TsSupport.IsTruthy(a("k")) Then
         TsSupport.LetAny choice6, b
     Else
-        TsSupport.LetAny choice6, Empty
+        choice6 = Empty
     End If
     If TsSupport.IsTruthy(a("k")) Then
-        TsSupport.LetAny choice7, Empty
+        choice7 = Empty
     Else
         TsSupport.LetAny choice7, b
     End If
@@ -460,7 +460,7 @@ Public Sub values()
     Dim value5 As Variant
     TsSupport.LetAny value5, find(1)
     If Not TsSupport.IsTruthy(value5) Then
-        TsSupport.LetAny value5, Empty
+        value5 = Empty
     End If
     Dim got As Variant
     TsSupport.LetAny got, value5
@@ -1009,13 +1009,19 @@ End Function
 ' A member of an object of a class: Empty where the class has none of that name.
 Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Variant
     Dim number As Long
+    Dim source As String
     Dim text As String
     On Error Resume Next
-    LetAny ReadProperty, CallByName(value, name, VbGet)
+    Select Case name
+        Case "name": LetAny ReadProperty, value.name
+        Case Else
+            LetAny ReadProperty, CallByName(value, name, VbGet)
+    End Select
     number = Err.Number
+    source = Err.Source
     text = Err.Description
     On Error GoTo 0
-    If number <> 0 And number <> 438 Then Err.Raise number, , text
+    If number <> 0 And number <> 438 Then Err.Raise number, source, text
 End Function
 
 ' value.name where the kind of the value is not known: Empty for a key that is not there.

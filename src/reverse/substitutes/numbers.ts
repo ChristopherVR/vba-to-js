@@ -57,19 +57,9 @@ export class NumberFunctions {
 		const a = (i: number): string => this.x.text(args[i] as B.Expression);
 		switch (name) {
 			case 'parseInt':
-				if (args[1]?.type === 'NumericLiteral' && args[1].value === 16)
-					return atom(`CLng("&H" & ${a(0)})`);
-				this.x.ctx.substitute(
-					e,
-					'parseInt is Fix(Val(s)): text that is not a number gives 0 (TypeScript: NaN)',
-				);
-				return atom(`Fix(Val(${a(0)}))`);
+				return this.parse(e, args);
 			case 'parseFloat':
-				this.x.ctx.substitute(
-					e,
-					'parseFloat is Val: text that is not a number gives 0 (TypeScript: NaN)',
-				);
-				return atom(`Val(${a(0)})`);
+				return this.parse(e, args.slice(0, 1));
 			case 'Number':
 				if (!args[0]) return atom('0');
 				if (isPlainNumber(this.x.kindOf(args[0]))) return this.x.write(args[0]);
@@ -194,13 +184,26 @@ export class NumberFunctions {
 				return name === 'isNaN'
 					? this.isNaN(args[0] as B.Expression)
 					: this.isFinite(args[0] as B.Expression);
-			case 'parseFloat':
-				return atom(`Val(${v()})`);
-			case 'parseInt':
-				return atom(`Fix(Val(${v()}))`);
 			default:
 				return null;
 		}
+	}
+
+	/** `parseInt(s, radix)` and `parseFloat(s)`: the number that a text starts with. */
+	private parse(e: B.CallExpression, args: readonly B.Expression[]): Out {
+		const c = e.callee.type === 'MemberExpression' ? e.callee.property : e.callee;
+		const isWhole = c.type === 'Identifier' && c.name === 'parseInt';
+		const [value, radix] = args;
+		if (!value) return atom('0');
+		const isTen = radix?.type === 'NumericLiteral' && radix.value === 10;
+		if (isWhole && (!radix || isTen) && isPlainNumber(this.x.kindOf(value)))
+			return atom(`Fix(${this.x.text(value)})`);
+		const name = isWhole ? 'ParseInt' : 'ParseFloat';
+		this.x.ctx.substitute(
+			e,
+			`${isWhole ? 'parseInt' : 'parseFloat'} is TsSupport.${name}: text that is not a number gives 0 (TypeScript: NaN)`,
+		);
+		return atom(`${this.support.call(name)}(${args.map((a) => this.x.text(a)).join(', ')})`);
 	}
 
 	/** `isFinite(n)`: Infinity is written as the largest number. */

@@ -91,7 +91,7 @@ Public Function case4() As String
 End Function
 Public Function case5() As String
     If Not initialised Then Initialise
-    TsSupport.LetAny timer55, Empty
+    timer55 = Empty
     Const n As Double = 4
     Const s As String = "ab"
     case5 = key55(TsSupport.NewObject("a", 2), "a") + key55(TsSupport.NewObject(), "b") & IIf(IsEmpty(timer55), "u", "t") & n & Len(s)

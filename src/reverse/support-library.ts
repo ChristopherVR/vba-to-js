@@ -188,27 +188,6 @@ Public Function Add(ByVal a As Variant, ByVal b As Variant) As Variant
 	End If
 End Function`,
 	),
-	NumberOrNull: P(
-		['ToNumber', 'IsNotNumber'],
-		`' Number(value) in code that asks whether it is NaN, which Null stands for.
-Public Function NumberOrNull(ByVal value As Variant) As Variant
-	If IsNotNumber(value) Then NumberOrNull = Null Else NumberOrNull = ToNumber(value)
-End Function`,
-	),
-	LeadingNumber: P(
-		[],
-		`' parseInt(value) and parseFloat(value) in code that asks whether it is NaN, which Null stands for.
-Public Function LeadingNumber(ByVal value As Variant, ByVal whole As Boolean) As Variant
-	Dim text As String
-	text = Trim$(CStr(value))
-	If text Like "#*" Or text Like "[+-]#*" Or ((text Like ".#*" Or text Like "[+-].#*") And Not whole) Then
-		If InStr(text, " ") > 0 Then text = Left$(text, InStr(text, " ") - 1)
-		If whole Then LeadingNumber = Fix(Val(text)) Else LeadingNumber = Val(text)
-	Else
-		LeadingNumber = Null
-	End If
-End Function`,
-	),
 	ToInt32: P(
 		[],
 		`' x | 0: the number without its fraction, as 32 bits with a sign.

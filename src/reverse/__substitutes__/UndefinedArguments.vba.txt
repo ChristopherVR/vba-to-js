@@ -80,7 +80,7 @@ Public Function two(ByVal a As Variant, ByVal b As Double) As String
     If TsSupport.IsNullish(a) Then
         value2 = "none"
     Else
-        TsSupport.LetAny value2, a
+        value2 = a
     End If
     two = TsSupport.Add(value2, b)
 End Function
@@ -100,7 +100,7 @@ Public Sub Init(ByVal x As Variant)
     If TsSupport.IsNullish(x) Then
         value2 = "def"
     Else
-        TsSupport.LetAny value2, x
+        value2 = x
     End If
     v = value2
 End Sub

@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.236](./0.1.236) | 2027-01-01 | Setters that take null, jumps out of try/finally, parseInt with a base, CallByName.    |
 | [0.1.235](./0.1.235) | 2027-01-01 | Namespaces, endless generators as values, Object.is and strings.raw.                   |
 | [0.1.234](./0.1.234) | 2027-01-01 | Optional members of interfaces, and interfaces that extend others.                     |
 | [0.1.233](./0.1.233) | 2027-01-01 | Arrays that two names share always work in VBA, and tuples spread into calls.          |

@@ -163,7 +163,7 @@ End Function
 Public Function TsLambdamainLambda2(ByVal k As String, ByVal x As Variant) As Variant
     Dim choice As Variant
     If k = "b" Then
-        TsSupport.LetAny choice, Empty
+        choice = Empty
     Else
         TsSupport.LetAny choice, x
     End If
@@ -183,7 +183,7 @@ End Function
 Public Function TsLambdamainLambda4(ByVal k As String, ByVal x As Variant) As Variant
     Dim choice As Variant
     If k = "a" Then
-        TsSupport.LetAny choice, Empty
+        choice = Empty
     Else
         TsSupport.LetAny choice, x
     End If

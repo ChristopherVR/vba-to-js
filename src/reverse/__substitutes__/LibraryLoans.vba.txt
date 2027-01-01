@@ -181,7 +181,7 @@ Private Sub Class_Initialize()
     Dim old As Double
     old = LibraryLoans.Member_next
     LibraryLoans.Member_next = LibraryLoans.Member_next + 1
-    TsSupport.LetAny id, old
+    id = old
 End Sub
 Public Sub Init5(ByVal nameValue As String)
     If Not LibraryLoans.initialised Then LibraryLoans.Initialise
@@ -216,7 +216,7 @@ Private Sub Class_Initialize()
     Dim old As Double
     old = LibraryLoans.Member_next
     LibraryLoans.Member_next = LibraryLoans.Member_next + 1
-    TsSupport.LetAny id, old
+    id = old
 End Sub
 Public Sub Init(ByVal nameValue As String)
     If Not LibraryLoans.initialised Then LibraryLoans.Initialise
@@ -245,7 +245,7 @@ Private Sub Class_Initialize()
     Dim old As Double
     old = LibraryLoans.Member_next
     LibraryLoans.Member_next = LibraryLoans.Member_next + 1
-    TsSupport.LetAny id, old
+    id = old
 End Sub
 Public Sub Init2(ByVal name As String, Optional ByVal extraValue As Variant)
     If Not LibraryLoans.initialised Then LibraryLoans.Initialise
@@ -939,7 +939,8 @@ Private Function ErrorHeld(ByVal keep As Boolean, ByRef value As Variant, ByVal 
         heldSource = source
         heldDescription = description
     Else
-        If heldNumber <> 0 And number = heldNumber And source = heldSource And description = heldDescription Then
+        ' (CallByName gives error 440 for each error of what it calls.)
+        If heldNumber <> 0 And (number = 440 Or (number = heldNumber And source = heldSource And description = heldDescription)) Then
             If IsObject(held) Then Set value = held Else value = held
             ErrorHeld = True
         End If

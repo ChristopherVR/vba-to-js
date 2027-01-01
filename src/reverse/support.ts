@@ -17,6 +17,8 @@ import { LOCALE_PROCEDURES } from './support-locale';
 import { MATH_PROCEDURES } from './support-math';
 import { MEMBER_PROCEDURES } from './support-members';
 import { MATCHER_PROCEDURES } from './support-matcher';
+import { NamedMembers } from './support-named';
+import { NUMBER_TEXT_PROCEDURES } from './support-number-text';
 import { PATTERN_PROCEDURES } from './support-pattern';
 import type { SupportProcedure } from './support-procedure';
 import { PROXY_PROCEDURES } from './support-proxies';
@@ -54,6 +56,7 @@ const PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
 	...LOCALE_PROCEDURES,
 	...ERROR_PROCEDURES,
 	...LIBRARY_PROCEDURES,
+	...NUMBER_TEXT_PROCEDURES,
 	...DATE_PROCEDURES,
 };
 
@@ -80,6 +83,9 @@ export class SupportLibrary {
 
 	/** Whether a call gives a function value its arguments as one array: `f(...xs)`. */
 	appliesAll = false;
+
+	/** The members that are called and read by a name the program writes out. */
+	readonly named = new NamedMembers();
 
 	/** The classes of function values, one for each module that has some. */
 	private readonly functionClasses: string[] = [];
@@ -213,7 +219,10 @@ export class SupportLibrary {
 				.map(([name, p]) =>
 					this.listed(
 						name,
-						refined(name, this.replaced[name] ?? this.provided.get(name)?.() ?? p, this.used),
+						this.named.refine(
+							name,
+							refined(name, this.replaced[name] ?? this.provided.get(name)?.() ?? p, this.used),
+						),
 					),
 				),
 			...[...this.factories.values()].map((f) => f.procedure),

@@ -10,6 +10,7 @@ import {
 	toLng,
 	toStr,
 	VbaRuntimeError,
+	withErrorsByName,
 	type Awaits,
 	type MaybePromise,
 	type Value,
@@ -67,7 +68,9 @@ export const byName =
 		const target = object.vt === 9 ? object.v : null;
 		if (target instanceof ClassInstance)
 			return whileAllHeld(args.map(heldBy), () =>
-				callByName(target, toStr(name, session), toLng(type, session), args),
+				withErrorsByName(() =>
+					callByName(target, toStr(name, session), toLng(type, session), args),
+				),
 			);
 		return withValues(args, undefined, (values) => {
 			const given = settleArguments('CallByName', [object, name, type, ...values], 0, awaits);

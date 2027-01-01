@@ -15,7 +15,10 @@ function statements(source: string): string[] {
 		if (out.length && (text || open || !/^[^\s})\]/*`]/.test(line)) && !(above && !open))
 			out[out.length - 1] += `\n${line}`;
 		else out.push(line);
-		if (line.replace(/\\./g, '').split('`').length % 2 === 0) text = !text;
+		const bare = line
+			.replace(/\\./g, '')
+			.replace(/'[^']*'|([([,=:]\s*)\/(?![/*])[^/]+\/[a-z]*/g, '$1');
+		if (bare.split('`').length % 2 === 0) text = !text;
 		open = above;
 	}
 	return out;

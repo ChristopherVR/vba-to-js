@@ -1,7 +1,7 @@
 // `CallByName(object, "Name", type, ...args)`: a member reached by its name. The runtime's own
 // function calls methods and reads properties; a store into an object of the program goes where a
 // late-bound one does (`stores.ts`), which knows what a Property Let receives.
-import { toLng, toStr, VbaRuntimeError, VT } from 'vba-interpreter/runtime';
+import { toLng, toStr, VbaRuntimeError, VT, withErrorsByName } from 'vba-interpreter/runtime';
 import { hostArgument } from './late-args';
 import { lib } from './library-adapter';
 import { runtimeObject } from './runtime-object';
@@ -27,6 +27,11 @@ export function CallByName(
 		return library(object, name, type, ...args.map(hostArgument));
 	const key = toStr(toValue(name), session());
 	const access = toLng(toValue(type), session());
+	return withErrorsByName(() => onOwn(object, key, access, args)) as Variant;
+}
+
+/** On an object of the program. */
+function onOwn(object: object, key: string, access: number, args: Variant[]): Variant {
 	if (access !== CALL_TYPES.VB_LET && access !== CALL_TYPES.VB_SET)
 		return access === CALL_TYPES.VB_METHOD || access === CALL_TYPES.VB_GET
 			? vbCallAs(object, key, access === CALL_TYPES.VB_METHOD, args)

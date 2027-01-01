@@ -3851,3 +3851,63 @@ Public X As Long
 --- prints
  3             4 
  3             4             4 
+=== callbyname_errors
+--- M standard
+Sub Main()
+    Dim o As Object, k As New K, f As Object
+    Set o = k: Set f = k
+    On Error Resume Next
+    CallByName o, "Boom", VbMethod, 1
+    Debug.Print "cbn"; Err.Number; Err.Source; "|"; Err.Description: Err.Clear
+    CallByName o, "Plain", VbMethod
+    Debug.Print "plain"; Err.Number; Err.Source; "|"; Err.Description: Err.Clear
+    CallByName o, "Low", VbMethod
+    Debug.Print "low"; Err.Number; Err.Source; "|"; Err.Description: Err.Clear
+    CallByName o, "Outer", VbMethod: Debug.Print "outer"; Err.Number; Err.Description: Err.Clear
+    CallByName o, "Nope", VbMethod
+    Debug.Print "nope"; Err.Number; Err.Description: Err.Clear
+    Debug.Print CallByName(o, "Prop", VbGet)
+    Debug.Print "get"; Err.Number; Err.Source; "|"; Err.Description: Err.Clear
+    CallByName o, "Prop", VbLet, 5
+    Debug.Print "let"; Err.Number; Err.Source; "|"; Err.Description: Err.Clear
+    f.Boom 1
+    Debug.Print "late"; Err.Number; Err.Source; "|"; Err.Description: Err.Clear
+    k.Boom 1
+    Debug.Print "early"; Err.Number; Err.Source; "|"; Err.Description: Err.Clear
+    Debug.Print k.Last
+End Sub
+--- K class
+Public Last As String
+Sub Boom(ByVal n As Variant)
+    Last = "boom"
+    Err.Raise vbObjectError + 513, "Me", "timeout"
+End Sub
+Sub Outer()
+    On Error GoTo H
+    CallByName Me, "Boom", VbMethod, 1
+    Exit Sub
+H:  Err.Raise Err.Number + 1, , Err.Description & "!"
+End Sub
+Sub Plain()
+    Err.Raise vbObjectError + 513, , "plain text"
+End Sub
+Sub Low()
+    Err.Raise 1001, "L", "low text"
+End Sub
+Property Get Prop()
+    Err.Raise vbObjectError + 5, "P", "get text"
+End Property
+Property Let Prop(v)
+    Err.Raise vbObjectError + 5, "P", "let text"
+End Property
+--- prints
+cbn 440 VBAProject|Automation error
+plain 440 VBAProject|Automation error
+low 1001 VBAProject|Application-defined or object-defined error
+outer 441 Application-defined or object-defined error
+nope 438 Object doesn't support this property or method
+get 440 VBAProject|Automation error
+let 440 VBAProject|Automation error
+late-2147220991 Me|timeout
+early-2147220991 Me|timeout
+boom

@@ -37,9 +37,9 @@
 ' warning substitute 142:12 The right side of || runs only when needed, as in TypeScript, through an If (VBA's Or evaluates both)
 ' warning substitute 146:16 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 153:12 The right side of || runs only when needed, as in TypeScript, through an If (VBA's Or evaluates both)
-' warning substitute 153:12 parseInt is Fix(Val(s)): text that is not a number gives 0 (TypeScript: NaN)
+' warning substitute 153:12 parseInt is TsSupport.ParseInt: text that is not a number gives 0 (TypeScript: NaN)
 ' warning substitute 154:12 The right side of || runs only when needed, as in TypeScript, through an If (VBA's Or evaluates both)
-' warning substitute 154:12 parseInt is Fix(Val(s)): text that is not a number gives 0 (TypeScript: NaN)
+' warning substitute 154:12 parseInt is TsSupport.ParseInt: text that is not a number gives 0 (TypeScript: NaN)
 ' warning substitute 170:17 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 174:9 map is a loop over the array, with the callback written in place
 ' warning substitute 175:16 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
@@ -246,7 +246,7 @@ End Function
 
 Public Function TsLambdacase10parse(ByVal s As String) As Variant
     Dim n As Variant
-    n = TsSupport.LeadingNumber(s, False)
+    n = TsSupport.LeadingNumber(s)
     Dim value As Variant
     TsSupport.LetAny value, IIf(TsSupport.IsNotNumber(n), Nothing, n)
     If IsObject(value) Then Set TsLambdacase10parse = value Else TsLambdacase10parse = value
@@ -430,14 +430,14 @@ End Function
 
 Public Function case23() As String
     Dim value As Double
-    value = Fix(Val("12px"))
+    value = TsSupport.ParseInt("12px", 10)
     If Not TsSupport.IsTruthy(value) Then
         value = 0
     End If
     Dim n As Double
     n = value
     Dim value2 As Double
-    value2 = Fix(Val("px"))
+    value2 = TsSupport.ParseInt("px", 10)
     If Not TsSupport.IsTruthy(value2) Then
         value2 = 5
     End If
@@ -1218,16 +1218,65 @@ Public Function NumberOrNull(ByVal value As Variant) As Variant
     If IsNotNumber(value) Then NumberOrNull = Null Else NumberOrNull = ToNumber(value)
 End Function
 
-' parseInt(value) and parseFloat(value) in code that asks whether it is NaN, which Null stands for.
-Public Function LeadingNumber(ByVal value As Variant, ByVal whole As Boolean) As Variant
-    Dim text As String
-    text = Trim$(CStr(value))
-    If text Like "#*" Or text Like "[+-]#*" Or ((text Like ".#*" Or text Like "[+-].#*") And Not whole) Then
-        If InStr(text, " ") > 0 Then text = Left$(text, InStr(text, " ") - 1)
-        If whole Then LeadingNumber = Fix(Val(text)) Else LeadingNumber = Val(text)
-    Else
-        LeadingNumber = Null
+' parseFloat(value), with Null for NaN: the number that the text starts with.
+Public Function LeadingNumber(ByVal value As Variant) As Variant
+    Dim text As String, i As Long, c As String, digits As Boolean, point As Boolean, power As Boolean
+    LeadingNumber = Null
+    If IsNull(value) Or IsEmpty(value) Then Exit Function
+    If VarType(value) <> vbString And IsNumeric(value) Then text = Trim$(Str$(value)) Else text = CStr(value)
+    Do While Len(text) > 0 And InStr(" " & vbTab & vbCr & vbLf & ChrW$(160), Left$(text, 1)) > 0
+        text = Mid$(text, 2)
+    Loop
+    i = 1
+    If Left$(text, 1) = "-" Or Left$(text, 1) = "+" Then i = 2
+    Do While i <= Len(text)
+        c = Mid$(text, i, 1)
+        If c Like "#" Then
+            digits = True
+        ElseIf c = "." And Not point And Not power Then
+            point = True
+        ElseIf LCase$(c) = "e" And digits And Not power And (Mid$(text, i + 1, 1) Like "#" Or Mid$(text, i + 1, 2) Like "[+-]#") Then
+            power = True
+            i = i + 1
+        Else
+            Exit Do
+        End If
+        i = i + 1
+    Loop
+    If digits Then LeadingNumber = Val(Left$(text, i - 1))
+End Function
+
+' parseInt(value, radix), with Null for NaN: the whole number that the text starts with.
+Public Function LeadingInteger(ByVal value As Variant, Optional ByVal radix As Long = 0) As Variant
+    Dim text As String, digit As Long, minus As Boolean, digits As Boolean, total As Double
+    LeadingInteger = Null
+    If IsNull(value) Or IsEmpty(value) Then Exit Function
+    If VarType(value) <> vbString And IsNumeric(value) Then text = Trim$(Str$(value)) Else text = UCase$(CStr(value))
+    Do While Len(text) > 0 And InStr(" " & vbTab & vbCr & vbLf & ChrW$(160), Left$(text, 1)) > 0
+        text = Mid$(text, 2)
+    Loop
+    minus = Left$(text, 1) = "-"
+    If minus Or Left$(text, 1) = "+" Then text = Mid$(text, 2)
+    If (radix = 0 Or radix = 16) And Left$(text, 2) = "0X" Then
+        text = Mid$(text, 3)
+        radix = 16
     End If
+    If radix = 0 Then radix = 10
+    Do While Len(text) > 0
+        digit = InStr("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ", Left$(text, 1)) - 1
+        If digit < 0 Or digit >= radix Then Exit Do
+        total = total * radix + digit
+        digits = True
+        text = Mid$(text, 2)
+    Loop
+    If digits Then LeadingInteger = IIf(minus, -total, total)
+End Function
+
+' parseInt(value, radix), with 0 for text that does not start with a number.
+Public Function ParseInt(ByVal value As Variant, Optional ByVal radix As Long = 0) As Double
+    Dim found As Variant
+    found = LeadingInteger(value, radix)
+    If Not IsNull(found) Then ParseInt = found
 End Function
 
 ' A new VO, made with the arguments of its TypeScript constructor (new VO(...)).

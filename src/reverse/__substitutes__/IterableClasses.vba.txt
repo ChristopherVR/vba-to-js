@@ -614,14 +614,14 @@ Public Function moveNext() As Boolean
                     moveNext = True
                     Exit Function
                 End If
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
             Case 2
                 i = i + 2
                 at = 1
             Case Else
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
         End Select
@@ -668,10 +668,10 @@ Public Function moveNext() As Boolean
                 moveNext = True
                 Exit Function
             End If
-            TsSupport.LetAny current, Empty
+            current = Empty
             moveNext = False
         Case Else
-            TsSupport.LetAny current, Empty
+            current = Empty
             moveNext = False
     End Select
 End Function
@@ -721,14 +721,14 @@ Public Function moveNext() As Boolean
                     moveNext = True
                     Exit Function
                 End If
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
             Case 2
                 position = position + 1
                 at = 1
             Case Else
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
         End Select
@@ -761,7 +761,7 @@ Public Sub Init5(ByRef listGiven As Variant)
 End Sub
 Public Function moveNext() As Boolean
     If position >= TsSupport.ArrayLength(list) Then
-        TsSupport.LetAny current, Empty
+        current = Empty
         moveNext = False
         Exit Function
     End If
@@ -771,7 +771,7 @@ Public Function moveNext() As Boolean
 End Function
 Public Function finish() As Boolean
     position = TsSupport.ArrayLength(list)
-    TsSupport.LetAny current, Empty
+    current = Empty
 End Function
 Public Function takeNext() As IteratorStep
     Dim more As Boolean

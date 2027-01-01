@@ -182,7 +182,7 @@ Private Function getValue(ByVal o As Variant, ByVal path As String, Optional ByV
             If IsArray(v) Then
                 TsSupport.LetAny choice2, TsSupport.ItemOf(v, TsSupport.ToNumber(k))
             Else
-                TsSupport.LetAny choice2, Empty
+                choice2 = Empty
             End If
             TsSupport.LetAny choice, choice2
         End If
@@ -790,13 +790,19 @@ End Function
 ' A member of an object of a class: Empty where the class has none of that name.
 Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Variant
     Dim number As Long
+    Dim source As String
     Dim text As String
     On Error Resume Next
-    LetAny ReadProperty, CallByName(value, name, VbGet)
+    Select Case name
+        Case "length": LetAny ReadProperty, value.length
+        Case Else
+            LetAny ReadProperty, CallByName(value, name, VbGet)
+    End Select
     number = Err.Number
+    source = Err.Source
     text = Err.Description
     On Error GoTo 0
-    If number <> 0 And number <> 438 Then Err.Raise number, , text
+    If number <> 0 And number <> 438 Then Err.Raise number, source, text
 End Function
 
 ' value.name where the kind of the value is not known: Empty for a key that is not there.

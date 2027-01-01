@@ -281,12 +281,10 @@ export class LoopWriter {
 		const index = loops.indexOf(frame);
 		for (const exit of [...this.st.proc.exits].reverse()) {
 			if (exit.depth <= index) continue;
+			if (exit.jumpLater) return [...before, ...exit.jumpLater(s)];
 			const lines = exit.jumpOut();
 			if (!lines) {
-				this.st.ctx.unsupported(
-					s,
-					`A ${kind} that leaves a try with a finally has no VBA form: set a flag, and test it after the try`,
-				);
+				this.st.ctx.unsupported(s, `A ${kind} that leaves a callback has no VBA form`);
 				return [`' (not converted: ${kind})`];
 			}
 			before.push(...lines);

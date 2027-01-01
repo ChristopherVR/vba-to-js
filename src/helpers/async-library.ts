@@ -8,6 +8,7 @@ import {
 	toStr,
 	VbaRuntimeError,
 	VT,
+	withErrorsByName,
 	type MaybePromise,
 	type Value,
 	type VbaObject,
@@ -216,6 +217,16 @@ export async function CallByNameAsync(
 	if (target.v === null) throw new VbaRuntimeError(91);
 	const key = toStr(toValue(member), s);
 	const access = toLng(toValue(kind), s);
+	const run = (): Promise<Given> => byNameAsync(object, key, access, args);
+	return await (runtimeObject(object) ? run() : withErrorsByName(run));
+}
+
+async function byNameAsync(
+	object: Given,
+	key: string,
+	access: number,
+	args: Given[],
+): Promise<Given> {
 	const { VB_GET, VB_LET, VB_METHOD, VB_SET } = CALL_TYPES;
 	if (access === VB_METHOD || access === VB_GET) {
 		const bridge = runtimeObject(object);

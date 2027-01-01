@@ -218,11 +218,12 @@ export function setterOf(m: B.ClassMethod, types: TypeReader): 'let' | 'set' {
 	return setterKind(t?.object === true && !t.array && !t.list);
 }
 
-/** Whether a hand-written `set` accessor may be given an object where it takes a Variant. */
+/** Whether a hand-written `set` accessor may be given an object, or null, where it takes a Variant. */
 export function takesAny(m: B.ClassMethod, types: TypeReader): boolean {
 	if (setterOf(m, types) === 'set') return false;
 	const t = argumentTypes(m.params, (x) => types.typeOf(x))(0) ?? VARIANT;
-	return !t.plain && (isPlain(t) || !!t.base);
+	// (null is Nothing.)
+	return !!t.nul || (!t.plain && (isPlain(t) || !!t.base));
 }
 
 /** The members of a class or a method interface. */

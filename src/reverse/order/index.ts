@@ -265,6 +265,8 @@ export class OperandOrder {
 	/** An operand evaluated now: a name for the temporary it is in. */
 	hold(e: B.Expression, asText = false): B.Expression {
 		const { x } = this;
+		// (What stands for null depends on where it goes.)
+		if (e.type === 'NullLiteral' && !asText) return e;
 		const type = x.kindOf(e);
 		const plain = !!type && !type.list && !type.array && !type.big;
 		if (asText && !(plain && (isNumber(type.name) || type.name === 'String'))) {

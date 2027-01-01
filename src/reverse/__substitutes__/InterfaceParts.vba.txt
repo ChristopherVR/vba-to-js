@@ -132,11 +132,11 @@ Public Sub optionalValue()
         End If
         Dim subject As Variant
         Dim value As Variant
-        TsSupport.LetAny subject, l.size
+        subject = l.size
         If TsSupport.IsNullish(subject) Then
             value = "no size"
         Else
-            TsSupport.LetAny value, subject
+            value = subject
         End If
         Debug.Print TsSupport.ToText(value) & " " & TsSupport.ToText(l.hasClose) & " " & TsSupport.ToText(Not l.hasSize) & " " & TsSupport.ShowText(l)
     Next

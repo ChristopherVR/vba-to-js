@@ -340,7 +340,7 @@ Public Function moveNext() As Boolean
                 i = 1
                 kept = i
                 current = i
-                TsSupport.LetAny sent, Empty
+                sent = Empty
                 state = 1
                 moveNext = True
                 Exit Function
@@ -350,7 +350,7 @@ Public Function moveNext() As Boolean
                 i = i + 1
                 TsSupport.LetAny got, TsSupport.Add(TsSupport.Add(kept, sent), old)
                 TsSupport.LetAny current, TsSupport.Add(got, i)
-                TsSupport.LetAny sent, Empty
+                sent = Empty
                 state = 2
                 moveNext = True
                 Exit Function
@@ -367,7 +367,7 @@ Public Function moveNext() As Boolean
                 If position < TsSupport.ArrayLength(pair) Then
                     item = pair(position)
                     TsSupport.LetAny current, item
-                    TsSupport.LetAny sent, Empty
+                    sent = Empty
                     state = 4
                     moveNext = True
                     Exit Function
@@ -377,7 +377,7 @@ Public Function moveNext() As Boolean
                 old3 = i
                 i = i + 1
                 current = old3
-                TsSupport.LetAny sent, Empty
+                sent = Empty
                 state = 5
                 moveNext = True
                 Exit Function
@@ -389,7 +389,7 @@ Public Function moveNext() As Boolean
                 moveNext = False
                 Exit Function
             Case Else
-                TsSupport.LetAny current, Empty
+                current = Empty
                 moveNext = False
                 Exit Function
         End Select

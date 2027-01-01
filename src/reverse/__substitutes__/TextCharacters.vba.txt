@@ -57,18 +57,18 @@ Public Sub main()
     Dim r As Reader
     Set r = TsSupport.NewReader("xy")
     Dim c As Variant
-    TsSupport.LetAny c, r.take
+    c = r.take
     Do While Not IsEmpty(c)
         Dim subject3 As Variant
         Dim value3 As Variant
-        TsSupport.LetAny subject3, r.peek
+        subject3 = r.peek
         If TsSupport.IsNullish(subject3) Then
             value3 = "end"
         Else
-            TsSupport.LetAny value3, subject3
+            value3 = subject3
         End If
         Debug.Print TsSupport.ToText(c) & " " & TsSupport.ToText(value3) & " " & TsSupport.ToText(r.peek(5))
-        TsSupport.LetAny c, r.take
+        c = r.take
     Loop
     Debug.Print TsSupport.ShowText(words("one two  three")) & " " & TsSupport.ShowText(words(""))
     Dim first As Variant
@@ -143,15 +143,6 @@ Public Function IsTruthy(ByVal value As Variant) As Boolean
         IsTruthy = value <> 0
     End If
 End Function
-
-' Stores a value of any kind: with Set when it is an object.
-Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
-    If IsObject(value) Then
-        Set target = value
-    Else
-        target = value
-    End If
-End Sub
 
 ' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
 Public Function NewObject(ParamArray pairs() As Variant) As Object

@@ -17,7 +17,7 @@
 //       ...                             '   ...
 //
 // A `return` inside a `try` with a `finally` sets a flag and goes to the `finally`, which returns
-// after its body; an error the `try` (or the `catch`) does not handle is raised again after it.
+// after its body (a `break` or `continue` too: try-jumps.ts); an error the `try` (or the `catch`) does not handle is raised again after it.
 // `throw new Error(m)` is `Err.Raise vbObjectError + 513, , m`.
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
@@ -25,6 +25,7 @@ import type { ExitFrame } from '../frames';
 import { atom, stringOut, type Out } from '../syntax';
 import { typeNamed } from '../types';
 import { ThrownValues } from './thrown';
+import { jumpsOut, PendingJumps } from './try-jumps';
 
 const STRING = typeNamed('String');
 
@@ -143,7 +144,12 @@ export class ErrorSubstitutes {
 			if (waiting) this.thrown.save(waiting);
 			this.save(saved, pending);
 		};
-		let returning: string | null = null;
+		const leaves = finalizer && (jumpsOut(s.block) || (!!handler && jumpsOut(handler.body)));
+		const jumps = leaves
+			? new PendingJumps(this.declare('leaving', 'Integer'), finallyLabel)
+			: null;
+		// (A `finally` that goes on elsewhere forgets the return, so the next round starts without one.)
+		let returning = finalizer && jumpsOut(finalizer) ? this.declare('returning', 'Boolean') : null;
 		let returnValue: string | null = null;
 		let anyValue = false;
 
@@ -151,7 +157,8 @@ export class ErrorSubstitutes {
 		this.x.ctx.comments.reached(s.loc?.start.line ?? 0);
 		const frame: ExitFrame = {
 			depth: proc.loops.length,
-			jumpOut: () => (finalizer ? null : [`On Error GoTo ${outer}`]),
+			jumpOut: () => [`On Error GoTo ${outer}`],
+			...(jumps && { jumpLater: (j) => jumps.leave(j) }),
 			writeReturn: (r, value) => {
 				if (!finalizer) {
 					// The value is worked out with this handler in place; leaving the procedure ends it.
@@ -228,6 +235,11 @@ export class ErrorSubstitutes {
 				st.emit(
 					`If ${pending} Then Err.Raise ${saved.number}, ${saved.source}, ${saved.description}`,
 				);
+			for (const { test, lines } of jumps?.after((j) => st.loops.jump(j)) ?? []) {
+				st.emit(test);
+				st.nested(() => lines.forEach((line) => st.emit(line)));
+				st.w.line('End If');
+			}
 			if (returning) {
 				st.emit(`If ${returning} Then`);
 				const arg = anyValue && returnValue ? this.x.alias(returnValue, null) : null;
@@ -273,6 +285,7 @@ export class ErrorSubstitutes {
 		const name = this.proc.temp(base);
 		this.st.emit(`Dim ${name} As ${type}`);
 		if (type === 'Boolean') this.st.emit(`${name} = False`);
+		if (type === 'Integer') this.st.emit(`${name} = 0`);
 		return name;
 	}
 }

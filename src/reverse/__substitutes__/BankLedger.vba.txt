@@ -1390,7 +1390,8 @@ Private Function ErrorHeld(ByVal keep As Boolean, ByRef value As Variant, ByVal 
         heldSource = source
         heldDescription = description
     Else
-        If heldNumber <> 0 And number = heldNumber And source = heldSource And description = heldDescription Then
+        ' (CallByName gives error 440 for each error of what it calls.)
+        If heldNumber <> 0 And (number = 440 Or (number = heldNumber And source = heldSource And description = heldDescription)) Then
             If IsObject(held) Then Set value = held Else value = held
             ErrorHeld = True
         End If

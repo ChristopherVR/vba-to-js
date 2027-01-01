@@ -35,10 +35,10 @@ Public Sub main()
     stack.push 1
     stack.push 2
     Dim x As Variant
-    TsSupport.LetAny x, stack.nextValue
+    x = stack.nextValue
     Do While Not IsEmpty(x)
         Debug.Print TsSupport.ToText(x)
-        TsSupport.LetAny x, stack.nextValue
+        x = stack.nextValue
     Loop
     Dim s As Store
     Set s = New Store

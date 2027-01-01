@@ -289,11 +289,11 @@ Public Function case9() As String
     Set b = TsSupport.NewAJ(0, "")
     Dim subject As Variant
     Dim value As Variant
-    TsSupport.LetAny subject, a.n
+    subject = a.n
     If TsSupport.IsNullish(subject) Then
         value = "d"
     Else
-        TsSupport.LetAny value, subject
+        value = subject
     End If
     case9 = TsSupport.JoinText(Array(IsEmpty(a.n), IsEmpty(a.s), IsEmpty(b.n), IsEmpty(b.s), b.n, value), ",")
 End Function
@@ -892,13 +892,20 @@ End Function
 ' A member of an object of a class: Empty where the class has none of that name.
 Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Variant
     Dim number As Long
+    Dim source As String
     Dim text As String
     On Error Resume Next
-    LetAny ReadProperty, CallByName(value, name, VbGet)
+    Select Case name
+        Case "length": LetAny ReadProperty, value.length
+        Case "name": LetAny ReadProperty, value.name
+        Case Else
+            LetAny ReadProperty, CallByName(value, name, VbGet)
+    End Select
     number = Err.Number
+    source = Err.Source
     text = Err.Description
     On Error GoTo 0
-    If number <> 0 And number <> 438 Then Err.Raise number, , text
+    If number <> 0 And number <> 438 Then Err.Raise number, source, text
 End Function
 
 ' value.name where the kind of the value is not known: Empty for a key that is not there.
