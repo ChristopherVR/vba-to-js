@@ -7402,3 +7402,156 @@ twelve
 thirteen
 fourteen
 fifteen
+=== variant_items_keep_number_kinds_behind_called_indexes
+--- M standard
+Private Function At(ByVal i As Long) As Long
+    At = i
+End Function
+Sub Main()
+    Dim o(0 To 9) As Variant, d As Variant, n As Integer, b As Byte, c As Currency, k As Long
+    d = Array(5, 2.5, "3", True, 7&)
+    n = 4: b = 2: c = 1.5
+    o(At(0)) = d(0) + 1
+    o(At(1)) = -d(0)
+    o(At(2)) = d(2) & d(0)
+    o(At(3)) = Not d(3)
+    o(At(4)) = d(0) * n
+    o(At(5)) = d(4) \ b
+    o(At(6)) = d(0) * c
+    o(At(7)) = d(0) / 2
+    o(At(8)) = d(0) > 3
+    o(At(9)) = d(0)
+    For k = 0 To 9
+        Debug.Print TypeName(o(k)); " "; o(k)
+    Next
+End Sub
+--- prints
+Integer  6 
+Integer -5 
+String 35
+Boolean False
+Integer  20 
+Long  3 
+Currency  7.5 
+Double  2.5 
+Boolean True
+Integer  5 
+=== pivot_of_rows_by_two_keys
+--- M standard
+Option Explicit
+Private Function Pivot(data As Variant, Optional ByRef grand As Double) As Variant
+    Dim rows As Object, cols As Object, i As Long, out() As Variant, r As Variant, c As Variant
+    Set rows = CreateObject("Scripting.Dictionary"): Set cols = CreateObject("Scripting.Dictionary")
+    For i = LBound(data) To UBound(data)
+        If Not rows.Exists(data(i)(0)) Then rows(data(i)(0)) = rows.Count + 1
+        If Not cols.Exists(data(i)(1)) Then cols(data(i)(1)) = cols.Count + 1
+    Next
+    ReDim out(0 To rows.Count, 0 To cols.Count)
+    For Each r In rows.Keys: out(rows(r), 0) = r: Next
+    For Each c In cols.Keys: out(0, cols(c)) = c: Next
+    For i = LBound(data) To UBound(data)
+        out(rows(data(i)(0)), cols(data(i)(1))) = out(rows(data(i)(0)), cols(data(i)(1))) + data(i)(2)
+        grand = grand + data(i)(2)
+    Next
+    Pivot = out
+End Function
+Sub Main()
+    Dim p As Variant, g As Double, i As Long, j As Long, s As String
+    p = Pivot(Array(Array("N", "Q1", 5), Array("S", "Q1", 2.5), Array("N", "Q2", 1), Array("N", "Q1", 4)), g)
+    For i = 0 To UBound(p, 1)
+        s = ""
+        For j = 0 To UBound(p, 2)
+            s = s & "[" & p(i, j) & "]"
+            If IsEmpty(p(i, j)) Then s = s & "*"
+        Next
+        Debug.Print s
+    Next
+    Debug.Print g; TypeName(p(1, 1)); " "; TypeName(p(2, 1)); " "; VarType(p(0, 0))
+End Sub
+--- prints
+[]*[Q1][Q2]
+[N][9][1]
+[S][2.5][]*
+ 12.5 Integer Double  0 
+=== accounts_behind_a_default_item
+--- M standard
+Option Explicit
+Private WithEventsDummy As Long
+Sub Main()
+    Dim b As Bank, a As Account, v As Variant
+    Set b = New Bank
+    b.Open2 "ann", 100
+    b.Open2 "bob"
+    b("ann").Withdraw 30
+    b.Transfer "ann", "bob", 50.255@
+    For Each v In b.Names
+        Debug.Print v; b(v).Balance; b(v).History.Count
+    Next
+    On Error GoTo Oops
+    b.Transfer "bob", "zed", 1
+    Debug.Print "never"
+Done:
+    Debug.Print b.Count; b("bob").Balance
+    Exit Sub
+Oops:
+    Debug.Print Err.Number; Err.Description
+    Resume Done
+End Sub
+--- Account class
+Option Explicit
+Private mBal As Currency
+Private mHist As Collection
+Public Owner As String
+Private Sub Class_Initialize()
+    Set mHist = New Collection
+End Sub
+Public Property Get Balance() As Currency
+    Balance = mBal
+End Property
+Public Property Get History() As Collection
+    Set History = mHist
+End Property
+Public Sub Deposit(ByVal amt As Currency)
+    mBal = mBal + amt
+    mHist.Add Array("D", amt)
+End Sub
+Public Sub Withdraw(ByVal amt As Currency)
+    If amt > mBal Then Err.Raise 5, Owner, "Insufficient: " & Format$(mBal, "0.00")
+    mBal = mBal - amt
+    mHist.Add Array("W", amt)
+End Sub
+--- Bank class
+Option Explicit
+Private mAll As Object
+Private Sub Class_Initialize()
+    Set mAll = CreateObject("Scripting.Dictionary")
+    mAll.CompareMode = vbTextCompare
+End Sub
+Public Sub Open2(ByVal nm As String, Optional ByVal start As Currency = 0)
+    Dim a As New Account
+    a.Owner = nm
+    If start > 0 Then a.Deposit start
+    mAll.Add nm, a
+End Sub
+Public Property Get Item(ByVal nm As String) As Account
+Attribute Item.VB_UserMemId = 0
+    If Not mAll.Exists(nm) Then Err.Raise 9, "Bank", "No account " & nm
+    Set Item = mAll(nm)
+End Property
+Public Property Get Names() As Variant
+    Names = mAll.Keys
+End Property
+Public Property Get Count() As Long
+    Count = mAll.Count
+End Property
+Public Sub Transfer(ByVal f As String, ByVal t As String, ByVal amt As Currency)
+    Dim target As Account
+    Set target = Item(t)
+    Item(f).Withdraw amt
+    target.Deposit amt
+End Sub
+--- prints
+ann 19.745  3 
+bob 50.255  1 
+ 9 No account zed
+ 2  50.255 

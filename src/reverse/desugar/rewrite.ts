@@ -29,6 +29,10 @@ export interface Made {
 	loose?: boolean;
 	/** The same of what nobody has said to be an array, if it turns out to be one. */
 	open?: boolean;
+	/** The same as `loose`, if the object turns out to be a text. */
+	asked?: boolean;
+	/** `text[i - 1]`, which may be before the first character (signs.ts). */
+	before?: boolean;
 	/** `u[i]` that is read and not stored into (loose-items.ts). */
 	read?: boolean;
 	/** A `for` loop whose end changes while it runs (moving-ends.ts). */

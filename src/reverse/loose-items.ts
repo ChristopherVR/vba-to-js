@@ -10,6 +10,7 @@ import { Emptied } from './emptied';
 import { MovingEnds } from './moving-ends';
 import { Parents } from './parents';
 import type { ProgramInfo } from './program-info';
+import { Signs } from './signs';
 import { StaticTypes } from './static-types';
 import { isString } from './vba-types';
 
@@ -20,7 +21,7 @@ const EQUAL = /^[!=]==?$/;
 /** An expression as a text that is the same for the same expression. */
 export const textOf = (e: B.Node): string =>
 	JSON.stringify(plain(e), (k, v: unknown) =>
-		/^(?:loc|from|start|end|extra|\w+Comments|loose|open|grows|read)$/.test(k)
+		/^(?:loc|from|start|end|extra|\w+Comments|loose|open|asked|before|grows|read)$/.test(k)
 			? undefined
 			: isNode(v)
 				? plain(v)
@@ -37,6 +38,9 @@ export const allowsNothing = (n: B.Node | null | undefined): boolean => {
 /** `''`, which is what VBA reads past the end of a text. */
 export const isNoText = (e: B.Node): boolean => e.type === 'StringLiteral' && e.value === '';
 
+const isPrinted = ({ callee: c }: B.CallExpression): boolean =>
+	c.type === 'MemberExpression' && c.object.type === 'Identifier' && c.object.name === 'console';
+
 const isLength = (e: B.Node, of?: string): boolean =>
 	e.type === 'MemberExpression' &&
 	!e.computed &&
@@ -48,6 +52,7 @@ export class LooseItems {
 	private readonly types: StaticTypes;
 	private readonly emptied: Emptied;
 	private readonly parents: Parents;
+	private readonly signs: Signs;
 	private readonly asked = new Map<B.Node, boolean>();
 	private called: ReadonlyMap<string, readonly B.Node[]> | null = null;
 
@@ -60,6 +65,7 @@ export class LooseItems {
 		this.types = new StaticTypes(program, programs);
 		this.emptied = new Emptied(this.types, programs);
 		this.parents = new Parents(programs);
+		this.signs = new Signs(this.types, this.parents);
 	}
 
 	run(): void {
@@ -70,10 +76,16 @@ export class LooseItems {
 			);
 			for (const n of all) if (!this.isTarget(n)) (n as Made).read = true;
 			for (const n of all) if (this.isCharacter(n) && this.isAskedFor(n)) (n as Made).loose = true;
+			for (const n of all)
+				if (!this.isTarget(n) && this.signs.mayBeNegative(n.property)) (n as Made).before = true;
 			const items = all.filter((n) => this.isItem(n));
 			const stores = new Set<Item>();
 			for (const n of items) if (this.isStored(n)) stores.add(n);
 			const isOpen = this.untyped.has(program);
+			// (What turns out to be a text only as the code is written.)
+			for (const n of all)
+				if (!this.types.of(n.object) && n.property.type !== 'StringLiteral' && !this.isTarget(n))
+					if (this.isAskedFor(n)) (n as Made).asked = true;
 			for (const n of items) {
 				const isLooked = this.isAsked(n) || (isOpen && !this.isTarget(n) && !this.isChanged(n));
 				if (!stores.has(n) && isLooked && !this.isWithin(n, false)) (n as Made).loose = true;
@@ -126,6 +138,11 @@ export class LooseItems {
 		if (p?.type === 'BinaryExpression') return this.isLookedAt(n);
 		if (p?.type === 'UnaryExpression') return p.operator === 'typeof';
 		if (p && 'test' in p && p.test === at) return false;
+		// (`console.log(s[i])` tells them apart too.)
+		if (p?.type === 'CallExpression' && isPrinted(p)) {
+			const { property: i } = plain(n) as Item;
+			return i.type !== 'NumericLiteral' && !this.isWithin(plain(n) as Item, false);
+		}
 		return this.isAsked(n);
 	}
 

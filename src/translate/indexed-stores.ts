@@ -17,6 +17,7 @@ import { storeReference } from './coerce';
 import { spanned as stmt } from './context';
 import { callsOut } from './lifetime';
 import { nullableStore } from './null-text';
+import { variantExpr } from './numeric-variant';
 import { checksOrder, orderShows, storeLater, valueFirst } from './value-first';
 
 export class IndexedStores {
@@ -91,7 +92,9 @@ export class IndexedStores {
 		if (element.kind !== 'variant' || this.ctx.module.basic) return undefined;
 		if (kind !== 'object' && kind !== 'variant') return undefined;
 		if (!target.args.some((a) => a.value && callsOut(this.ctx.bound, a.value))) return undefined;
-		const item = this.x.expr(s.value);
+		// (What arithmetic gives is never an object, and a Variant keeps the kind of its number.)
+		const sum = s.value.kind === 'Binary' || s.value.kind === 'Unary';
+		const item = sum ? variantExpr(this.x, s.value) : this.x.expr(s.value);
 		const value = kind === 'object' ? item : call(this.x.helper('copyArray'), [item]);
 		const place = this.x.calls.index(this.x.expr(target.target), target.args);
 		return storeLater(this.body, value, (next) =>

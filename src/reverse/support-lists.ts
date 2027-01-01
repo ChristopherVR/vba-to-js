@@ -49,7 +49,7 @@ const OWN: Readonly<Record<string, (list: ListClass) => string>> = {
 		Exit Function
 	End If`,
 	ArrayFlat: (list) => unwrapped('items', list),
-	SetMember: ({ cls, field }) => `	If TypeName(value) = "${cls}" Then
+	SetMember: ({ cls, field }) => `	If TypeName(value) = "${cls}" And name <> "${field}" Then
 		Dim kept As Variant
 		kept = value.${field}
 		SetMember kept, name, item
@@ -118,13 +118,15 @@ export function withLists(name: string, p: SupportProcedure, list: ListClass): S
 	);
 	const { cls, field, shown } = list;
 	const said = name === 'ShowValue' && shown !== null;
+	// (The field itself is asked for where the kind of the list is known.)
+	const other = name === 'GetMember' ? ` And name <> "${field}"` : '';
 	const added = said
 		? `\tIf TypeName(value) = "${cls}" Then
 		ShowValue = "${shown}(" & ArrayLength(value.${field}) & ") " & ShowValue(value.${field}, depth, indent)
 		Exit Function
 	End If`
 		: takes
-			? `\tIf TypeName(${takes}) = "${cls}" Then ${takes} = ${takes}.${field}`
+			? `\tIf TypeName(${takes}) = "${cls}"${other} Then ${takes} = ${takes}.${field}`
 			: repeats
 				? again(name, p, list)
 				: (own?.(list) ?? '');

@@ -340,7 +340,7 @@ export class TypeInference {
 			}
 			if (object?.dict === 'record') return this.field(object, keyOf(e.property));
 			if ((object?.name === 'String' || object?.plain) && !object.array)
-				return (e as Made).loose ? { ...STRING, missing: true } : STRING;
+				return (e as Made).loose || (e as Made).asked ? { ...STRING, missing: true } : STRING;
 			return object?.array
 				? object.rank > 1
 					? { ...object, rank: object.rank - 1 }

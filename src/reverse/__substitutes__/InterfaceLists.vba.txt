@@ -462,7 +462,7 @@ End Function
 ' value.name where the kind of the value is not known: Empty for a key that is not there.
 Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Variant
     Dim out As Variant
-    If TypeName(value) = "SharedList" Then value = value.items
+    If TypeName(value) = "SharedList" And name <> "items" Then value = value.items
     If IsObject(value) Then
         If value Is Nothing Then Err.Raise 91
         If IsRecord(value) Then

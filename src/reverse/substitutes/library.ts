@@ -97,7 +97,7 @@ export class LibraryWriter {
 		const t = this.x.kindOf(o);
 		if (e.computed) {
 			if (isString(t) && !t?.array && this.handwritten)
-				return this.strings.index(this.x.write(o), e.property as B.Expression);
+				return this.strings.index(this.x.write(o), e.property as B.Expression, e);
 			return null;
 		}
 		if (e.property.type !== 'Identifier' || e.property.name !== 'length') return null;

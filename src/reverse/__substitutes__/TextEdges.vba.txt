@@ -1,0 +1,302 @@
+' warning substitute 2:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 7:40 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
+' warning substitute 7:41 The right side of || runs only when needed, as in TypeScript, through an If (VBA's Or evaluates both)
+' warning substitute 7:54 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
+' warning substitute 12:9 map is a loop over the array, with the callback written in place
+' warning substitute 13:3 map is a loop over the array, with the callback written in place
+' warning substitute 13:3 An array literal with spread items is TsSupport.ArrayConcat of its parts
+' warning substitute 28:46 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
+' warning substitute 32:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 35:3 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
+' warning substitute 36:3 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
+' ==== TextEdges.bas
+Attribute VB_Name = "TextEdges"
+Private initialised As Boolean
+' Characters before the first and after the last of a text, which TypeScript reads as undefined.
+Private words
+
+Private Function neighbours(ByRef rows As Variant, ByVal x As Double, ByVal y As Double) As Double
+    If Not initialised Then Initialise
+    Dim n As Double
+    Dim dy As Long
+    For dy = -1 To 1
+        Dim dx As Long
+        For dx = -1 To 1
+            Dim value2 As Long
+            Dim value As Variant
+            value2 = dx
+            If Not TsSupport.IsTruthy(value2) Then
+                value2 = dy
+            End If
+            value = value2
+            If TsSupport.IsTruthy(value) Then
+                Dim value3 As Variant
+                value3 = Empty
+                Dim part As Variant
+                part = TsSupport.ArrayItem(rows, y + dy)
+                If Not TsSupport.IsNullish(part) Then
+                    value3 = CStr(TsSupport.StrItem(part, x + dx))
+                End If
+                value = value3 = "#"
+            End If
+            If TsSupport.IsTruthy(value) Then
+                n = n + 1
+            End If
+        Next
+    Next
+    neighbours = n
+End Function
+
+Private Function life(ByRef rows As Variant) As Variant
+    If Not initialised Then Initialise
+    Dim mapped As Variant
+    Dim result As String
+    Dim i2 As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(rows))
+    For i2 = LBound(rows) To UBound(rows)
+        Dim r As String
+        r = rows(i2)
+        Dim y As Long
+        y = i2 - LBound(rows)
+        Dim items As Variant
+        items = TsSupport.ArrayConcat(TsSupport.StrLetters(r))
+        Dim mapped2 As Variant
+        Dim result2 As Variant
+        Dim i3 As Long
+        mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(items))
+        For i3 = LBound(items) To UBound(items)
+            Dim c As String
+            c = items(i3)
+            Dim x As Long
+            x = i3 - LBound(items)
+            Dim n As Double
+            n = neighbours(rows, x, y)
+            result2 = IIf(n = 3 Or n = 2 And c = "#", "#", ".")
+            If IsObject(result2) Then Set mapped2(i3 - LBound(items)) = result2 Else mapped2(i3 - LBound(items)) = result2
+        Next
+        result = TsSupport.JoinText(mapped2, "")
+        mapped(i2 - LBound(rows)) = result
+    Next
+    life = mapped
+End Function
+
+Private Function unique(ByVal s As String) As String
+    If Not initialised Then Initialise
+    Dim out As String
+    Dim i As Long
+    For i = 0 To Len(s) - 1
+        If Mid$(s, i + 1, 1) <> CStr(TsSupport.StrItem(s, i - 1)) Then
+            out = out & Mid$(s, i + 1, 1)
+        End If
+    Next
+    unique = out
+End Function
+
+Private Function at(ByVal s As String, ByVal i As Double) As String
+    If Not initialised Then Initialise
+    Dim subject As Variant
+    Dim value As String
+    subject = TsSupport.StrItem(s, i)
+    If TsSupport.IsNullish(subject) Then
+        value = "none"
+    Else
+        value = subject
+    End If
+    at = value
+End Function
+
+Public Sub main()
+    If Not initialised Then Initialise
+    Dim once
+    once = life(Array(".....", ".....", ".###.", ".....", "....."))
+    Debug.Print Join(once, "/") & " " & life(once)(2)
+    Debug.Print unique("aabccc") & " " & at("abc", -1) & " " & at("abc", 0) & " " & at("abc", 3)
+    Dim value2 As Variant
+    Dim value As Variant
+    value = Empty
+    Dim part As Variant
+    part = TsSupport.ArrayItem(words, 0)
+    If Not TsSupport.IsNullish(part) Then
+        value = TsSupport.StrItem(part, -1)
+    End If
+    value2 = Empty
+    Dim part2 As Variant
+    part2 = TsSupport.ArrayItem(words, 0)
+    If Not TsSupport.IsNullish(part2) Then
+        value2 = TsSupport.StrItem(part2, 7)
+    End If
+    Debug.Print TsSupport.ToText(IsEmpty(value)) & " " & TsSupport.ToText(IsEmpty(value2)) & " " & TsSupport.ToText(IsEmpty(TsSupport.StrItem(words(1), -1)))
+    Dim i As Double
+    i = -1
+    Debug.Print IIf(TsSupport.IsTruthy(CStr(TsSupport.StrItem("abc", i))), "some", "nothing") & " " & TsSupport.ToText(CStr(TsSupport.StrItem("abc", i + 1)) = "a")
+End Sub
+
+Private Sub Initialise()
+    initialised = True
+    words = Array("ab", "c")
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
+Public Function IsNullish(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsNullish = value Is Nothing
+    Else
+        IsNullish = IsEmpty(value) Or IsNull(value)
+    End If
+End Function
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    ElseIf VarType(value) = vbDouble Then
+        If Abs(value) >= 1.7976931348623E+308 Then ToText = IIf(value < 0, "-Infinity", "Infinity") Else ToText = CStr(value)
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' A new array of the items of each part in turn ([...a, ...b], a.concat(b)): the items of an
+' array, Collection or Dictionary (its keys), or the value itself.
+Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
+    Dim out As Variant, i As Long, item As Variant
+    out = Array()
+    For i = LBound(parts) To UBound(parts)
+        If IsArray(parts(i)) Or IsObject(parts(i)) Then
+            For Each item In parts(i)
+                ArrayPush out, item
+            Next
+        Else
+            ArrayPush out, parts(i)
+        End If
+    Next
+    ArrayConcat = out
+End Function
+
+' The item at an index (xs[i]); Empty when the array has no such item.
+Public Function ArrayItem(ByRef arr As Variant, ByVal index As Variant) As Variant
+    Dim i As Long
+    i = ElementIndex(index, ArrayLength(arr), False)
+    If i < 0 Then Exit Function
+    If IsObject(arr(LBound(arr) + i)) Then Set ArrayItem = arr(LBound(arr) + i) Else ArrayItem = arr(LBound(arr) + i)
+End Function
+
+' A finite zero-based element position, or -1 when outside the string or array.
+Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal fromEnd As Boolean) As Long
+    Dim position As Double
+    If Not IsMissing(index) And Not IsEmpty(index) And Not IsNull(index) Then position = Fix(CDbl(index))
+    If fromEnd And position < 0 Then position = size + position
+    ElementIndex = -1
+    If position >= 0 And position < size Then ElementIndex = position
+End Function
+
+' One UTF-16 code unit of a text (s[i]); Empty when it has none there.
+Public Function StrItem(ByVal s As String, ByVal index As Double) As Variant
+    If index >= 0 And index < Len(s) Then StrItem = Mid$(s, index + 1, 1)
+End Function
+
+' The characters of a string ([...s]): two halves of one (an emoji) stay together.
+Public Function StrLetters(ByVal s As String) As Variant
+    Dim out As Variant, i As Long, n As Long
+    out = Array()
+    If Len(s) > 0 Then ReDim out(0 To Len(s) - 1)
+    i = 1
+    Do While i <= Len(s)
+        out(n) = Mid$(s, i, 1)
+        If (AscW(out(n)) And &HFC00&) = &HD800& And i < Len(s) Then
+            If (AscW(Mid$(s, i + 1, 1)) And &HFC00&) = &HDC00& Then out(n) = Mid$(s, i, 2)
+        End If
+        i = i + Len(out(n))
+        n = n + 1
+    Loop
+    If n > 0 And n < Len(s) Then ReDim Preserve out(0 To n - 1)
+    StrLetters = out
+End Function

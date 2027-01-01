@@ -90,6 +90,11 @@ export class EffectFinder {
 				this.visit(n.argument);
 				if (n.operator === 'delete') this.store(n.argument);
 				return;
+			case 'BinaryExpression':
+				this.children(n);
+				// (`'a' in o` asks for a property, which a `delete` takes away.)
+				if (n.operator === 'in') this.contents(n.right);
+				return;
 			case 'TemplateLiteral':
 				for (const e of n.expressions) {
 					this.visit(e);

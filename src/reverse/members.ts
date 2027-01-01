@@ -11,6 +11,7 @@ import { declaredNames, vbaIdentifier } from './own-names';
 import type { ExpressionWriter } from './expressions';
 import { isSupportName } from './support';
 import { PREC, atom, wrap, type Out } from './syntax';
+import { isString } from './vba-types';
 
 const lower = (s: string): string => s.toLowerCase();
 
@@ -190,8 +191,13 @@ export class MemberWriter {
 
 	/** Whether an item may not be there, of what turned out to be an array or a text. */
 	private isLoose(e: B.MemberExpression | B.OptionalMemberExpression): boolean {
-		if (!(e as Made).loose || !this.ctx.handwritten) return false;
+		if (!this.ctx.handwritten) return false;
 		const object = e.object as B.Expression;
+		if ((e as Made).asked) {
+			const t = this.x.kindOf(object);
+			if (isString(t) && !t?.array) return true;
+		}
+		if (!(e as Made).loose) return false;
 		return !(e as Made).open || !(this.x.types.isUnknown(object) || this.x.kindOf(object)?.dict);
 	}
 
@@ -206,7 +212,7 @@ export class MemberWriter {
 		if ((e as Made).read && this.ctx.handwritten) {
 			const [object, key] = [e.object as B.Expression, e.property as B.Expression];
 			const t = this.x.kindOf(object);
-			if (t?.plain && !t.list) return this.x.sub.library.strings.index(this.x.write(object), key);
+			if (t?.plain && !t.list) return this.x.sub.library.strings.index(this.x.write(object), key, e);
 			if (this.x.types.isUnknown(object))
 				return atom(
 					`${this.ctx.generated.support.call('ItemOf')}(${this.x.text(object)}, ${this.x.text(key)})`,

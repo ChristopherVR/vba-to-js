@@ -45,6 +45,17 @@ export function join(kinds: readonly (Kind | null)[]): Kind | null {
 	return out;
 }
 
+/** The object that `Object.assign(object, ...)` or `Object.freeze(object)` gives back. */
+function givesItself(e: B.Node): B.Node | null {
+	if (e.type !== 'CallExpression' || e.callee.type !== 'MemberExpression') return null;
+	const { object, property: p } = e.callee;
+	if (object.type !== 'Identifier' || object.name !== 'Object' || p.type !== 'Identifier')
+		return null;
+	return /^(?:assign|freeze|seal|preventExtensions)$/.test(p.name)
+		? (e.arguments[0] ?? null)
+		: null;
+}
+
 export class Kinds {
 	private readonly open = new Set<B.Node>();
 
@@ -198,6 +209,8 @@ export class Kinds {
 		if (e.type === 'TSNonNullExpression' || e.type === 'ParenthesizedExpression')
 			return this.classOf(file, e.expression);
 		if (e.type === 'TSAsExpression') return this.classOfType(e.typeAnnotation);
+		const given = givesItself(e);
+		if (given) return this.classOf(file, given);
 		if (e.type !== 'Identifier') return null;
 		const b = this.model.scope(file).of(e);
 		const at = b && this.model.declaration(file, b);
@@ -296,8 +309,10 @@ export class Kinds {
 			const m = cls && key && this.model.memberOf(cls, key);
 			return m && isFunction(m) ? this.result(file, m) : MAYBE;
 		}
-		if (callee.object.type === 'Identifier' && LIBRARY.has(callee.object.name)) return PLAIN;
 		const { name } = callee.property as B.Identifier;
+		const given = givesItself(e);
+		if (given) return this.of(file, given);
+		if (callee.object.type === 'Identifier' && LIBRARY.has(callee.object.name)) return PLAIN;
 		const members = this.members(file, callee.object, name);
 		if (members.length)
 			return join(members.map((m) => (isFunction(m.node) ? this.result(m.file, m.node) : MAYBE)));
