@@ -70,7 +70,7 @@ export class MemberWriter {
 			if (this.ctx.program.enums.has(lower(o.name)) && (!v || !this.proc.spelled(v, o.name)))
 				return this.enumMember(o.name, prop);
 		}
-		// `K.Mode.K_On`, where a variable `k` hides the module.
+		// `K.Mode.K_On`, where a variable `k` or a function `K` hides the module, or K is a class.
 		if (
 			o.type === 'MemberExpression' &&
 			!o.computed &&
@@ -78,7 +78,9 @@ export class MemberWriter {
 			o.property.type === 'Identifier' &&
 			this.ctx.namespaces.has(o.object.name) &&
 			this.ctx.program.enums.has(lower(o.property.name)) &&
-			this.proc.lookup(o.object.name)
+			(this.proc.lookup(o.object.name) ||
+				this.ctx.namespaces.get(o.object.name) !== o.object.name ||
+				(!this.ctx.handwritten && this.ctx.program.classes.has(lower(o.object.name))))
 		)
 			return this.enumMember(o.property.name, prop);
 		// `this.Tick_item.value`: a Static local declared As New.
@@ -210,7 +212,7 @@ export class MemberWriter {
 		// Late bound, `o.items(0)` gives the member an argument (error 451): `o.items()(0)` reads it first.
 		const text = wrap(this.x.write(base), PREC.atom);
 		const late = this.isLateMember(base) && /\.\w+$/.test(text);
-		const read = late ? '()' : this.x.sub.held.gap(base, text);
+		const read = late ? '()' : this.x.sub.held.gap(base, text) || this.x.gap(base, text);
 		return atom(`${text}${read}(${indices.join(', ')})`);
 	}
 

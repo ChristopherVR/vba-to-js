@@ -232,6 +232,36 @@ export class ExpressionWriter {
 		return `${text}${this.isBareCall(e, text) ? '()' : ''}`;
 	}
 
+	/**
+	 * `()` for what is read before its item is: `Opt()(1)` and `shelf.Names()(0)`. `Opt(1)` hands 1 to
+	 * an optional parameter, and `shelf.Names(0)` through an interface raises error 451.
+	 */
+	gap(e: B.Node, text: string): string {
+		if (this.ctx.handwritten || !/^(?:.*\.)?(?:[A-Za-z_]\w*|\[\w+\])$/s.test(text)) return '';
+		const at = bare(e);
+		const isCall = at.type === 'CallExpression';
+		if (isCall && (at.arguments.length || this.calls.helperName(at.callee))) return '';
+		const m = isCall ? bare(at.callee) : at;
+		if (m.type !== 'MemberExpression' || m.computed || m.property.type !== 'Identifier')
+			return isCall ? '()' : '';
+		const name = m.property.name.replace(/^get_/, '').toLowerCase();
+		// (`i.value` is the variable i, where it is held for a ByRef parameter.)
+		if (!text.toLowerCase().endsWith(`.${name.replace(/^.*\$(?=.)/, '')}`))
+			return isCall ? '()' : '';
+		let of: B.Node = bare(m.object);
+		if (of.type === 'CallExpression' && this.calls.helperName(of.callee) === 'vbRequireObject')
+			of = of.arguments[0] ?? of;
+		const t = of.type === 'ThisExpression' ? null : this.kindOf(of);
+		const cls = t?.object ? this.ctx.program.classes.get(t.name.toLowerCase()) : undefined;
+		const member = cls?.members.get(name);
+		// (A property that waits is a method of an interface, and has no parameters as it has here.)
+		const gives = member?.type?.object && !member.type.array;
+		if (isCall && gives && member.isBare) return '';
+		if (member?.kind !== 'property') return isCall ? '()' : '';
+		// (`box.Kids("k")` is the item of the Collection it gives.)
+		return gives && (!member.takes || member.isBare) ? '' : '()';
+	}
+
 	/** Whether a text is a call that is written without parentheses. */
 	isBareCall(e: B.Node, text: string): boolean {
 		return (

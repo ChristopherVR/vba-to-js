@@ -4138,3 +4138,684 @@ End Property
  30  14 
  21 
  7  8  8  23  10  26  91 
+=== arrays_of_objects_returned
+--- M standard
+Option Explicit
+Public Function Make() As Item()
+    Dim a() As Item
+    ReDim a(0 To 1): Set a(0) = New Item: a(0).N = 4
+    Make = a
+End Function
+Sub Main()
+    Dim b As New Box, s As IShelf, r() As Item
+    r = Make: Debug.Print r(0).N
+    r = b.Made: Debug.Print r(0).N
+    Set s = b: r = s.All: Debug.Print r(0).N; r(1) Is Nothing
+    r = s.Items: Debug.Print r(0).N
+End Sub
+--- Item class
+Public N As Long
+--- IShelf class
+Public Function All() As Item(): End Function
+Public Property Get Items() As Item(): End Property
+--- Box class
+Implements IShelf
+Public Function Made() As Item()
+    Dim a() As Item
+    ReDim a(0 To 1): Set a(0) = New Item: a(0).N = 5
+    Made = a
+End Function
+Private Function IShelf_All() As Item()
+    Dim a() As Item
+    ReDim a(0 To 1): Set a(0) = New Item: a(0).N = 6
+    IShelf_All = a
+End Function
+Private Property Get IShelf_Items() As Item()
+    IShelf_Items = Made
+End Property
+--- prints
+ 4 
+ 5 
+ 6 True
+ 5 
+=== function_named_like_class
+--- M standard
+Option Explicit
+Private Enum Kind: kA = 1: kB: End Enum
+Sub Main()
+    Dim p As Person, q As Person, v As Variant
+    Set p = Person("x"): Set q = New Person: q.Name = "y"
+    Debug.Print p.Name; q.Name; TypeOf Person("z") Is Person; Helper(2)
+    For Each v In People: Debug.Print v.Name;: Next: Debug.Print
+    Debug.Print Helpers.Helper(1); Helpers.Twice(4)
+End Sub
+Private Function Person(ByVal n As String) As Person
+    Set Person = New Person: Person.Name = n
+End Function
+Private Function People() As Variant
+    People = Array(Person("a"), Person("b"))
+End Function
+Private Function Helper(ByVal n As Long) As Long
+    Helper = Helpers.Helper(n) * 10
+End Function
+--- Person class
+Public Name As String
+--- Helpers standard
+Option Explicit
+Public Function Helper(ByVal n As Long) As Long: Helper = n + 1: End Function
+Public Function Twice(ByVal n As Long) As Long: Twice = n * 2: End Function
+--- prints
+xyTrue 30 
+ab
+ 2  8 
+=== repository_of_people
+--- M standard
+Option Explicit
+Public Enum Sorting: byName = 1: byAge: End Enum
+Sub Main()
+    Dim r As IRepo, p As Person, v As Variant, a() As Person, i As Long
+    Set r = New MemRepo
+    For Each v In Array("Bob;41", "Ann;29", "Cid;35"): r.Save Person(CStr(v)): Next
+    Set p = r.Find("Ann"): p.Age = p.Age + 1
+    Debug.Print r.Count; r.Find("Ann").Age; r.Find("Zed") Is Nothing
+    a = r.Sorted(byAge)
+    For i = LBound(a) To UBound(a): Debug.Print a(i).Describe; " ";: Next: Debug.Print
+    a = r.Sorted: Debug.Print a(0).Name; a(2).Name
+    On Error GoTo Dup
+    r.Save Person("Bob;1")
+    Debug.Print "not here"
+Fin: Debug.Print r.Count: Exit Sub
+Dup: Debug.Print Err.Number - vbObjectError; Err.Description: Resume Fin
+End Sub
+Private Function Person(ByVal s As String) As Person
+    Dim f() As String: f = Split(s, ";")
+    Set Person = New Person
+    With Person
+        .Name = f(0): .Age = f(1)
+    End With
+End Function
+--- Person class
+Option Explicit
+Public Name As String
+Private mAge As Integer
+Public Property Get Age() As Integer: Age = mAge: End Property
+Public Property Let Age(ByVal v As Integer)
+    If v < 0 Then Err.Raise 5
+    mAge = v
+End Property
+Public Function Describe() As String: Describe = Name & "(" & mAge & ")": End Function
+--- IRepo class
+Option Explicit
+Public Sub Save(p As Person): End Sub
+Public Function Find(ByVal n As String) As Person: End Function
+Public Property Get Count() As Long: End Property
+Public Function Sorted(Optional ByVal by As Sorting = byName) As Person(): End Function
+--- MemRepo class
+Option Explicit
+Implements IRepo
+Private items As New Collection
+Private Sub IRepo_Save(p As Person)
+    On Error Resume Next
+    items.Add p, p.Name
+    Dim n As Long: n = Err.Number
+    On Error GoTo 0
+    If n <> 0 Then Err.Raise vbObjectError + n, "repo", "has " & p.Name
+End Sub
+Private Function IRepo_Find(ByVal n As String) As Person
+    On Error Resume Next
+    Set IRepo_Find = items(n)
+End Function
+Private Property Get IRepo_Count() As Long: IRepo_Count = items.Count: End Property
+Private Function IRepo_Sorted(Optional ByVal by As Sorting = byName) As Person()
+    Dim a() As Person, i As Long, j As Long, t As Person
+    ReDim a(0 To items.Count - 1)
+    For i = 0 To UBound(a): Set a(i) = items(i + 1): Next
+    For i = 1 To UBound(a)
+        Set t = a(i): j = i - 1
+        Do While j >= 0
+            If Not After(a(j), t, by) Then Exit Do
+            Set a(j + 1) = a(j): j = j - 1
+        Loop
+        Set a(j + 1) = t
+    Next
+    IRepo_Sorted = a
+End Function
+Private Function After(x As Person, y As Person, ByVal by As Sorting) As Boolean
+    If by = byAge Then After = x.Age > y.Age Else After = x.Name > y.Name
+End Function
+--- prints
+ 3  30 True
+Ann(30) Cid(35) Bob(41) 
+AnnCid
+ 457 has Bob
+ 3 
+=== index_of_call_without_arguments
+--- M standard
+Option Explicit
+Private Function Nums() As Long(): Dim a(0 To 2) As Long: a(1) = 5: Nums = a: End Function
+Private Function Vars() As Variant: Vars = Array(1, Array(7, 8)): End Function
+Private Function Dic() As Object: Dim d As Object: Set d = CreateObject("Scripting.Dictionary"): d("a") = Array(4, 6): Set Dic = d: End Function
+Private Function Opt(Optional ByVal n As Long = 3) As Variant: Opt = Array(n, n + 1): End Function
+Sub Main()
+    Dim b As New Box, i As IBox, o As Object, v As Variant
+    Set i = b: Set o = b
+    Debug.Print Nums()(1); Vars()(0); Vars()(1)(1); Dic()("a")(1); Dic.Item("a")(0)
+    Debug.Print Opt()(1); Opt(5)(1)
+    Debug.Print b.Vals()(1); i.Vals()(1); o.Vals()(1); b.Prop(1)(0); i.Prop(2)(1); o.Prop(3)(0)
+    Debug.Print b.Kids("k")(0); b.Kids.Count; i.Kids("k")(1); o.Kids("k")(1)
+    Debug.Print b.OptM()(0); i.OptM()(0); o.OptM()(0); i.OptM(8)(0)
+End Sub
+--- IBox class
+Public Function Vals() As Variant: End Function
+Public Property Get Prop(ByVal n As Long) As Variant: End Property
+Public Property Get Kids() As Collection: End Property
+Public Function OptM(Optional ByVal n As Long = 1) As Variant: End Function
+--- Box class
+Option Explicit
+Implements IBox
+Public Fld As Variant
+Private c As New Collection
+Private Sub Class_Initialize()
+    Fld = Array(3, 4): c.Add Array("x", "y"), "k"
+End Sub
+Public Function Vals() As Variant: Vals = Array(10, 20): End Function
+Public Property Get Prop(ByVal n As Long) As Variant: Prop = Array(n, n * 2): End Property
+Public Property Get Kids() As Collection: Set Kids = c: End Property
+Public Function OptM(Optional ByVal n As Long = 1) As Variant: OptM = Array(n): End Function
+Private Function IBox_Vals() As Variant: IBox_Vals = Vals: End Function
+Private Property Get IBox_Prop(ByVal n As Long) As Variant: IBox_Prop = Prop(n): End Property
+Private Property Get IBox_Kids() As Collection: Set IBox_Kids = c: End Property
+Private Function IBox_OptM(Optional ByVal n As Long = 1) As Variant: IBox_OptM = OptM(n + 1): End Function
+--- prints
+ 5  1  8  6  4 
+ 4  6 
+ 20  20  20  1  4  3 
+x 1 yy
+ 1  2  1  9 
+=== index_of_interface_property
+--- M standard
+Option Explicit
+Sub Main()
+    Dim b As New Box, i As IBox
+    Set i = b
+    Debug.Print i.Kids("k"); i.Kids("k")
+    Debug.Print i.Lists("k")(1)
+    Debug.Print i.Kids(2)
+    Debug.Print i.Lists.Item("k")(0); i.Lists(1)(0)
+End Sub
+--- IBox class
+Public Property Get Kids() As Collection: End Property
+Public Property Get Lists() As Collection: End Property
+--- Box class
+Option Explicit
+Implements IBox
+Private c As New Collection, l As New Collection
+Private Sub Class_Initialize()
+    c.Add "x", "k": c.Add "y": l.Add Array(5, 6), "k"
+End Sub
+Private Property Get IBox_Kids() As Collection: Set IBox_Kids = c: End Property
+Private Property Get IBox_Lists() As Collection: Set IBox_Lists = l: End Property
+--- prints
+xx
+ 6 
+y
+ 5  5 
+=== store_into_interface_property
+--- M standard
+Option Explicit
+Private Sub Bump(ByRef n As Variant): n = n + 1: End Sub
+Private Function Glob() As Object: Static d As Object: If d Is Nothing Then Set d = CreateObject("Scripting.Dictionary")
+    Set Glob = d
+End Function
+Sub Main()
+    Dim b As New Box, i As IBox, o As Object, c As New Collection
+    Set i = b: Set o = b
+    i.Map("a") = 1: b.Map("b") = 2: o.Map("c") = 3: Glob("g") = 4: Glob()("h") = 5
+    i.Map("a") = i.Map("a") + 10: i.Map("b") = b.Map("b") * 2
+    Debug.Print b.Map("a"); i.Map("b"); o.Map("c"); Glob("g"); Glob()("h"); i.Map.Count; i.Map!a
+    i.Map!z = 7: Set i.Map("o") = c: i.Map("o").Add "in": Debug.Print i.Map!z; c.Count; i.Map("o")(1)
+    Bump i.Map("a"): Debug.Print i.Map("a")
+    With i
+        .Map("w") = 9: .Map("w") = .Map("w") - 1: Debug.Print .Map("w"); .Map.Exists("w"); .Kids("k"); .Kids(1)
+        .Kids.Add 33: Debug.Print .Kids(.Kids.Count)
+    End With
+    i.Grid(1, 2) = "x": i.Grid(2, 1) = i.Grid(1, 2) & "y": Debug.Print i.Grid(2, 1); b.Grid(1, 2)
+    i.Inner.Value = 3: i.Inner.Value = i.Inner.Value * 2: Debug.Print b.Inner.Value; i.Inner.Twice(2)
+    Debug.Print i.Map("nope") = Empty; i.Map.Count; UBound(i.Map.Keys)
+    If i.Map("a") > 5 And Not i.Map.Exists("zz") Then Debug.Print "ok"
+    Dim k As Variant: For Each k In i.Map.Keys: Debug.Print k;: Next: Debug.Print
+    For Each k In i.Kids: Debug.Print k;: Next: Debug.Print
+    Call i.Kids.Remove("k"): Debug.Print i.Kids.Count
+End Sub
+--- Cell class
+Public Value As Long
+Public Function Twice(ByVal n As Long) As Long: Twice = Value * n: End Function
+--- IBox class
+Public Property Get Map() As Object: End Property
+Public Property Get Kids() As Collection: End Property
+Public Property Get Inner() As Cell: End Property
+Public Property Get Grid(ByVal x As Long, ByVal y As Long) As Variant: End Property
+Public Property Let Grid(ByVal x As Long, ByVal y As Long, ByVal v As Variant): End Property
+--- Box class
+Option Explicit
+Implements IBox
+Private d As Object, c As New Collection, e As New Cell, g(1 To 2, 1 To 2) As Variant
+Private Sub Class_Initialize()
+    Set d = CreateObject("Scripting.Dictionary"): c.Add "x", "k"
+End Sub
+Public Property Get Map() As Object: Set Map = d: End Property
+Public Property Get Inner() As Cell: Set Inner = e: End Property
+Public Property Get Grid(ByVal x As Long, ByVal y As Long) As Variant: Grid = g(x, y): End Property
+Private Property Get IBox_Map() As Object: Set IBox_Map = d: End Property
+Private Property Get IBox_Kids() As Collection: Set IBox_Kids = c: End Property
+Private Property Get IBox_Inner() As Cell: Set IBox_Inner = e: End Property
+Private Property Get IBox_Grid(ByVal x As Long, ByVal y As Long) As Variant: IBox_Grid = g(x, y): End Property
+Private Property Let IBox_Grid(ByVal x As Long, ByVal y As Long, ByVal v As Variant): g(x, y) = v: End Property
+--- prints
+ 11  4  3  4  5  3  11 
+ 7  1 in
+ 11 
+ 8 Truexx
+ 33 
+xyx
+ 6  12 
+True 7  6 
+ok
+abczownope
+x 33 
+ 1 
+=== nothing_returned_in_variant
+--- M standard
+Option Explicit
+Private Function V(ByVal n As Long) As Variant
+    If n = 1 Then
+        Set V = Nothing
+        Exit Function
+    End If
+    If n = 2 Then V = Null: Exit Function
+    If n = 3 Then V = 0: Exit Function
+    If n = 4 Then V = "": Exit Function
+    If n = 5 Then V = False: Exit Function
+    Set V = Nothing
+End Function
+Private Function W() As Variant
+    W = 5
+    Set W = Nothing
+End Function
+Private Property Get P() As Variant
+    Set P = Nothing
+End Property
+Private Function L() As Long
+    L = 5
+    L = 0
+End Function
+Private Function O() As Object
+    Set O = New Collection
+    Set O = Nothing
+End Function
+Sub Main()
+    Dim i As Long, x As New K
+    For i = 1 To 6: Debug.Print TypeName(V(i)); " ";: Next: Debug.Print
+    Debug.Print V(6) Is Nothing; W() Is Nothing; P Is Nothing; L(); O() Is Nothing; x.Q Is Nothing; x.M Is Nothing; x.T
+End Sub
+--- K class
+Public Property Get Q() As Variant
+    Set Q = Nothing
+End Property
+Public Function M() As Variant
+    Set M = Nothing
+End Function
+Public Function T()
+    T = Empty
+    Set T = Nothing
+    T = TypeName(Me)
+End Function
+--- prints
+Nothing Null Integer String Boolean Nothing 
+TrueTrueTrue 0 TrueTrueTrueK
+=== nothing_kept_in_variant
+--- M standard
+Option Explicit
+Private a As Variant, r As Variant
+Private Type T
+    V As Variant
+    O As Object
+End Type
+Private Function Pick(ByVal n As Long) As Variant
+    Dim out As Variant
+    Set out = Nothing
+    If n > 1 Then out = n
+    If IsObject(out) Then Set Pick = out Else Pick = out
+End Function
+Private Function Find(ByVal c As Collection, ByVal k As String) As Variant
+    Dim v As Variant
+    For Each v In c
+        If v = k Then Find = v: Exit Function
+    Next
+    Set Find = Nothing
+End Function
+Sub Main()
+    Dim b As Variant, c As Object, t1 As T, c2 As New Collection
+    Set b = Nothing: Set a = Nothing: Set t1.V = Nothing
+    Debug.Print b Is Nothing; a Is Nothing; TypeName(b); TypeName(r); t1.V Is Nothing; t1.O Is Nothing
+    Dim i As Long
+    For i = 1 To 2
+        Dim d As Variant
+        Debug.Print TypeName(d): Set d = Nothing: Debug.Print TypeName(d): d = 5
+    Next
+    Debug.Print TypeName(Pick(1)); TypeName(Pick(2))
+    c2.Add "x": Debug.Print TypeName(Find(c2, "x")); TypeName(Find(c2, "y")): Debug.Print IsObject(Find(c2, "y")); IsEmpty(Find(c2, "y"))
+End Sub
+--- prints
+TrueTrueNothingEmptyTrueTrue
+Empty
+Nothing
+Integer
+Nothing
+NothingLong
+StringNothing
+TrueFalse
+=== static_locals_of_properties
+--- M standard
+Option Explicit
+Private Property Get Tick() As Long
+    Static n As Long
+    n = n + 1: Tick = n
+End Property
+Private Property Get Ptick(ByVal k As Long) As Long
+    Static n As Long
+    n = n + k: Ptick = n
+End Property
+Sub Main()
+    Dim b As New Box, i As IBox, j As Long
+    Set i = b
+    For j = 1 To 2
+        Debug.Print i.Tick; i.Grid(j); i.Run(j); b.Own; b.Par(j); b.Tick; Tick; Ptick(j); i.Meta("k"); i.Count
+        i.Grid(1) = j: b.Par(1) = j
+    Next
+End Sub
+--- IBox class
+Public Property Get Tick() As Long: End Property
+Public Property Get Grid(ByVal k As Long) As Long: End Property
+Public Property Let Grid(ByVal k As Long, ByVal v As Long): End Property
+Public Function Run(ByVal k As Long) As Long: End Function
+Public Property Get Meta() As Object: End Property
+Public Property Get Count() As Long: End Property
+--- Box class
+Option Explicit
+Implements IBox
+Private Tick_x As Long
+Public Property Get Tick() As Long
+    Static n As Long, x As Long
+    n = n + 10: Tick_x = Tick_x + 1: Tick = n + Tick_x + x
+End Property
+Private Property Get IBox_Tick() As Long
+    Static n As Long, m As String
+    n = n + 1: m = m & "a": IBox_Tick = n + Len(m)
+End Property
+Private Property Get IBox_Grid(ByVal k As Long) As Long
+    Static n As Long
+    n = n + k: IBox_Grid = n
+End Property
+Private Property Let IBox_Grid(ByVal k As Long, ByVal v As Long)
+    Static n As Long
+    n = n + v: Debug.Print "let"; n;
+End Property
+Private Function IBox_Run(ByVal k As Long) As Long
+    Static n(1 To 2) As Long
+    n(k) = n(k) + 5: IBox_Run = n(1) + n(2)
+End Function
+Private Property Get IBox_Meta() As Object
+    Static d As Object
+    If d Is Nothing Then Set d = CreateObject("Scripting.Dictionary"): d("k") = 1 Else d("k") = d("k") + 1
+    Set IBox_Meta = d
+End Property
+Private Static Property Get IBox_Count() As Long
+    Dim c As New Collection
+    c.Add 1: IBox_Count = c.Count
+End Property
+Public Property Get Own() As Long
+    Static n As Long
+    n = n + 2: Own = n
+End Property
+Public Property Get Par(ByVal k As Long) As Long
+    Static n As Long
+    n = n + k: Par = n
+End Property
+Public Property Let Par(ByVal k As Long, ByVal v As Long)
+    Static n As Long
+    n = n + v: Debug.Print "par"; n
+End Property
+--- prints
+ 2  1  5  2  1  11  1  1  1  1 
+let 1 par 1 
+ 4  3  10  4  3  22  2  3  2  2 
+let 3 par 3 
+=== static_locals_with_one_name
+--- M standard
+Option Explicit
+Private Tick_n As Long
+Private Sub Tick()
+    Tick_n = Tick_n + 1
+End Sub
+Private Function A() As Long
+    Static b_c As Long
+    b_c = b_c + 1: A = b_c
+End Function
+Private Function A_b() As Long
+    Static c As Long
+    c = c + 10: A_b = c
+End Function
+Private Property Get P(ByVal i As Long) As Variant
+    Static v As Variant, n As Long
+    n = n + 1
+    If IsObject(v) Then Set P = v Else P = v & n
+End Property
+Private Property Let P(ByVal i As Long, ByVal x As Variant)
+    Static v As Variant, n As Long
+    n = n + 5: v = v & x: Debug.Print "let "; v; n
+End Property
+Private Property Set P(ByVal i As Long, ByVal x As Variant)
+    Static v As New Collection, n As Long
+    n = n + 7: v.Add x: Debug.Print "set "; v.Count; n
+End Property
+Sub Main()
+    Dim i As Long, k As New K
+    For i = 1 To 2
+        Tick: Debug.Print Tick_n; A(); A_b(); P(1): P(1) = "x": Set P(2) = New Collection
+        k.Go: Debug.Print k.Go_n; k.Peek
+        k.V = i: Debug.Print k.V
+    Next
+End Sub
+--- K class
+Public Go_n As Long
+Private Peek_x As Long
+Public Sub Go()
+    Go_n = Go_n + 2
+End Sub
+Public Function Peek() As Long
+    Peek_x = Peek_x + 3: Peek = Peek_x
+End Function
+Public Property Get V() As Long
+    Static n As Long
+    n = n + 1: V = n + Peek_x
+End Property
+Public Property Let V(ByVal x As Long)
+    Static n As Long
+    n = n + x * 100: Peek_x = Peek_x + n
+End Property
+--- prints
+ 0  1  10 1
+let x 5 
+set  1  7 
+ 2  3 
+ 104 
+ 0  2  20 2
+let xx 10 
+set  2  14 
+ 4  106 
+ 408 
+=== shapes_through_interface
+--- M standard
+Option Explicit
+Private Function Largest(ByVal list As Collection) As IShape
+    Dim s As IShape
+    For Each s In list
+        If Largest Is Nothing Then
+            Set Largest = s
+        ElseIf s.Area > Largest.Area Then
+            Set Largest = s
+        End If
+    Next
+End Function
+Sub Main()
+    Dim all As New Collection, s As IShape, v As Variant, arr(1 To 3) As IShape, i As Long
+    all.Add MakeBox(2, 3), "box": all.Add MakeDisc(1.5), "disc": all.Add MakeBox(1, 1), "unit"
+    Debug.Print Format$(Largest(all).Area, "0.00"); " "; TypeName(Largest(all))
+    For Each s In all
+        i = i + 1: Set arr(i) = s
+        s.Name = s.Name & i: s.Grow 2
+    Next
+    For i = 1 To 3: Debug.Print arr(i).Name; "="; Format$(arr(i).Area, "0.0"); ";";: Next: Debug.Print
+    Debug.Print UBound(arr(1).Points); arr(1).Points()(1); arr(2).Points()(0)
+    Debug.Print arr(1).Meta("kind"); arr(2).Meta("kind"); arr(1).Meta.Count; all("unit").Width
+    arr(1).Meta("kind") = "square": Debug.Print arr(1).Meta("kind"); arr(1).Meta.Exists("q"); arr(1) Is all(1)
+    Set v = arr(2): Debug.Print TypeOf v Is IShape; TypeOf v Is Disc; TypeOf v Is Box
+    Debug.Print Largest(New Collection) Is Nothing
+End Sub
+Private Function MakeBox(ByVal w As Double, ByVal h As Double) As Box
+    Set MakeBox = New Box: MakeBox.Width = w: MakeBox.Height = h
+End Function
+Private Function MakeDisc(ByVal r As Double) As Disc
+    Set MakeDisc = New Disc
+    MakeDisc.Radius = r
+End Function
+--- IShape class
+Option Explicit
+Public Property Get Name() As String: End Property
+Public Property Let Name(ByVal v As String): End Property
+Public Property Get Area() As Double: End Property
+Public Property Get Meta() As Object: End Property
+Public Function Points(Optional ByVal extra As Long) As Double(): End Function
+Public Sub Grow(ByVal k As Double): End Sub
+--- Box class
+Option Explicit
+Implements IShape
+Public Width As Double, Height As Double
+Private n As String, d As Object
+Private Sub Class_Initialize()
+    n = "box": Set d = CreateObject("Scripting.Dictionary"): d("kind") = "box"
+End Sub
+Private Property Get IShape_Name() As String: IShape_Name = n: End Property
+Private Property Let IShape_Name(ByVal v As String): n = v: End Property
+Private Property Get IShape_Area() As Double: IShape_Area = Width * Height: End Property
+Private Property Get IShape_Meta() As Object: Set IShape_Meta = d: End Property
+Private Function IShape_Points(Optional ByVal extra As Long) As Double()
+    Dim p() As Double: ReDim p(0 To 1 + extra): p(0) = Width: p(1) = Height: IShape_Points = p
+End Function
+Private Sub IShape_Grow(ByVal k As Double): Width = Width * k: Height = Height * k: End Sub
+--- Disc class
+Option Explicit
+Implements IShape
+Public Radius As Double
+Private n As String
+Private Property Get IShape_Name() As String: IShape_Name = "disc" & n: End Property
+Private Property Let IShape_Name(ByVal v As String): n = Mid$(v, 5): End Property
+Private Property Get IShape_Area() As Double: IShape_Area = 4 * Atn(1) * Radius ^ 2: End Property
+Private Property Get IShape_Meta() As Object
+    Static d As Object
+    If d Is Nothing Then Set d = CreateObject("Scripting.Dictionary"): d("kind") = "disc"
+    Set IShape_Meta = d
+End Property
+Private Function IShape_Points(Optional ByVal extra As Long) As Double()
+    Dim p(0) As Double: p(0) = Radius: IShape_Points = p
+End Function
+Private Sub IShape_Grow(ByVal k As Double): Radius = Radius * k: End Sub
+--- prints
+7.07 Disc
+box1=24.0;disc2=28.3;box3=4.0;
+ 1  6  3 
+boxdisc 1  2 
+squareFalseTrue
+TrueTrueFalse
+True
+=== results_indexed_with_optional_arguments
+--- M standard
+Option Explicit
+Private Function Parts(Optional ByVal sep As String = ",", Optional ByVal n As Variant) As String()
+    Dim s As String
+    If IsMissing(n) Then s = "a,b;c" Else s = String$(n, "x") & sep & "y"
+    Parts = Split(s, sep)
+End Function
+Private Function Codes() As Byte()
+    Codes = StrConv("AZ", vbFromUnicode)
+End Function
+Private Function Grid() As Variant
+    Dim g(1 To 2, 1 To 2) As Variant
+    g(1, 1) = Array(1, 2): g(2, 2) = "z": Grid = g
+End Function
+Private Property Get Names() As Variant: Names = Array("n0", "n1", "n2"): End Property
+Private Property Get Item(ByVal i As Long) As String: Item = Names()(i) & "!": End Property
+Sub Main()
+    Debug.Print Parts()(1); Parts(";")(1); Parts(n:=2)(0); Parts("-", 1)(1); UBound(Parts())
+    Debug.Print Codes()(1); UBound(Codes); Codes()(0) + 1
+    Debug.Print Grid()(2, 2); Grid()(1, 1)(1); IsEmpty(Grid()(1, 2)); UBound(Grid(), 2)
+    Debug.Print Names()(2); Item(1); Join(Names(), "|"); Join(Parts(, 3), "+")
+    Dim v As Variant, t As String
+    For Each v In Parts(): t = t & "[" & v & "]": Next
+    For Each v In Names: t = t & v: Next
+    Debug.Print t; LBound(Names); IsArray(Names); IsArray(Names()(0))
+End Sub
+--- prints
+b;ccxxy 1 
+ 90  1  66 
+z 2 True 2 
+n2n1!n0|n1|n2xxx+y
+[a][b;c]n0n1n2 0 TrueFalse
+=== item_of_a_collection_given
+--- M standard
+Option Explicit
+Sub Main()
+    Dim b As New Box, i As IBox, o As Object
+    Set i = b: Set o = b
+    Debug.Print i.F()("k"); i.F("k"); b.F()("k"); b.F("k"); i.G()("k"); i.G(1)("k"); b.G()("k"); i.P()("k"); i.P("k"); o.F("k"); o.P("k")
+End Sub
+--- IBox class
+Public Function F() As Collection: End Function
+Public Function G(Optional ByVal n As Long) As Collection: End Function
+Public Property Get P() As Object: End Property
+--- Box class
+Implements IBox
+Private c As New Collection
+Private Sub Class_Initialize(): c.Add 7, "k": End Sub
+Public Function F() As Collection: Set F = c: End Function
+Public Function G(Optional ByVal n As Long) As Collection: Set G = c: End Function
+Public Property Get P() As Object: Set P = c: End Property
+Private Function IBox_F() As Collection: Set IBox_F = c: End Function
+Private Function IBox_G(Optional ByVal n As Long) As Collection: Set IBox_G = c: End Function
+Private Property Get IBox_P() As Object: Set IBox_P = c: End Property
+--- prints
+ 7  7  7  7  7  7  7  7  7  7  7 
+=== arrays_given_through_interface
+--- M standard
+Option Explicit
+Sub Main()
+    Dim i As IBox
+    Set i = New Box
+    Debug.Print i.Names()(0) & i.Names()(1); Val(i.Names()(0)); UBound(i.Names)
+    Debug.Print i.Vals()(1) + i.Vals()(0); i.V()(1); i.V()(0)
+End Sub
+--- IBox class
+Public Property Get Names() As String(): End Property
+Public Function Vals() As Long(): End Function
+Public Property Get V() As Variant: End Property
+--- Box class
+Implements IBox
+Private Property Get IBox_Names() As String(): IBox_Names = Split("1 b"): End Property
+Private Function IBox_Vals() As Long()
+    Dim a(1) As Long: a(1) = 4: IBox_Vals = a
+End Function
+Private Property Get IBox_V() As Variant: IBox_V = Array("p", "q"): End Property
+--- prints
+1b 1  1 
+ 4 qp

@@ -615,7 +615,9 @@ export class CallWriter {
 				: source
 					? this.x.write(source)
 					: atom('Empty');
-		return atom(`${wrap(target, PREC.atom)}(${this.args(indices)})`);
+		const text = wrap(target, PREC.atom);
+		const gap = source ? this.x.gap(source, text) : '';
+		return atom(`${text}${gap}(${this.args(indices)})`);
 	}
 
 	/** The member a late-bound helper names (a string literal), as a VBA member name. */

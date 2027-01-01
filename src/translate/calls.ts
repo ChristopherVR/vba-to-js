@@ -366,6 +366,14 @@ export class CallTranslator {
 			return this.objects.call(object, canonical, this.args.host(args));
 		const group = callee.kind === 'MemberAccess' && this.ctx.facts.interfaceGroup(callee);
 		const access = statement ? 'call' : 'get';
+		// `shelf.Kids("k")`, with Kids of an interface: the item of the Collection that it gives.
+		const reader = group && !statement && args.length ? group.forAccess('get') : null;
+		if (group && reader && !reader.params.length) {
+			const result = this.invoke(group, 'get', this.required(object), []);
+			return reader.returnType?.kind === 'array'
+				? this.index(result, args)
+				: call(this.x.helper('vbIndex'), [result, ...this.args.late(args)]);
+		}
 		if (group && group.reader) {
 			return this.invoke(group, access, object, this.args.forInterface(group.reader, args));
 		}

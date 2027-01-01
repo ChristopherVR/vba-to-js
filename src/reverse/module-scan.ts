@@ -3,6 +3,7 @@
 // its array fields), the names used as values (functions that must be Public), and in a class the
 // hoisted statics of its methods and the fields whose events it hooks.
 import type * as B from '@babel/types';
+import { find } from './desugar/rewrite';
 import type { StaticLocal } from './procedure-spec';
 import { declarationOf, type ProgramInfo } from './program-info';
 import { factoryRecord } from './record-factory';
@@ -54,6 +55,49 @@ export function newFields(d: B.ClassDeclaration): {
 	return { hidden, of };
 }
 
+/**
+ * What tells the name of a Static local in a hoisted name: the procedure's own before it, where a
+ * Property procedure can be `get_X`, and a member of an interface `IShape_X`.
+ */
+function staticNamer(
+	key: string,
+	interfaces: readonly string[] = [],
+): (name: string) => string | null {
+	const bare = key.replace(/^(?:get|let|set)_/, '');
+	const owners = new Set([
+		key,
+		bare,
+		bare.replace('$', '_'),
+		...interfaces.map((i) => `${i}_${bare}`),
+	]);
+	const prefixes = [...owners]
+		.flatMap((o) => ['', 'get_', 'let_', 'set_'].map((access) => `${access}${o}_`))
+		.sort((a, b) => b.length - a.length);
+	return (name) => {
+		const prefix = prefixes.find((p) => name.startsWith(p) && name.length > p.length);
+		return prefix === undefined ? null : name.slice(prefix.length);
+	};
+}
+
+/** Whether a name stands outside its procedure and its own declaration: then it is no Static local. */
+function usedElsewhere(
+	body: readonly B.Node[],
+): (name: string, procedure: B.Node, declaration: B.Node) => boolean {
+	let users: Map<string, Set<B.Node>> | null = null;
+	return (name, procedure, declaration) => {
+		if (!users) {
+			users = new Map();
+			for (const part of body)
+				for (const n of find(part, (x): x is B.Identifier => x.type === 'Identifier')) {
+					const known = users.get(n.name);
+					if (known) known.add(part);
+					else users.set(n.name, new Set([part]));
+				}
+		}
+		return [...(users.get(name) ?? [])].some((at) => at !== procedure && at !== declaration);
+	};
+}
+
 /** The translator's hoisted statics: `let F_x` right before `function F`. */
 export function translatorStatics(body: readonly B.Statement[]): {
 	hidden: Set<B.Statement>;
@@ -61,21 +105,26 @@ export function translatorStatics(body: readonly B.Statement[]): {
 } {
 	const hidden = new Set<B.Statement>();
 	const of = new Map<B.Statement, StaticLocal[]>();
+	const elsewhere = usedElsewhere(body);
 	body.forEach((s, i) => {
 		const f = declarationOf(s);
 		if (f.type !== 'FunctionDeclaration' || !f.id) return;
-		const prefix = `${f.id.name}_`;
+		const local = staticNamer(f.id.name);
 		const found: StaticLocal[] = [];
 		for (let j = i - 1; j >= 0; j--) {
 			const v = body[j] as B.Statement;
 			if (
 				v.type !== 'VariableDeclaration' ||
 				(v.kind !== 'let' && !v.declarations.every((d) => isAutoNew(d.init))) ||
-				!v.declarations.every((d) => d.id.type === 'Identifier' && d.id.name.startsWith(prefix))
+				!v.declarations.every(
+					(d) =>
+						d.id.type === 'Identifier' && local(d.id.name) !== null && !elsewhere(d.id.name, s, v),
+				)
 			)
 				break;
 			const locals = v.declarations.map((d) => ({
 				name: (d.id as B.Identifier).name,
+				vbaName: local((d.id as B.Identifier).name) as string,
 				type: annotationOf(d.id),
 				init: d.init ?? null,
 			}));
@@ -163,19 +212,23 @@ export function staticFields(
 	const members = d.body.body;
 	if (!isTranslated) return { hidden, of };
 	const accessors = newFields(d).hidden;
+	const elsewhere = usedElsewhere(members);
+	const interfaces = (d.implements ?? []).flatMap((i) =>
+		i.type === 'TSExpressionWithTypeArguments' && i.expression.type === 'Identifier'
+			? i.expression.name
+			: [],
+	);
 	members.forEach((m, i) => {
 		if (m.type !== 'ClassMethod' || m.key.type !== 'Identifier' || accessors.has(m)) return;
-		const prefix = `${m.key.name}_`;
+		const local = staticNamer(m.key.name, interfaces);
 		const found: StaticLocal[] = [];
 		for (let j = i - 1; j >= 0; j--) {
 			const f = members[j];
-			if (
-				f?.type !== 'ClassProperty' ||
-				f.key.type !== 'Identifier' ||
-				!f.key.name.startsWith(prefix)
-			)
+			if (f?.type !== 'ClassProperty' || f.key.type !== 'Identifier' || elsewhere(f.key.name, m, f))
 				break;
-			found.unshift({ name: f.key.name, type: annotationOf(f), init: f.value ?? null });
+			const vbaName = local(f.key.name);
+			if (vbaName === null) break;
+			found.unshift({ name: f.key.name, vbaName, type: annotationOf(f), init: f.value ?? null });
 			hidden.add(f);
 		}
 		if (found.length > 0) of.set(m, found);

@@ -9,7 +9,8 @@ export class ImportSet {
 	private readonly helperTypes = new Set<string>();
 	/** The names imported from each module, and whether each is only a type (a record). */
 	private readonly named = new Map<string, Map<string, boolean>>();
-	private readonly namespaces = new Set<string>();
+	/** The modules imported whole, each with its local name. */
+	private readonly namespaces = new Map<string, string>();
 	/** The local name of the host object, once the module uses it. */
 	private host: string | undefined;
 	/** Which module each named import comes from. */
@@ -129,9 +130,14 @@ export class ImportSet {
 
 	/** Another module as a namespace (`import * as Module2 from './Module2'`). */
 	namespace(module: string): Expr {
-		this.namespaces.add(module);
-		this.reserveLocal(module);
-		return id(module);
+		let local = this.namespaces.get(module);
+		if (local === undefined) {
+			// `Function Person() As Person` stands beside the class it makes an object of.
+			local = this.taken.has(module.toLowerCase()) ? this.alias(module) : module;
+			this.namespaces.set(module, local);
+			this.reserveLocal(local);
+		}
+		return id(local);
 	}
 
 	/** The host object. */
@@ -165,8 +171,8 @@ export class ImportSet {
 			const alias = this.host === 'host' ? undefined : this.host;
 			out.push({ kind: 'import', names: [{ name: 'host', alias }], from: this.hostFrom });
 		}
-		for (const module of [...this.namespaces].sort()) {
-			out.push({ kind: 'import', names: [], namespace: module, from: `./${module}${this.suffix}` });
+		for (const [module, local] of [...this.namespaces].sort(([a], [b]) => (a < b ? -1 : 1))) {
+			out.push({ kind: 'import', names: [], namespace: local, from: `./${module}${this.suffix}` });
 		}
 		for (const [module, names] of [...this.named].sort(([a], [b]) => a.localeCompare(b))) {
 			if (this.namespaces.has(module) && names.size === 0) continue;

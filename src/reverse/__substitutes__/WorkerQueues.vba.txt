@@ -1082,12 +1082,14 @@ Private Function ErrorText(ByVal value As Variant) As String
     End If
 End Function
 
-' x | 0: the number without its fraction, as 32 bits with a sign.
-Public Function ToInt32(ByVal n As Double) As Long
-    n = Fix(n)
-    n = n - Int(n / 4294967296#) * 4294967296#
-    If n >= 2147483648# Then n = n - 4294967296#
-    ToInt32 = n
+' x | 0: the number without its fraction, as 32 bits with a sign; 0 for NaN (Null).
+Public Function ToInt32(ByVal n As Variant) As Long
+    Dim d As Double
+    If IsNull(n) Then Exit Function
+    d = Fix(CDbl(n))
+    d = d - Int(d / 4294967296#) * 4294967296#
+    If d >= 2147483648# Then d = d - 4294967296#
+    ToInt32 = d
 End Function
 
 ' The milliseconds from 1970 to a date (d.getTime()); Null for an invalid one.

@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.249](./0.1.249) | 2027-01-01 | Keys on interface properties, Static variables, Nothing in Variants, arrays returned.  |
 | [0.1.248](./0.1.248) | 2027-01-01 | Lists changed in callbacks, results of stored functions, methods beside a spread.      |
 | [0.1.247](./0.1.247) | 2027-01-01 | Object.keys of any value, and for await over async iterators written by hand.          |
 | [0.1.246](./0.1.246) | 2027-01-01 | Typed arrays, mixins, and objects with valueOf as numbers in code from TypeScript.     |

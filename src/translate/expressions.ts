@@ -406,7 +406,8 @@ export class ExpressionTranslator {
 	/** The hoisted name of a Static local: `Procedure_name`. */
 	staticName(sym: VariableSymbol, owner = this.proc?.procedure): string {
 		const procedure = this.ctx.valueName(owner?.name ?? 'static');
-		return this.ctx.generated().hoisted(procedure, this.ctx.valueName(sym.name));
+		const access = /^Property(Get|Let|Set)$/.exec(owner?.kind ?? '')?.[1]?.toLowerCase() ?? null;
+		return this.ctx.generated().staticLocal(sym, procedure, this.ctx.valueName(sym.name), access);
 	}
 
 	localName(symbol: LocalBinding): string {

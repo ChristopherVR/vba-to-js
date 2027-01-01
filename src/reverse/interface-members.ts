@@ -117,8 +117,9 @@ export class InterfaceMembers {
 		const store = (text: string, other?: 'let' | 'set'): string[] =>
 			fixed || (other && member?.setter === other && !member.takesAny) ? ['Err.Raise 383'] : [text];
 		this.procedure('Property Get', name, `() As ${t.name}`, [this.give(name, own, t)]);
-		if (!t.object) this.procedure('Property Let', name, given, store(`${own} = value`, 'set'));
-		if (t.object || t.name === 'Variant')
+		const isObject = !!t.object && !t.array;
+		if (!isObject) this.procedure('Property Let', name, given, store(`${own} = value`, 'set'));
+		if (isObject || t.name === 'Variant')
 			this.procedure(
 				'Property Set',
 				name,
@@ -132,7 +133,7 @@ export class InterfaceMembers {
 
 	/** The result of a procedure, stored with Set when it is an object. */
 	private give(name: string, value: string, t: VbaType): string {
-		if (t.object) return `Set ${name} = ${value}`;
+		if (t.object && !t.array) return `Set ${name} = ${value}`;
 		if (t.name !== 'Variant') return `${name} = ${value}`;
 		return `${this.ctx.generated.support.call('LetAny')} ${name}, ${value}`;
 	}

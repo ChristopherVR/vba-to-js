@@ -139,6 +139,8 @@ export function isDefault(
 	x: ExpressionWriter,
 ): boolean {
 	if (!init) return true;
+	// (A Variant starts as Empty: one that is Nothing was given it.)
+	if (init.type === 'Identifier' && init.name === 'Nothing' && t.name === 'Variant') return false;
 	if (init.type === 'Identifier')
 		return ['Nothing', 'ZeroDate', 'undefined', 'Empty'].includes(init.name);
 	if (init.type === 'NullLiteral') return t.name === 'String';

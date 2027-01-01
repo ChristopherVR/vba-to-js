@@ -171,6 +171,8 @@ export interface MemberInfo {
 	takesAny?: boolean;
 	/** What the arguments of a method are. */
 	readonly takes?: Takes;
+	/** Whether a method has no parameters. */
+	readonly isBare?: boolean;
 }
 
 export interface ClassInfo {
@@ -234,6 +236,8 @@ export function classInfoOf(
 ): ClassInfo {
 	const members = new Map<string, MemberInfo>();
 	const said = saidOf(d);
+	const paramsOf = (m: B.ClassMethod | B.TSMethodSignature): readonly B.Node[] =>
+		m.type === 'ClassMethod' ? m.params : m.parameters;
 	const takes = (m: B.ClassMethod | B.TSMethodSignature): Takes =>
 		argumentTypes(m.type === 'ClassMethod' ? m.params : m.parameters, (t) => types.typeOf(t));
 	const add = (
@@ -244,7 +248,10 @@ export function classInfoOf(
 	): void => {
 		const known = members.get(lower(name));
 		if (!known)
-			members.set(lower(name), { name, kind, type, ...(method && { takes: takes(method) }) });
+			members.set(lower(name), {
+				...{ name, kind, type },
+				...(method && { takes: takes(method), isBare: paramsOf(method).length === 0 }),
+			});
 		// A setter may come before the getter that says the type.
 		else if (!known.type && type && handwritten) members.set(lower(name), { ...known, type });
 	};

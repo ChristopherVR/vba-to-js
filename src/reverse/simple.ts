@@ -422,7 +422,7 @@ export class SimpleWriter {
 		const set =
 			this.isSetReference(arg) ||
 			this.x.isObject(arg) ||
-			(!!proc.resultType?.object && !proc.resultType.list);
+			(!!proc.resultType?.object && !proc.resultType.list && !proc.resultType.array);
 		const { resultType } = proc;
 		if (this.ctx.handwritten && resultType?.object && arg.type === 'Identifier')
 			if (arg.name === 'undefined') return [`Set ${target} = Nothing`];

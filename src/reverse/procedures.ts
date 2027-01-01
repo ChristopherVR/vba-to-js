@@ -182,14 +182,8 @@ export class ProcedureWriter {
 		st: StatementWriter,
 		isStatic: boolean,
 	): void {
-		const node = spec.node;
-		const own =
-			node.type === 'FunctionDeclaration'
-				? (node.id?.name ?? '')
-				: node.type === 'ClassMethod' && node.key.type === 'Identifier'
-					? node.key.name
-					: '';
-		const vbaName = local.name.slice(own.length + 1);
+		const { node } = spec;
+		const { vbaName } = local;
 		// Bounds and `As New` are in the initial value the hoisted variable has.
 		const id = {
 			type: 'Identifier',

@@ -26,6 +26,8 @@ export function returnedValue(s: B.ReturnStatement, ctx: ModuleContext): B.Expre
 export interface StaticLocal {
 	/** The hoisted TypeScript name (`Tick_n`). */
 	readonly name: string;
+	/** Its name in the procedure (`n`). */
+	readonly vbaName: string;
 	readonly type: B.TSType | null;
 	/** Its initial value: a fixed array's bounds, a new object. */
 	readonly init: B.Expression | null;

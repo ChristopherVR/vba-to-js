@@ -194,35 +194,38 @@ End Function`,
 	),
 	ToInt32: P(
 		[],
-		`' x | 0: the number without its fraction, as 32 bits with a sign.
-Public Function ToInt32(ByVal n As Double) As Long
-	n = Fix(n)
-	n = n - Int(n / 4294967296#) * 4294967296#
-	If n >= 2147483648# Then n = n - 4294967296#
-	ToInt32 = n
+		`' x | 0: the number without its fraction, as 32 bits with a sign; 0 for NaN (Null).
+Public Function ToInt32(ByVal n As Variant) As Long
+	Dim d As Double
+	If IsNull(n) Then Exit Function
+	d = Fix(CDbl(n))
+	d = d - Int(d / 4294967296#) * 4294967296#
+	If d >= 2147483648# Then d = d - 4294967296#
+	ToInt32 = d
 End Function`,
 	),
 	ShiftLeft: P(
 		['ToInt32'],
 		`' a << b.
-Public Function ShiftLeft(ByVal a As Double, ByVal b As Double) As Long
+Public Function ShiftLeft(ByVal a As Variant, ByVal b As Variant) As Long
 	ShiftLeft = ToInt32(ToInt32(a) * 2 ^ (ToInt32(b) And 31))
 End Function`,
 	),
 	ShiftRight: P(
 		['ToInt32'],
 		`' a >> b.
-Public Function ShiftRight(ByVal a As Double, ByVal b As Double) As Long
+Public Function ShiftRight(ByVal a As Variant, ByVal b As Variant) As Long
 	ShiftRight = Int(ToInt32(a) / 2 ^ (ToInt32(b) And 31))
 End Function`,
 	),
 	ShiftRightZero: P(
-		[],
+		['ToInt32'],
 		`' a >>> b: the number as 32 bits without a sign, moved to the right.
-Public Function ShiftRightZero(ByVal a As Double, ByVal b As Long) As Double
-	a = Fix(a)
-	a = a - Int(a / 4294967296#) * 4294967296#
-	ShiftRightZero = Int(a / 2 ^ (b And 31))
+Public Function ShiftRightZero(ByVal a As Variant, ByVal b As Variant) As Double
+	Dim d As Double
+	d = ToInt32(a)
+	If d < 0 Then d = d + 4294967296#
+	ShiftRightZero = Int(d / 2 ^ (ToInt32(b) And 31))
 End Function`,
 	),
 	ToFixed: P(

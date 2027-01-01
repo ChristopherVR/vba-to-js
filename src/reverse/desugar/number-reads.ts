@@ -20,6 +20,7 @@ export class NumberReads {
 		if (c.type === 'MemberExpression' && !c.computed) {
 			const name = nameOf(c.property);
 			if (name === 'getTime') return 'leading';
+			if (name === 'charCodeAt') return 'whole';
 			if (name === 'parse' && this.flow.isGlobal(c.object, 'Date')) return 'leading';
 			return this.flow.isGlobal(c.object, 'Number') && READS.has(name ?? '') ? 'leading' : null;
 		}
@@ -38,6 +39,16 @@ export class NumberReads {
 		const name = c.type === 'Identifier' ? c.name : nameOf((c as B.MemberExpression).property);
 		// The moment of an invalid Date.
 		if (name === 'getTime') return support('DateMs', [(c as B.MemberExpression).object]);
+		// What stands after the end of a text.
+		if (name === 'charCodeAt')
+			return support(
+				'CodeOrNull',
+				[
+					(c as B.MemberExpression).object,
+					value ?? ({ type: 'NumericLiteral', value: 0 } as B.Node),
+				],
+				notNumber(),
+			);
 		if (!value) return null;
 		if (name === 'parse') return support('DateMs', [support('ParseDate', [value])]);
 		if (name === 'Number') return support('NumberOrNull', [value], notNumber());

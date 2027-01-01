@@ -200,7 +200,8 @@ class NotNumbers {
 			return;
 		}
 		if (e.type === 'AssignmentExpression' && e.operator !== '=') {
-			if (e.left.type !== 'Identifier') return;
+			// (`n |= 0` is a number whatever n was.)
+			if (e.left.type !== 'Identifier' || /^(?:[&|^]|<<|>>>?)=$/.test(e.operator)) return;
 			const left = copyOf(e.left);
 			const made = store(e.left, this.calculate(left, e.operator.slice(0, -1), e.right));
 			this.changes.set(e, () => become(e, made));

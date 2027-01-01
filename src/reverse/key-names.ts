@@ -37,9 +37,16 @@ export class KeyNames {
 		programs: readonly (B.Program | null | undefined)[],
 		private readonly classes: ReadonlyMap<string, ClassInfo>,
 	) {
+		// `Array.from({ length: 3 })`: the object is no value of the program.
+		const sizes = new Set<B.Node>();
 		for (const program of programs)
 			if (program)
 				rewrite(program, (n) => {
+					if (calls(n, 'Array', 'from')) {
+						const [of] = (n as B.CallExpression).arguments;
+						if (of?.type === 'ObjectExpression') for (const p of of.properties) sizes.add(p);
+					}
+					if (sizes.has(n)) return;
 					if (n.type === 'ObjectProperty' || n.type === 'TSPropertySignature') {
 						if (!isNode(n.key)) return;
 						const name = keyOf(n.key, n.computed);

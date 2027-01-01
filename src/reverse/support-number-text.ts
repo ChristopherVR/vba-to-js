@@ -10,6 +10,14 @@ Public Function NumberOrNull(ByVal value As Variant) As Variant
 	If IsNotNumber(value) Then NumberOrNull = Null Else NumberOrNull = ToNumber(value)
 End Function`,
 	),
+	CodeOrNull: P(
+		[],
+		`' text.charCodeAt(at) in code that asks whether it is NaN, as it is outside the text: Null.
+Public Function CodeOrNull(ByVal text As String, ByVal at As Double) As Variant
+	CodeOrNull = Null
+	If Fix(at) >= 0 And Fix(at) < Len(text) Then CodeOrNull = AscW(Mid$(text, Fix(at) + 1, 1)) And &HFFFF&
+End Function`,
+	),
 	LeadingNumber: P(
 		[],
 		`' parseFloat(value), with Null for NaN: the number that the text starts with.

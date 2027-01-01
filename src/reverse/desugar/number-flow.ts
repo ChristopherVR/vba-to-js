@@ -125,6 +125,7 @@ export class NumberFlow extends NameIndex {
 		const first: B.Node[] = [];
 		if (b.node.type === 'VariableDeclarator') {
 			if (b.node.id.type === 'Identifier' && b.node.init) first.push(b.node.init);
+			first.push(...this.taken(b.node, b.name));
 			const looped = this.loops.get(b.node);
 			if (looped && b.node.id.type === 'Identifier') first.push(this.itemsOf(looped));
 		} else if (b.kind === 'parameter' && b.fn && isFunction(b.fn)) {
@@ -139,6 +140,24 @@ export class NumberFlow extends NameIndex {
 			}
 		}
 		return [...first, ...stored];
+	}
+
+	/** What a name in a pattern gets: `const [a, b = NaN] = xs` and `const { rate = 0 } = o`. */
+	private taken({ id, init }: B.VariableDeclarator, name: string): B.Node[] {
+		const given = (p: B.Node, from: readonly B.Node[]): B.Node[] =>
+			this.nameIn(p) !== name
+				? []
+				: p.type === 'AssignmentPattern'
+					? [...from, p.right]
+					: [...from];
+		if (id.type === 'ArrayPattern' && init)
+			return id.elements.flatMap((p) => (p ? given(p, [this.itemsOf(init)]) : []));
+		if (id.type !== 'ObjectPattern') return [];
+		return id.properties.flatMap((p) =>
+			p.type === 'ObjectProperty'
+				? given(p.value, this.given.get(nameOf(p.key, p.computed) ?? '') ?? [])
+				: [],
+		);
 	}
 
 	private nameIn(p: B.Node): string | null {

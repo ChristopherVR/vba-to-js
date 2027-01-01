@@ -60,11 +60,11 @@ Private Function stats(ByRef xs As Variant) As Object
     n = TsSupport.ArrayLength(xs)
     Dim choice As Variant
     If n Then
-        choice = sum / n
+        choice = TsSupport.Calculate(sum, "/", n)
     Else
         Set choice = Nothing
     End If
-    Dim mean
+    Dim mean As Variant
     TsSupport.LetAny mean, choice
     Dim choice2 As Variant
     If Not TsSupport.IsNullValue(mean) And n > 1 Then
@@ -72,17 +72,17 @@ Private Function stats(ByRef xs As Variant) As Object
         Dim i2 As Long
         result = 0
         For i2 = LBound(xs) To UBound(xs)
-            Dim a As Double
-            a = result
+            Dim a As Variant
+            TsSupport.LetAny a, result
             Dim x2 As Double
             x2 = xs(i2)
-            result = a + (x2 - mean) ^ 2
+            result = TsSupport.Calculate(a, "+", TsSupport.Calculate(TsSupport.Calculate(x2, "-", mean), "**", 2))
         Next
-        choice2 = Sqr(result / (n - 1))
+        choice2 = TsSupport.SquareRoot(TsSupport.Calculate(result, "/", n - 1))
     Else
         Set choice2 = Nothing
     End If
-    Dim sd
+    Dim sd As Variant
     TsSupport.LetAny sd, choice2
     Set stats = TsSupport.NewObject("n", n, "min", min, "max", max, "mean", mean, "sd", sd)
 End Function
@@ -335,6 +335,17 @@ Public Function Calculate(ByVal a As Variant, ByVal operation As String, ByVal b
 TooLarge:
     If Err.Number <> 6 Then Err.Raise Err.Number
     Calculate = sign * Largest
+End Function
+
+' Math.sqrt(value) in code that asks whether it is NaN, which Null stands for.
+Public Function SquareRoot(ByVal value As Variant) As Variant
+    SquareRoot = Null
+    If IsNotNumber(value) Then Exit Function
+    If value >= 1.79769313486231E+308 Then
+        SquareRoot = value
+    ElseIf value >= 0 Then
+        SquareRoot = Sqr(value)
+    End If
 End Function
 
 Public Function JsRemainder(ByVal a As Double, ByVal b As Double) As Double
