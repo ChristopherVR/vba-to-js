@@ -86,6 +86,12 @@ export class ErrorObjects {
 		return this.classes.get('SyntaxError') ?? null;
 	}
 
+	/** The classes of the errors that JavaScript itself throws, which the program asks for. */
+	get thrownByItself(): { readonly type?: string; readonly range?: string } {
+		const [type, range] = [this.classes.get('TypeError'), this.classes.get('RangeError')];
+		return { ...(type && { type }), ...(range && { range }) };
+	}
+
 	/** The class of `Error`, once the program is rewritten to use it; null when Err is enough. */
 	apply(): string | null {
 		const own = new Set(this.project.classes().map((c) => c.name));

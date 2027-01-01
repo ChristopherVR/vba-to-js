@@ -137,6 +137,8 @@ export class ProgramInfo implements TypeNames {
 	readonly collections: Collections;
 	/** The class of errors that are objects, in a program that has them. */
 	readonly errorClass: string | null;
+	/** Those of the errors that JavaScript itself throws. */
+	readonly errorKinds: NonNullable<Desugared['errorKinds']>;
 	/** What the program adds to plain errors: another error may not have it. */
 	readonly errorDetails: ReadonlySet<string>;
 	readonly syntaxError: string | null;
@@ -154,6 +156,7 @@ export class ProgramInfo implements TypeNames {
 		this.bases = found.bases ?? new Map();
 		this.collections = found.collections ?? new Map();
 		this.errorClass = found.errorClass ?? null;
+		this.errorKinds = found.errorKinds ?? {};
 		this.errorDetails = found.errorDetails ?? new Set();
 		this.syntaxError = found.syntaxError ?? null;
 		this.regexps = found.regexps ?? {};

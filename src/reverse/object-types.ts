@@ -141,10 +141,25 @@ function named(
 		}
 		case 'Pick':
 		case 'Omit':
-			return record(of()?.shape);
+			return record(chosen(of()?.shape, literalNames(args[1]), name === 'Pick'));
 		default:
 			return null;
 	}
+}
+
+/** The shape with the fields named only, or with the others. */
+function chosen(
+	shape: Shape | undefined,
+	names: readonly string[] | null,
+	isPick: boolean,
+): Shape | undefined {
+	if (!shape || !names) return shape;
+	const has = (name: string): boolean => names.includes(name) === isPick;
+	return {
+		...shape,
+		field: (name) => (has(name) ? shape.field(name) : undefined),
+		names: shape.names.filter(has),
+	};
 }
 
 /** `A | B` of object types that are Dictionaries of one kind. */

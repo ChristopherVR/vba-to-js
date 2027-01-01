@@ -15,28 +15,21 @@
 ' warning substitute 25:26 VBA's New takes no arguments: TsSupport.NewNamed makes the Named and calls its Init4
 ' warning substitute 28:26 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init5
 ' warning substitute 32:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init5
 ' warning substitute 37:48 Nothing says what this value is: its members are looked up by name when the program runs, as items of a Dictionary (an object literal) or members of an object of a class (reported at its first use in the module)
 ' warning substitute 43:2 try/catch/finally is On Error GoTo with labels; finally runs after the try, the catch, a return or an error they do not handle
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init5
 ' warning substitute 46:9 VBA's New takes no arguments: TsSupport.NewAppError makes the AppError and calls its Init6
 ' warning substitute 47:14 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
 ' warning substitute 50:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init5
 ' warning substitute 51:24 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 55:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
 ' warning substitute 55:25 VBA's New takes no arguments: TsSupport.NewNotFound makes the NotFound and calls its Init
 ' warning substitute 56:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init5
 ' warning substitute 57:21 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 62:3 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init5
 ' warning substitute 67:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
 ' warning substitute 67:26 A function expression is an object whose Apply method runs its body, hoisted into a procedure
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init5
 ' warning substitute 68:21 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
 ' warning substitute 71:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init5
 ' warning substitute 71:39 Destructuring is a temporary and one assignment per part
 ' warning substitute 78:34 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
 ' warning substitute 80:15 VBA's New takes no arguments: TsSupport.NewNotFound makes the NotFound and calls its Init
@@ -93,7 +86,7 @@ Catch:
     Dim e3 As Variant
     Dim eMessage As String
     eMessage = Err.Description
-    If Not TsSupport.TakeThrown(e3, Err.Number, Err.Source, eMessage) Then Set e3 = TsSupport.NewTsError(eMessage)
+    If Not TsSupport.TakeThrown(e3, Err.Number, Err.Source, eMessage) Then Set e3 = TsSupport.CaughtError(Err.Number, eMessage)
     Resume Caught2
 Caught2:
     On Error GoTo 0
@@ -136,7 +129,7 @@ Catch:
     Dim eNumber As Long
     eNumber = Err.Number
     eMessage = Err.Description
-    If Not TsSupport.TakeThrown(e3, eNumber, Err.Source, eMessage) Then Set e3 = TsSupport.NewTsError(eMessage)
+    If Not TsSupport.TakeThrown(e3, eNumber, Err.Source, eMessage) Then Set e3 = TsSupport.CaughtError(eNumber, eMessage)
     Resume Caught2
 Caught2:
     On Error GoTo Rethrow
@@ -170,7 +163,7 @@ Catch:
     Dim err2 As Variant
     Dim errMessage As String
     errMessage = Err.Description
-    If Not TsSupport.TakeThrown(err2, Err.Number, Err.Source, errMessage) Then Set err2 = TsSupport.NewTsError(errMessage)
+    If Not TsSupport.TakeThrown(err2, Err.Number, Err.Source, errMessage) Then Set err2 = TsSupport.CaughtError(Err.Number, errMessage)
     Resume Caught2
 Caught2:
     On Error GoTo 0
@@ -210,7 +203,7 @@ Catch2:
     Dim e3 As Variant
     Dim eMessage As String
     eMessage = Err.Description
-    If Not TsSupport.TakeThrown(e3, Err.Number, Err.Source, eMessage) Then Set e3 = TsSupport.NewTsError(eMessage)
+    If Not TsSupport.TakeThrown(e3, Err.Number, Err.Source, eMessage) Then Set e3 = TsSupport.CaughtError(Err.Number, eMessage)
     Resume Caught3
 Caught3:
     On Error GoTo 0
@@ -237,7 +230,7 @@ Catch:
         Dim e3 As Variant
         Dim eMessage As String
         eMessage = Err.Description
-        If Not TsSupport.TakeThrown(e3, Err.Number, Err.Source, eMessage) Then Set e3 = TsSupport.NewTsError(eMessage)
+        If Not TsSupport.TakeThrown(e3, Err.Number, Err.Source, eMessage) Then Set e3 = TsSupport.CaughtError(Err.Number, eMessage)
         Resume Caught2
 Caught2:
         On Error GoTo 0
@@ -259,7 +252,7 @@ Catch:
     Dim e22 As Variant
     Dim e2Message As String
     e2Message = Err.Description
-    If Not TsSupport.TakeThrown(e22, Err.Number, Err.Source, e2Message) Then Set e22 = TsSupport.NewTsError(e2Message)
+    If Not TsSupport.TakeThrown(e22, Err.Number, Err.Source, e2Message) Then Set e22 = TsSupport.CaughtError(Err.Number, e2Message)
     Resume Caught2
 Caught2:
     On Error GoTo 0
@@ -288,7 +281,7 @@ Catch:
     Dim caught3 As Variant
     Dim caughtMessage As String
     caughtMessage = Err.Description
-    If Not TsSupport.TakeThrown(caught3, Err.Number, Err.Source, caughtMessage) Then Set caught3 = TsSupport.NewTsError(caughtMessage)
+    If Not TsSupport.TakeThrown(caught3, Err.Number, Err.Source, caughtMessage) Then Set caught3 = TsSupport.CaughtError(Err.Number, caughtMessage)
     Resume Caught2
 Caught2:
     On Error GoTo 0
@@ -690,6 +683,16 @@ Public Function ArrayLength(ByRef arr As Variant) As Long
     Exit Function
 NoBounds:
     ArrayLength = 0
+End Function
+
+' An error that Visual Basic raised, as an object: a TypeError for a value of the wrong kind or a
+' missing object or member, a RangeError for a number or a call stack that is too large.
+Public Function CaughtError(ByVal number As Long, ByVal message As String) As Object
+    Select Case number
+        Case 13, 91, 424, 438: Set CaughtError = New TsTypeError
+        Case Else: Set CaughtError = New TsError
+    End Select
+    CaughtError.message = message
 End Function
 
 ' Raises an error that carries a value (throw value). TakeThrown gives a handler the value.

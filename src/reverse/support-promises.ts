@@ -340,14 +340,11 @@ End Sub`,
 };
 
 /** `ReasonOf` in a program that has errors as objects of the class `cls`. */
-export const reasonAsObject = (cls: string): SupportProcedure =>
+export const reasonAsObject = (cls: string, hasKinds: boolean): SupportProcedure =>
 	P(
-		[],
+		hasKinds ? ['CaughtError'] : [],
 		`' What a promise is rejected with for an error: the value thrown, or an object with its message.
 Private Function ReasonOf(ByVal number As Long, ByVal source As String, ByVal description As String) As Variant
-	Dim given As Variant, made As ${cls}
-	Set made = New ${cls}
-	made.message = description
-	Set ReasonOf = made
+${hasKinds ? '	Dim given As Variant\n\tSet ReasonOf = CaughtError(number, description)' : `	Dim given As Variant, made As ${cls}\n\tSet made = New ${cls}\n\tmade.message = description\n\tSet ReasonOf = made`}
 End Function`,
 	);

@@ -73,16 +73,28 @@ export class ThrownValues {
 			this.numbers.set(name, number);
 		}
 		st.emit(`${message} = Err.Description`);
-		const made = this.x.text({
-			type: 'NewExpression',
-			callee: { type: 'Identifier', name: this.x.ctx.program.errorClass },
-			arguments: [this.x.alias(message, typeNamed('String'))],
-			loc: null,
-		} as unknown as B.NewExpression);
-		st.emit(
-			`If Not ${this.support.call('TakeThrown')}(${name}, ${number}, Err.Source, ${message}) Then Set ${name} = ${made}`,
-		);
+		const { type, range } = this.x.ctx.program.errorKinds;
+		if (type ?? range) {
+			const caught = `${this.support.call('CaughtError')}(${number}, ${message})`;
+			this.takeOr(name, number, message, caught);
+		} else {
+			const made = this.x.text({
+				type: 'NewExpression',
+				callee: { type: 'Identifier', name: this.x.ctx.program.errorClass },
+				arguments: [this.x.alias(message, typeNamed('String'))],
+				loc: null,
+			} as unknown as B.NewExpression);
+			this.takeOr(name, number, message, made);
+		}
 		proc.bind(param.name, { vbaName: name, type: VARIANT, ref: false });
+	}
+
+	/** Gives the variable the value thrown, or `made` for an error that VBA raised. */
+	private takeOr(name: string, number: string, message: string, made: string): void {
+		const take = this.support.call('TakeThrown');
+		this.x.st.emit(
+			`If Not ${take}(${name}, ${number}, Err.Source, ${message}) Then Set ${name} = ${made}`,
+		);
 	}
 
 	/** Keeps the value of an error that waits for a `finally`. */

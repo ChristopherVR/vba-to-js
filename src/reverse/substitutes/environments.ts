@@ -165,6 +165,9 @@ export class Environments {
 		b.type = this.ctx.handwritten ? heldArray(type) : type;
 		this.x.proc.bind(d.id.name, { vbaName: p, type: b.type, ref: false });
 		if (d.init) lines.push(this.x.store(p, d.init, this.x.text(d.init), declared));
+		// (`let last: Entry | undefined`: the field is a Variant, where a variable As Object is Nothing.)
+		else if (this.ctx.handwritten && declared?.object && !declared.list && !declared.array)
+			if (!declared.missing) lines.push(`Set ${p} = Nothing`);
 		return true;
 	}
 

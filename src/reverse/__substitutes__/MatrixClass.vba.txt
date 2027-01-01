@@ -28,11 +28,10 @@
 ' warning substitute 100:3 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 101:3 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 103:3 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init3
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init4
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init4
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init4
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init4
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init3
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init3
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init3
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewListSteps makes the ListSteps and calls its Init3
 ' warning substitute 1:1 An array literal with spread items is TsSupport.ArrayConcat of its parts
 ' warning substitute 1:1 A VBA class is a module of its own: ListSteps is written as a class module beside this one
 ' warning substitute 1:1 A VBA class is a module of its own: TsError is written as a class module beside this one
@@ -57,9 +56,9 @@
 ' warning substitute 75:25 map is a loop over the array, with the callback written in place
 ' warning substitute 76:10 map is a loop over the array, with the callback written in place
 ' warning substitute 76:28 map is a loop over the array, with the callback written in place
-' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init4, and new ListSteps(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init3, and new ListSteps(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init3, and new TsError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init4, and new TsError(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init, and new TsRangeError(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 Visual Basic refuses _ as the name of something a project declares: it is unusedValue
@@ -201,7 +200,7 @@ Catch:
         Dim eNumber As Long
         eNumber = Err.Number
         eMessage = Err.Description
-        If Not TsSupport.TakeThrown(e2, eNumber, Err.Source, eMessage) Then Set e2 = TsSupport.NewTsError(eMessage)
+        If Not TsSupport.TakeThrown(e2, eNumber, Err.Source, eMessage) Then Set e2 = TsSupport.CaughtError(eNumber, eMessage)
         Resume Caught
 Caught:
         On Error GoTo 0
@@ -514,7 +513,7 @@ Attribute VB_Exposed = False
 Public current As Variant
 Private list As Variant
 Private position As Double
-Public Sub Init4(ByRef listGiven As Variant)
+Public Sub Init3(ByRef listGiven As Variant)
     list = listGiven
 End Sub
 Public Function moveNext() As Boolean
@@ -543,7 +542,7 @@ Public message As String
 Private Sub Class_Initialize()
     name = "Error"
 End Sub
-Public Sub Init3(Optional ByVal message As Variant)
+Public Sub Init4(Optional ByVal message As Variant)
     If IsMissing(message) Then message = Empty
     Me.message = message
 End Sub
@@ -1339,6 +1338,16 @@ Public Function StrSplit(ByVal s As String, Optional ByVal sep As Variant, Optio
     StrSplit = out
 End Function
 
+' An error that Visual Basic raised, as an object: a TypeError for a value of the wrong kind or a
+' missing object or member, a RangeError for a number or a call stack that is too large.
+Public Function CaughtError(ByVal number As Long, ByVal message As String) As Object
+    Select Case number
+        Case 6, 28: Set CaughtError = New TsRangeError
+        Case Else: Set CaughtError = New TsError
+    End Select
+    CaughtError.message = message
+End Function
+
 ' Raises an error that carries a value (throw value). TakeThrown gives a handler the value.
 Public Sub ThrowValue(ByVal value As Variant, Optional ByVal number As Long = 0)
     Dim source As String, description As String
@@ -1535,14 +1544,8 @@ Public Function NewMatrix(ByVal a1 As Variant) As Matrix
     NewMatrix.Init2 a1
 End Function
 
-' A new TsError, made with the arguments of its TypeScript constructor (new TsError(...)).
-Public Function NewTsError(Optional ByVal a1 As Variant) As TsError
-    Set NewTsError = New TsError
-    NewTsError.Init3 a1
-End Function
-
 ' A new ListSteps, made with the arguments of its TypeScript constructor (new ListSteps(...)).
 Public Function NewListSteps(ByVal a1 As Variant) As ListSteps
     Set NewListSteps = New ListSteps
-    NewListSteps.Init4 a1
+    NewListSteps.Init3 a1
 End Function

@@ -24,7 +24,6 @@
 ' warning substitute 20:19 sort is an insertion sort written in place (stable, as in TypeScript)
 ' warning substitute 20:19 An array literal with spread items is TsSupport.ArrayConcat of its parts
 ' warning substitute 21:4 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init2
 ' warning substitute 26:6 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 35:25 throw is TsSupport.ThrowValue: an error (number vbObjectError + 513) whose Source is the class and whose Description is the message; catch gets the object itself (reported at its first use in the module)
 ' warning substitute 35:31 VBA's New takes no arguments: TsSupport.NewCycleError makes the CycleError and calls its Init
@@ -40,10 +39,10 @@
 ' warning substitute 96:31 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 96:10 An array literal with spread items is TsSupport.ArrayConcat of its parts
 ' warning substitute 10:20 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
-' warning substitute 46:37 VBA's New takes no arguments: TsSupport.NewTsTypeError makes the TsTypeError and calls its Init3
+' warning substitute 46:37 VBA's New takes no arguments: TsSupport.NewTsTypeError makes the TsTypeError and calls its Init2
 ' warning substitute 47:11 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 51:5 A regular expression is a VBScript.RegExp object (Windows only) (reported at its first use in the module)
-' warning substitute 54:18 VBA's New takes no arguments: TsSupport.NewTsSyntaxError makes the TsSyntaxError and calls its Init4
+' warning substitute 54:18 VBA's New takes no arguments: TsSupport.NewTsSyntaxError makes the TsSyntaxError and calls its Init3
 ' warning substitute 56:21 parseFloat is TsSupport.ParseFloat: text that is not a number gives 0 (TypeScript: NaN)
 ' warning substitute 58:16 map is a loop over the array, with the callback written in place
 ' warning substitute 59:12 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
@@ -51,7 +50,7 @@
 ' warning substitute 61:8 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 72:11 The right side of || runs only when needed, as in TypeScript, through an If (VBA's Or evaluates both)
 ' warning substitute 73:20 An increment used as a value is written as a statement before this one
-' warning substitute 75:38 VBA's New takes no arguments: TsSupport.NewTsRangeError makes the TsRangeError and calls its Init5
+' warning substitute 75:38 VBA's New takes no arguments: TsSupport.NewTsRangeError makes the TsRangeError and calls its Init4
 ' warning substitute 76:9 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 82:11 The right side of || runs only when needed, as in TypeScript, through an If (VBA's Or evaluates both)
 ' warning substitute 82:52 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
@@ -59,13 +58,13 @@
 ' warning substitute 96:32 A destructured parameter is one argument whose parts are copied to locals at the start
 ' warning substitute 96:51 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init2, and new TsError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init5, and new TsError(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init3, and new TsTypeError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init2, and new TsTypeError(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init4, and new TsSyntaxError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init3, and new TsSyntaxError(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init5, and new TsRangeError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init4, and new TsRangeError(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 Visual Basic refuses set as the name of something a project declares: it is setValue
 ' warning substitute 1:1 Visual Basic refuses get as the name of something a project declares: it is getValue
 ' ==== FormulaSheet.bas
@@ -172,7 +171,7 @@ Catch:
         Dim e2 As Variant
         Dim eMessage As String
         eMessage = Err.Description
-        If Not TsSupport.TakeThrown(e2, Err.Number, Err.Source, eMessage) Then Set e2 = TsSupport.NewTsError(eMessage)
+        If Not TsSupport.TakeThrown(e2, Err.Number, Err.Source, eMessage) Then Set e2 = TsSupport.CaughtError(Err.Number, eMessage)
         Resume Caught
 Caught:
         On Error GoTo 0
@@ -434,7 +433,7 @@ Public message As String
 Private Sub Class_Initialize()
     name = "Error"
 End Sub
-Public Sub Init2(Optional ByVal message As Variant)
+Public Sub Init5(Optional ByVal message As Variant)
     If IsMissing(message) Then message = Empty
     Me.message = message
 End Sub
@@ -461,7 +460,7 @@ Public name As String
 Private Sub Class_Initialize()
     name = "TypeError"
 End Sub
-Public Sub Init3(Optional ByVal message As Variant)
+Public Sub Init2(Optional ByVal message As Variant)
     If IsMissing(message) Then message = Empty
     Me.message = message
 End Sub
@@ -488,7 +487,7 @@ Public name As String
 Private Sub Class_Initialize()
     name = "SyntaxError"
 End Sub
-Public Sub Init4(Optional ByVal message As Variant)
+Public Sub Init3(Optional ByVal message As Variant)
     If IsMissing(message) Then message = Empty
     Me.message = message
 End Sub
@@ -515,7 +514,7 @@ Public name As String
 Private Sub Class_Initialize()
     name = "RangeError"
 End Sub
-Public Sub Init5(Optional ByVal message As Variant)
+Public Sub Init4(Optional ByVal message As Variant)
     If IsMissing(message) Then message = Empty
     Me.message = message
 End Sub
@@ -962,6 +961,17 @@ Public Function RegExpExec(ByVal r As Object, ByVal str As String) As Variant
     If found.Count = 0 Then RegExpExec = Null Else RegExpExec = MatchParts(found(0))
 End Function
 
+' An error that Visual Basic raised, as an object: a TypeError for a value of the wrong kind or a
+' missing object or member, a RangeError for a number or a call stack that is too large.
+Public Function CaughtError(ByVal number As Long, ByVal message As String) As Object
+    Select Case number
+        Case 13, 91, 424, 438: Set CaughtError = New TsTypeError
+        Case 6, 28: Set CaughtError = New TsRangeError
+        Case Else: Set CaughtError = New TsError
+    End Select
+    CaughtError.message = message
+End Function
+
 ' Raises an error that carries a value (throw value). TakeThrown gives a handler the value.
 Public Sub ThrowValue(ByVal value As Variant, Optional ByVal number As Long = 0)
     Dim source As String, description As String
@@ -1144,12 +1154,6 @@ Public Function NewSheet() As Sheet
     Set NewSheet = New Sheet
 End Function
 
-' A new TsError, made with the arguments of its TypeScript constructor (new TsError(...)).
-Public Function NewTsError(Optional ByVal a1 As Variant) As TsError
-    Set NewTsError = New TsError
-    NewTsError.Init2 a1
-End Function
-
 ' A new CycleError, made with the arguments of its TypeScript constructor (new CycleError(...)).
 Public Function NewCycleError(ByVal a1 As Variant) As CycleError
     Set NewCycleError = New CycleError
@@ -1159,17 +1163,17 @@ End Function
 ' A new TsTypeError, made with the arguments of its TypeScript constructor (new TsTypeError(...)).
 Public Function NewTsTypeError(Optional ByVal a1 As Variant) As TsTypeError
     Set NewTsTypeError = New TsTypeError
-    NewTsTypeError.Init3 a1
+    NewTsTypeError.Init2 a1
 End Function
 
 ' A new TsSyntaxError, made with the arguments of its TypeScript constructor (new TsSyntaxError(...)).
 Public Function NewTsSyntaxError(Optional ByVal a1 As Variant) As TsSyntaxError
     Set NewTsSyntaxError = New TsSyntaxError
-    NewTsSyntaxError.Init4 a1
+    NewTsSyntaxError.Init3 a1
 End Function
 
 ' A new TsRangeError, made with the arguments of its TypeScript constructor (new TsRangeError(...)).
 Public Function NewTsRangeError(Optional ByVal a1 As Variant) As TsRangeError
     Set NewTsRangeError = New TsRangeError
-    NewTsRangeError.Init5 a1
+    NewTsRangeError.Init4 a1
 End Function

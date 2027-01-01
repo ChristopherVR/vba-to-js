@@ -204,7 +204,9 @@ export class UnknownMembers {
 	private mayCall(callee: B.MemberExpression): boolean {
 		const { name } = callee.property as B.Identifier;
 		if (this.x.kindOf(callee.object)?.callable) return true;
-		return COLLECTION.has(name) || this.isHeld(name) || this.x.ctx.program.keys.isKey(name);
+		if (COLLECTION.has(name) || this.isHeld(name)) return true;
+		// (Where nothing has such a member, the call fails when the program runs, as in TypeScript.)
+		return this.x.ctx.program.keys.isKey(name) || !this.isMember(name);
 	}
 
 	/** What a loop or a spread walks of `e`, written as `text`: a Map gives its entries. */

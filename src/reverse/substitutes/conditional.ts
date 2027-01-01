@@ -176,11 +176,18 @@ export class ConditionalWriter {
 		const type = inferred?.object && e.left.type === 'NullLiteral' ? null : inferred;
 		const t = this.x.temp('value', type);
 		const leftText = this.x.text(e.left);
+		// (`node && node.size`: a Variant keeps undefined as Empty, where the node was Nothing.)
+		const left = this.x.kindOf(e.left);
+		const isUndefined = isAnd && !!left?.undef && !!left.object && !left.list && !type?.object;
 		this.x.before(() => {
 			this.st.emit(this.x.store(t, e.left, leftText, type));
 			const truthy = `${this.support.call('IsTruthy')}(${t})`;
 			this.st.emit(`If ${isAnd ? truthy : `Not ${truthy}`} Then`);
 			this.st.nested(() => this.st.emit(this.x.store(t, e.right, this.x.text(e.right), type)));
+			if (isUndefined) {
+				this.st.w.line('Else');
+				this.st.nested(() => this.st.emit(`${t} = Empty`));
+			}
 			this.st.w.line('End If');
 		});
 		return atom(t);

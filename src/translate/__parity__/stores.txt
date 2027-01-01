@@ -6992,3 +6992,158 @@ End Sub
 2024-02-29     4             1             1             61            21 
 01:05:09 PM   0:0            18           -0.5          1899-12-29 06:00
 True          False         False          2029          2030         Mar           Monday
+=== cache_with_eviction_event
+--- CCache class
+Option Explicit
+Private Type TSlot
+    Key As String
+    Used As Long
+    Value As Variant
+End Type
+Private slots() As TSlot, n As Long, clock As Long
+Public Event Evicted(ByVal Key As String, ByRef Cancel As Boolean)
+Public Property Get Capacity() As Long
+    Capacity = UBound(slots)
+End Property
+Public Property Let Capacity(ByVal v As Long)
+    If v < 1 Then Err.Raise 5, "CCache", "Capacity " & v
+    ReDim Preserve slots(1 To v)
+    If n > v Then n = v
+End Property
+Private Sub Class_Initialize()
+    ReDim slots(1 To 2)
+End Sub
+Private Function Find(ByVal Key As String) As Long
+    Dim i As Long
+    For i = 1 To n
+        If StrComp(slots(i).Key, Key, vbTextCompare) = 0 Then Find = i: Exit Function
+    Next
+End Function
+Public Property Get Item(ByVal Key As String) As Variant
+    Dim i As Long: i = Find(Key)
+    If i = 0 Then Item = Null: Exit Property
+    clock = clock + 1: slots(i).Used = clock
+    If IsObject(slots(i).Value) Then Set Item = slots(i).Value Else Item = slots(i).Value
+End Property
+Public Property Let Item(ByVal Key As String, ByVal v As Variant)
+    Dim i As Long, c As Boolean
+    i = Find(Key)
+    If i = 0 Then
+        If n < UBound(slots) Then
+            n = n + 1: i = n
+        Else
+            Dim j As Long: i = 1
+            For j = 2 To n
+                If slots(j).Used < slots(i).Used Then i = j
+            Next
+            RaiseEvent Evicted(slots(i).Key, c)
+            If c Then Exit Property
+        End If
+    End If
+    clock = clock + 1
+    With slots(i)
+        .Key = Key: .Used = clock: .Value = v
+    End With
+End Property
+Public Property Get Count() As Long: Count = n: End Property
+--- CWatch class
+Option Explicit
+Private WithEvents c As CCache
+Public Log As String, Keep As String
+Public Function Init(ByVal x As CCache) As CWatch
+    Set c = x
+    Set Init = Me
+End Function
+Private Sub c_Evicted(ByVal Key As String, Cancel As Boolean)
+    Cancel = (Key = Keep)
+    Log = Log & IIf(Cancel, "!", "-") & Key
+End Sub
+--- M standard
+Option Explicit
+Sub Main()
+    Dim c As New CCache, w As CWatch, t As New CWatch
+    Set w = t.Init(c)
+    c.Item("a") = 1: c.Item("b") = "two"
+    Debug.Print c.Item("A"); c.Item("b"); IsNull(c.Item("z")); c.Count
+    Debug.Print c.Item("a")
+    c.Item("c") = 3.5
+    w.Keep = "a"
+    c.Item("d") = #1/2/2020#
+    Debug.Print w.Log; " "; c.Count; TypeName(c.Item("c")); TypeName(c.Item("d"))
+    c.Capacity = 4: c.Item("d") = Array(1, 2)
+    Debug.Print c.Capacity; c.Count; UBound(c.Item("d")); c.Item("d")(1)
+    On Error Resume Next
+    c.Capacity = 0
+    Debug.Print Err.Number; Err.Source; "|"; Err.Description
+End Sub
+--- prints
+ 1 twoTrue 2 
+ 1 
+-b!a  2 DoubleNull
+ 4  3  1  2 
+ 5 CCache|Capacity 0
+=== pool_of_connections
+--- CConn class
+Option Explicit
+Public Id As Long
+Private mPool As Object, mOpen As Boolean
+Public Sub Attach(ByVal p As Object, ByVal n As Long)
+    Set mPool = p: Id = n: mOpen = True
+End Sub
+Public Sub GiveUp()
+    If Not mOpen Then Err.Raise vbObjectError + 7, "CConn", "closed " & Id
+    mOpen = False
+    mPool.GiveBack Me
+    Set mPool = Nothing
+End Sub
+Private Sub Class_Terminate()
+    Debug.Print "end"; Id; mOpen
+End Sub
+--- CPool class
+Option Explicit
+Private free As Collection, made As Long
+Public MaxSize As Long
+Private Sub Class_Initialize()
+    Set free = New Collection: MaxSize = 2
+End Sub
+Public Function Take(Optional ByVal force As Boolean) As CConn
+    If free.Count > 0 Then
+        Set Take = free(1): free.Remove 1
+        Take.Attach Me, Take.Id
+    ElseIf made < MaxSize Or force Then
+        made = made + 1
+        Set Take = New CConn
+        Take.Attach Me, made
+    End If
+End Function
+Public Sub GiveBack(c As CConn)
+    If free.Count < MaxSize Then free.Add c, "k" & c.Id
+End Sub
+Public Property Get Idle() As Long: Idle = free.Count: End Property
+Public Sub Clear(): Set free = New Collection: End Sub
+--- M standard
+Option Explicit
+Sub Main()
+    Dim p As New CPool, a As CConn, b As CConn, c As CConn
+    Set a = p.Take: Set b = p.Take: Set c = p.Take
+    Debug.Print a.Id; b.Id; c Is Nothing; p.Idle
+    a.GiveUp: Set c = p.Take
+    Debug.Print c Is a; c.Id; p.Idle
+    On Error Resume Next
+    b.GiveUp: b.GiveUp
+    Debug.Print Err.Source; Err.Number - vbObjectError; Err.Description
+    Err.Clear
+    Set b = Nothing
+    Debug.Print "cleared": p.Clear
+    c.GiveUp: Set c = Nothing: Set a = Nothing
+    Debug.Print "idle"; p.Idle
+    p.Clear
+End Sub
+--- prints
+ 1  2 True 0 
+True 1  0 
+CConn 7 closed 2
+cleared
+end 2 False
+idle 1 
+end 1 False

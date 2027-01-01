@@ -29,7 +29,9 @@ export function hasWholeKeys(programs: readonly B.Node[], statics: StaticTypes):
 	const isStore = (target: B.Node): boolean => {
 		if (target.type !== 'MemberExpression' || !target.computed) return false;
 		const held = statics.of(target.object);
-		const isRecord = held ? held.dict === 'record' : statics.of(target.property)?.name === 'String';
+		const key = statics.of(target.property);
+		// (`m[k] = m[k] || []` where nothing tells what either is)
+		const isRecord = held ? held.dict === 'record' : !key || key.name === 'String';
 		return isRecord && mayBeWhole(target.property, statics);
 	};
 	const gives = (n: B.Node): boolean => {

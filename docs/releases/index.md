@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.266](./0.1.266) | 2027-01-02 | Shared variables before they are set, run-time errors as TypeError, missing methods    |
 | [0.1.265](./0.1.265) | 2027-01-02 | Static methods that use private fields, results that may be missing, built patterns    |
 | [0.1.264](./0.1.264) | 2027-01-02 | Library calls beside methods of the same name, lists changed through interfaces        |
 | [0.1.263](./0.1.263) | 2027-01-02 | Lists printed beside what changes them, fields stored by name, console.log of a spread |

@@ -15,7 +15,6 @@
 ' warning substitute 62:3 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
 ' warning substitute 63:3 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
 ' warning substitute 65:3 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init2
 ' warning substitute 68:10 Destructuring is a temporary and one assignment per part
 ' warning substitute 69:4 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
 ' warning substitute 82:10 typeof is TsSupport.TypeOfValue, which tells "string", "number", "boolean", "undefined", "function" and "object"
@@ -34,8 +33,8 @@
 ' warning substitute 15:7 k in o is Dictionary.Exists
 ' warning substitute 20:7 The right side of || runs only when needed, as in TypeScript, through an If (VBA's Or evaluates both)
 ' warning substitute 21:4 throw is TsSupport.ThrowValue: an error (number vbObjectError + 513) whose Source is the class and whose Description is the message; catch gets the object itself (reported at its first use in the module)
-' warning substitute 21:10 VBA's New takes no arguments: TsSupport.NewTsReferenceError makes the TsReferenceError and calls its Init3
-' warning substitute 23:10 VBA's New takes no arguments: TsSupport.NewTsRangeError makes the TsRangeError and calls its Init4
+' warning substitute 21:10 VBA's New takes no arguments: TsSupport.NewTsReferenceError makes the TsReferenceError and calls its Init2
+' warning substitute 23:10 VBA's New takes no arguments: TsSupport.NewTsRangeError makes the TsRangeError and calls its Init3
 ' warning substitute 26:18 Object.freeze is left out: a Dictionary cannot be frozen
 ' warning substitute 26:38 An increment used as a value is written as a statement before this one
 ' warning substitute 26:32 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
@@ -48,11 +47,11 @@
 ' warning substitute 49:14 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 39:13 A destructured parameter is one argument whose parts are copied to locals at the start
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init2, and new TsError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init4, and new TsError(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init3, and new TsReferenceError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init2, and new TsReferenceError(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init4, and new TsRangeError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init3, and new TsRangeError(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 Visual Basic refuses open as the name of something a project declares: it is openValue
 ' warning substitute 1:1 Visual Basic refuses next as the name of something a project declares: it is nextValue
 ' warning substitute 1:1 Visual Basic refuses to as the name of something a project declares: it is toValue
@@ -96,7 +95,7 @@ Catch:
         Dim e2 As Variant
         Dim eMessage As String
         eMessage = Err.Description
-        If Not TsSupport.TakeThrown(e2, Err.Number, Err.Source, eMessage) Then Set e2 = TsSupport.NewTsError(eMessage)
+        If Not TsSupport.TakeThrown(e2, Err.Number, Err.Source, eMessage) Then Set e2 = TsSupport.CaughtError(Err.Number, eMessage)
         Resume Caught
 Caught:
         On Error GoTo 0
@@ -299,7 +298,7 @@ Public message As String
 Private Sub Class_Initialize()
     name = "Error"
 End Sub
-Public Sub Init2(Optional ByVal message As Variant)
+Public Sub Init4(Optional ByVal message As Variant)
     If IsMissing(message) Then message = Empty
     Me.message = message
 End Sub
@@ -326,7 +325,7 @@ Public name As String
 Private Sub Class_Initialize()
     name = "ReferenceError"
 End Sub
-Public Sub Init3(Optional ByVal message As Variant)
+Public Sub Init2(Optional ByVal message As Variant)
     If IsMissing(message) Then message = Empty
     Me.message = message
 End Sub
@@ -353,7 +352,7 @@ Public name As String
 Private Sub Class_Initialize()
     name = "RangeError"
 End Sub
-Public Sub Init4(Optional ByVal message As Variant)
+Public Sub Init3(Optional ByVal message As Variant)
     If IsMissing(message) Then message = Empty
     Me.message = message
 End Sub
@@ -1413,6 +1412,16 @@ Public Function BigNumberLimbs(ByVal value As Variant) As Double
     BigNumberLimbs = sign * m * 2# ^ k
 End Function
 
+' An error that Visual Basic raised, as an object: a TypeError for a value of the wrong kind or a
+' missing object or member, a RangeError for a number or a call stack that is too large.
+Public Function CaughtError(ByVal number As Long, ByVal message As String) As Object
+    Select Case number
+        Case 6, 28: Set CaughtError = New TsRangeError
+        Case Else: Set CaughtError = New TsError
+    End Select
+    CaughtError.message = message
+End Function
+
 ' Raises an error that carries a value (throw value). TakeThrown gives a handler the value.
 Public Sub ThrowValue(ByVal value As Variant, Optional ByVal number As Long = 0)
     Dim source As String, description As String
@@ -1587,20 +1596,14 @@ Public Function NewBank(ByVal a1 As Variant) As Bank
     NewBank.Init a1
 End Function
 
-' A new TsError, made with the arguments of its TypeScript constructor (new TsError(...)).
-Public Function NewTsError(Optional ByVal a1 As Variant) As TsError
-    Set NewTsError = New TsError
-    NewTsError.Init2 a1
-End Function
-
 ' A new TsReferenceError, made with the arguments of its TypeScript constructor (new TsReferenceError(...)).
 Public Function NewTsReferenceError(Optional ByVal a1 As Variant) As TsReferenceError
     Set NewTsReferenceError = New TsReferenceError
-    NewTsReferenceError.Init3 a1
+    NewTsReferenceError.Init2 a1
 End Function
 
 ' A new TsRangeError, made with the arguments of its TypeScript constructor (new TsRangeError(...)).
 Public Function NewTsRangeError(Optional ByVal a1 As Variant) As TsRangeError
     Set NewTsRangeError = New TsRangeError
-    NewTsRangeError.Init4 a1
+    NewTsRangeError.Init3 a1
 End Function

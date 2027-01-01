@@ -6,7 +6,8 @@ import { returnsValue } from '../function-shape';
 import type { Project } from './files';
 import { storedKeys, storesKeys } from './keyed-fields';
 import { membersOf, Receivers, type Holder } from './receivers';
-import { copyOf, find, id, isFunction, keyName, rewrite, typed } from './rewrite';
+import { block, copyOf, find, id, isFunction, keyName, rewrite, typed } from './rewrite';
+import { code } from './steps/code';
 import { keyword } from './support-call';
 
 /** What every object has. */
@@ -86,12 +87,15 @@ export function assignedFields(project: Project): void {
 	for (const [c, name] of asked) {
 		if (has(c, name)) continue;
 		const below = classes.filter((k) => k !== c && above(k).includes(c));
-		const isAlways = below.every(
+		const isMadeToo = made.has(c.id?.name);
+		// (`this.kind ? this.kind() : 'plain'` of an object of the class itself)
+		const isTested = isMadeToo && above(c).some((k) => testsMember(k, name));
+		const isBelow = below.every(
 			(k) =>
 				has(k, name) ||
 				(!made.has(k.id?.name) && below.some((d) => d !== k && above(d).includes(k))),
 		);
-		fromBelow(c, name, below, isAlways);
+		fromBelow(c, name, below, isBelow && !isTested, isMadeToo);
 	}
 	// `Object.assign(new Rect(5, 5), { label: 'big' })`
 	for (const { program } of project.files)
@@ -144,8 +148,24 @@ export function assignedFields(project: Project): void {
 		});
 }
 
+/** Whether a class reads a member of `this` other than to call it. */
+function testsMember(c: Class, name: string): boolean {
+	let found = false;
+	rewrite(c, (n, parent) => {
+		const isCalled = parent?.type === 'CallExpression' && parent.callee === n;
+		found ||= !isCalled && onThis(n) === name;
+	});
+	return found;
+}
+
 /** `this.sound()` and `this.sides` of a class whose subclasses have them: VBA asks the class too. */
-function fromBelow(c: Class, name: string, below: readonly Class[], isAlways: boolean): void {
+function fromBelow(
+	c: Class,
+	name: string,
+	below: readonly Class[],
+	isAlways: boolean,
+	isMadeToo: boolean,
+): void {
 	const found = below.flatMap((k) =>
 		k.body.body.flatMap((m) =>
 			keyName(m) === name && !(m as B.ClassMethod).static ? [{ k, m }] : [],
@@ -168,6 +188,16 @@ function fromBelow(c: Class, name: string, below: readonly Class[], isAlways: bo
 	const { params, key, returnType } = copyOf(
 		most as B.Node as B.Expression,
 	) as B.Node as B.ClassMethod;
+	// (An object of the class itself has no such method.)
+	if (isAlways && isMadeToo) {
+		const [fails] = code(`throw new TypeError('this.${name} is not a function');`);
+		const body = block([fails as B.Statement]);
+		c.body.body.push({
+			...{ type: 'ClassMethod', kind: 'method', static: false, computed: false },
+			...{ key, params, body, ...(returnType && { returnType }) },
+		} as unknown as B.ClassMethod);
+		return;
+	}
 	c.body.body.push({
 		...{ type: 'TSDeclareMethod', kind: 'method', static: false, computed: false },
 		...(isAlways ? { abstract: true } : { optional: true }),

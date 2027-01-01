@@ -12,11 +12,10 @@
 ' warning substitute 50:1 A VBA class is a module of its own: Checking is written as a class module beside this one
 ' warning substitute 67:1 A VBA class is a module of its own: Savings is written as a class module beside this one
 ' warning substitute 81:2 try/catch/finally is On Error GoTo with labels; finally runs after the try, the catch, a return or an error they do not handle
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init
 ' warning substitute 86:3 throw is TsSupport.ThrowValue: an error (number vbObjectError + 513) whose Source is the class and whose Description is the message; catch gets the object itself (reported at its first use in the module)
-' warning substitute 93:12 VBA's New takes no arguments: TsSupport.NewChecking makes the Checking and calls its Init2
-' warning substitute 94:7 VBA's New takes no arguments: TsSupport.NewSavings makes the Savings and calls its Init3
-' warning substitute 95:7 VBA's New takes no arguments: TsSupport.NewChecking makes the Checking and calls its Init2
+' warning substitute 93:12 VBA's New takes no arguments: TsSupport.NewChecking makes the Checking and calls its Init
+' warning substitute 94:7 VBA's New takes no arguments: TsSupport.NewSavings makes the Savings and calls its Init2
+' warning substitute 95:7 VBA's New takes no arguments: TsSupport.NewChecking makes the Checking and calls its Init
 ' warning substitute 98:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
 ' warning substitute 106:11 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
 ' warning substitute 107:11 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
@@ -27,7 +26,6 @@
 ' warning substitute 113:3 An array literal with spread items is TsSupport.ArrayConcat of its parts
 ' warning substitute 114:3 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
 ' warning substitute 117:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init
 ' warning substitute 125:3 map is a loop over the array, with the callback written in place
 ' warning substitute 125:3 filter is a loop over the array, with the callback written in place
 ' warning substitute 126:3 map is a loop over the array, with the callback written in place
@@ -36,41 +34,41 @@
 ' warning substitute 1:1 A VBA class is a module of its own: TsRangeError is written as a class module beside this one
 ' warning substitute 10:14 A parameter property is a field, set by the constructor
 ' warning substitute 9:2 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 10:2 VBA's New takes no arguments: the constructor is Init4, and new Account(...) is a support function that makes the object and calls it
+' warning substitute 10:2 VBA's New takes no arguments: the constructor is Init3, and new Account(...) is a support function that makes the object and calls it
 ' warning substitute 17:17 throw is TsSupport.ThrowValue: an error (number vbObjectError + 513) whose Source is the class and whose Description is the message; catch gets the object itself (reported at its first use in the module)
-' warning substitute 17:23 VBA's New takes no arguments: TsSupport.NewTsRangeError makes the TsRangeError and calls its Init5
-' warning substitute 23:37 VBA's New takes no arguments: TsSupport.NewNoFunds makes the NoFunds and calls its Init6
+' warning substitute 17:23 VBA's New takes no arguments: TsSupport.NewTsRangeError makes the TsRangeError and calls its Init4
+' warning substitute 23:37 VBA's New takes no arguments: TsSupport.NewNoFunds makes the NoFunds and calls its Init5
 ' warning substitute 31:18 Math.round uses a generated VBA helper for finite numbers; JavaScript signed zero is not preserved
 ' warning substitute 32:19 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 38:10 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 43:3 A parameter property is a field, set by the constructor
 ' warning substitute 44:3 A parameter property is a field, set by the constructor
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 42:2 VBA's New takes no arguments: the constructor is Init6, and new NoFunds(...) is a support function that makes the object and calls it
+' warning substitute 42:2 VBA's New takes no arguments: the constructor is Init5, and new NoFunds(...) is a support function that makes the object and calls it
 ' warning substitute 56:3 A parameter property is a field, set by the constructor
 ' warning substitute 9:2 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 54:2 VBA's New takes no arguments: the constructor is Init2, and new Checking(...) is a support function that makes the object and calls it
+' warning substitute 54:2 VBA's New takes no arguments: the constructor is Init, and new Checking(...) is a support function that makes the object and calls it
 ' warning substitute 56:20 The parameter is an Optional Variant, given its default when IsMissing: new passes a missing argument on
 ' warning substitute 17:17 throw is TsSupport.ThrowValue: an error (number vbObjectError + 513) whose Source is the class and whose Description is the message; catch gets the object itself (reported at its first use in the module)
-' warning substitute 17:23 VBA's New takes no arguments: TsSupport.NewTsRangeError makes the TsRangeError and calls its Init5
-' warning substitute 23:37 VBA's New takes no arguments: TsSupport.NewNoFunds makes the NoFunds and calls its Init6
+' warning substitute 17:23 VBA's New takes no arguments: TsSupport.NewTsRangeError makes the TsRangeError and calls its Init4
+' warning substitute 23:37 VBA's New takes no arguments: TsSupport.NewNoFunds makes the NoFunds and calls its Init5
 ' warning substitute 31:18 Math.round uses a generated VBA helper for finite numbers; JavaScript signed zero is not preserved
 ' warning substitute 32:19 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 38:10 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 10:14 A parameter property is a field, set by the constructor
 ' warning substitute 9:2 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 72:10 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
-' warning substitute 10:2 VBA's New takes no arguments: the constructor is Init3, and new Savings(...) is a support function that makes the object and calls it
+' warning substitute 10:2 VBA's New takes no arguments: the constructor is Init2, and new Savings(...) is a support function that makes the object and calls it
 ' warning substitute 17:17 throw is TsSupport.ThrowValue: an error (number vbObjectError + 513) whose Source is the class and whose Description is the message; catch gets the object itself (reported at its first use in the module)
-' warning substitute 17:23 VBA's New takes no arguments: TsSupport.NewTsRangeError makes the TsRangeError and calls its Init5
-' warning substitute 23:37 VBA's New takes no arguments: TsSupport.NewNoFunds makes the NoFunds and calls its Init6
+' warning substitute 17:23 VBA's New takes no arguments: TsSupport.NewTsRangeError makes the TsRangeError and calls its Init4
+' warning substitute 23:37 VBA's New takes no arguments: TsSupport.NewNoFunds makes the NoFunds and calls its Init5
 ' warning substitute 31:18 Math.round uses a generated VBA helper for finite numbers; JavaScript signed zero is not preserved
 ' warning substitute 32:19 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 38:10 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init, and new TsError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init6, and new TsError(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init5, and new TsRangeError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init4, and new TsRangeError(...) is a support function that makes the object and calls it
 ' ==== Accounts.bas
 Attribute VB_Name = "Accounts"
 Public initialised As Boolean
@@ -105,7 +103,7 @@ Catch:
     Dim eNumber As Long
     eNumber = Err.Number
     eMessage = Err.Description
-    If Not TsSupport.TakeThrown(e2, eNumber, Err.Source, eMessage) Then Set e2 = TsSupport.NewTsError(eMessage)
+    If Not TsSupport.TakeThrown(e2, eNumber, Err.Source, eMessage) Then Set e2 = TsSupport.CaughtError(eNumber, eMessage)
     Resume Caught
 Caught:
     On Error GoTo Rethrow
@@ -171,7 +169,7 @@ Catch:
     Dim e2 As Variant
     Dim eMessage As String
     eMessage = VBA.Err.Description
-    If Not TsSupport.TakeThrown(e2, VBA.Err.Number, VBA.Err.Source, eMessage) Then Set e2 = TsSupport.NewTsError(eMessage)
+    If Not TsSupport.TakeThrown(e2, VBA.Err.Number, VBA.Err.Source, eMessage) Then Set e2 = TsSupport.CaughtError(VBA.Err.Number, eMessage)
     Resume Caught
 Caught:
     On Error GoTo 0
@@ -257,7 +255,7 @@ Private Sub Class_Initialize()
     If Not Accounts.initialised Then Accounts.Initialise
     moves = Array()
 End Sub
-Public Sub Init4(ByVal ownerValue As String)
+Public Sub Init3(ByVal ownerValue As String)
     If Not Accounts.initialised Then Accounts.Initialise
     owner = ownerValue
     Accounts.Account_count = Accounts.Account_count + 1
@@ -332,7 +330,7 @@ Public message As String
 Private Sub Class_Initialize()
     name = "Error"
 End Sub
-Public Sub Init6(ByVal accountValue As String, ByVal missingValue As Double)
+Public Sub Init5(ByVal accountValue As String, ByVal missingValue As Double)
     account = accountValue
     missing = missingValue
     TsErrorConstructor accountValue & " is short of " & Format$(missingValue, "0.00")
@@ -373,7 +371,7 @@ Private Sub Class_Initialize()
     If Not Accounts.initialised Then Accounts.Initialise
     moves = Array()
 End Sub
-Public Sub Init2(ByVal owner As String, Optional ByVal overdraftValue As Variant)
+Public Sub Init(ByVal owner As String, Optional ByVal overdraftValue As Variant)
     If Not Accounts.initialised Then Accounts.Initialise
     If IsMissing(overdraftValue) Then overdraftValue = 50
     TsSupport.LetAny overdraft, overdraftValue
@@ -480,7 +478,7 @@ Private Sub Class_Initialize()
     If Not Accounts.initialised Then Accounts.Initialise
     moves = Array()
 End Sub
-Public Sub Init3(ByVal ownerValue As String)
+Public Sub Init2(ByVal ownerValue As String)
     If Not Accounts.initialised Then Accounts.Initialise
     owner = ownerValue
     Accounts.Account_count = Accounts.Account_count + 1
@@ -547,7 +545,7 @@ Public message As String
 Private Sub Class_Initialize()
     name = "Error"
 End Sub
-Public Sub Init(Optional ByVal message As Variant)
+Public Sub Init6(Optional ByVal message As Variant)
     If IsMissing(message) Then message = Empty
     Me.message = message
 End Sub
@@ -574,7 +572,7 @@ Public name As String
 Private Sub Class_Initialize()
     name = "RangeError"
 End Sub
-Public Sub Init5(Optional ByVal message As Variant)
+Public Sub Init4(Optional ByVal message As Variant)
     If IsMissing(message) Then message = Empty
     Me.message = message
 End Sub
@@ -1220,6 +1218,16 @@ Public Function JsonObject(ByVal value As Object) As Variant
     If IsObject(out(0)) Then Set JsonObject = out(0) Else JsonObject = out(0)
 End Function
 
+' An error that Visual Basic raised, as an object: a TypeError for a value of the wrong kind or a
+' missing object or member, a RangeError for a number or a call stack that is too large.
+Public Function CaughtError(ByVal number As Long, ByVal message As String) As Object
+    Select Case number
+        Case 6, 28: Set CaughtError = New TsRangeError
+        Case Else: Set CaughtError = New TsError
+    End Select
+    CaughtError.message = message
+End Function
+
 ' Raises an error that carries a value (throw value). TakeThrown gives a handler the value.
 Public Sub ThrowValue(ByVal value As Variant, Optional ByVal number As Long = 0)
     Dim source As String, description As String
@@ -1394,32 +1402,26 @@ Public Function IsoText(ByVal value As Date) As String
     IsoText = IsoText & "." & Format$(ms - Int(ms / 1000) * 1000, "000") & "Z"
 End Function
 
-' A new TsError, made with the arguments of its TypeScript constructor (new TsError(...)).
-Public Function NewTsError(Optional ByVal a1 As Variant) As TsError
-    Set NewTsError = New TsError
-    NewTsError.Init a1
-End Function
-
 ' A new Checking, made with the arguments of its TypeScript constructor (new Checking(...)).
 Public Function NewChecking(ByVal a1 As Variant, Optional ByVal a2 As Variant) As Checking
     Set NewChecking = New Checking
-    NewChecking.Init2 a1, a2
+    NewChecking.Init a1, a2
 End Function
 
 ' A new Savings, made with the arguments of its TypeScript constructor (new Savings(...)).
 Public Function NewSavings(ByVal a1 As Variant) As Savings
     Set NewSavings = New Savings
-    NewSavings.Init3 a1
+    NewSavings.Init2 a1
 End Function
 
 ' A new TsRangeError, made with the arguments of its TypeScript constructor (new TsRangeError(...)).
 Public Function NewTsRangeError(Optional ByVal a1 As Variant) As TsRangeError
     Set NewTsRangeError = New TsRangeError
-    NewTsRangeError.Init5 a1
+    NewTsRangeError.Init4 a1
 End Function
 
 ' A new NoFunds, made with the arguments of its TypeScript constructor (new NoFunds(...)).
 Public Function NewNoFunds(ByVal a1 As Variant, ByVal a2 As Variant) As NoFunds
     Set NewNoFunds = New NoFunds
-    NewNoFunds.Init6 a1, a2
+    NewNoFunds.Init5 a1, a2
 End Function

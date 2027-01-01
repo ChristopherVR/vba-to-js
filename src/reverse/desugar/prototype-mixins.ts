@@ -4,7 +4,19 @@
 import type * as B from '@babel/types';
 import { plain } from '../array-changes';
 import { declared, type HandFile } from './files';
-import { call, copyOf, find, id, isFunction, keyName, member, rewrite } from './rewrite';
+import { usesThis } from './constructor-bodies';
+import {
+	block,
+	call,
+	copyOf,
+	find,
+	giveBack,
+	id,
+	isFunction,
+	keyName,
+	member,
+	rewrite,
+} from './rewrite';
 
 const isLiteral = (n: B.Node | null | undefined): n is B.ObjectExpression =>
 	n?.type === 'ObjectExpression';
@@ -52,6 +64,12 @@ export function memberOf(
 		const { params, body, async, generator } = value;
 		const kind = value.type === 'ObjectMethod' ? value.kind : 'method';
 		return { ...{ type: 'ClassMethod', kind, params, body, async, generator }, ...shared } as never;
+	}
+	// (`Dog.prototype.sound = () => 'woof';`)
+	if (!isStatic && value?.type === 'ArrowFunctionExpression' && !usesThis(value)) {
+		const { params, async, body: gives } = value;
+		const body = gives.type === 'BlockStatement' ? gives : block([giveBack(gives)]);
+		return { ...{ type: 'ClassMethod', kind: 'method', params, body, async }, ...shared } as never;
 	}
 	return { ...{ type: 'ClassProperty', value }, ...shared } as never;
 }

@@ -104,6 +104,8 @@ export interface Desugared {
 	readonly collections: Collections;
 	/** The class `Error` became, in a program that has errors as objects. */
 	readonly errorClass: string | null;
+	/** The classes of `TypeError` and `RangeError`, when the program has them. */
+	readonly errorKinds?: { readonly type?: string; readonly range?: string };
 	/** The class `SyntaxError` became, when the program has one: JSON.parse throws it. */
 	readonly syntaxError?: string | null;
 	readonly regexps: RegexpForms;
@@ -234,12 +236,13 @@ export function desugar(
 	}
 	madeReceivers(project);
 	classFiles(project);
-	const { syntaxError } = errors;
+	const { syntaxError, thrownByItself: errorKinds } = errors;
 	const { changesLater, errorDetails: details } = project;
 	return {
 		bases,
 		collections,
 		errorClass,
+		errorKinds,
 		syntaxError,
 		regexps,
 		list,

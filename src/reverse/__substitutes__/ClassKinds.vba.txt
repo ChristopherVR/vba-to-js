@@ -29,17 +29,16 @@
 ' warning substitute 53:1 A VBA class is a module of its own: Pool is written as a class module beside this one
 ' warning substitute 64:36 A default VBA cannot hold as a constant: the parameter is an Optional Variant, given its default when IsMissing
 ' warning substitute 65:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init
 ' warning substitute 68:10 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 74:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
 ' warning substitute 79:14 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
 ' warning substitute 79:38 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
 ' warning substitute 82:74 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
-' warning substitute 83:15 VBA's New takes no arguments: TsSupport.NewPool makes the Pool and calls its Init2
+' warning substitute 83:15 VBA's New takes no arguments: TsSupport.NewPool makes the Pool and calls its Init
 ' warning substitute 87:14 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 90:79 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 88:3 throw is TsSupport.ThrowValue: an error (number vbObjectError + 513) whose Source is the class and whose Description is the message; catch gets the object itself (reported at its first use in the module)
-' warning substitute 88:9 VBA's New takes no arguments: TsSupport.NewTsRangeError makes the TsRangeError and calls its Init3
+' warning substitute 88:9 VBA's New takes no arguments: TsSupport.NewTsRangeError makes the TsRangeError and calls its Init2
 ' warning substitute 1:1 A VBA class is a module of its own: TsError is written as a class module beside this one
 ' warning substitute 1:1 A VBA class is a module of its own: TsRangeError is written as a class module beside this one
 ' warning substitute 1:1 A VBA class is a module of its own: TsTypeError is written as a class module beside this one
@@ -62,8 +61,8 @@
 ' warning substitute 33:7 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 33:7 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 35:43 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsRangeError makes the TsRangeError and calls its Init3
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init3
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsRangeError makes the TsRangeError and calls its Init2
 ' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsTypeError makes the TsTypeError and calls its Init4
 ' warning substitute 14:7 VBA's New takes no arguments: TsSupport.NewBox makes the Box and calls its Init5
 ' warning substitute 25:7 VBA's New takes no arguments: TsSupport.NewRod makes the Rod and calls its Init6
@@ -83,12 +82,12 @@
 ' warning substitute 42:27 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
 ' warning substitute 55:14 A parameter property is a field, set by the constructor
 ' warning substitute 54:2 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 55:2 VBA's New takes no arguments: the constructor is Init2, and new Pool(...) is a support function that makes the object and calls it
+' warning substitute 55:2 VBA's New takes no arguments: the constructor is Init, and new Pool(...) is a support function that makes the object and calls it
 ' warning substitute 57:10 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init, and new TsError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init3, and new TsError(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init3, and new TsRangeError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init2, and new TsRangeError(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init4, and new TsTypeError(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 Visual Basic refuses put as the name of something a project declares: it is putValue
@@ -135,7 +134,7 @@ Catch:
     Dim e2 As Variant
     Dim eMessage As String
     eMessage = Err.Description
-    If Not TsSupport.TakeThrown(e2, Err.Number, Err.Source, eMessage) Then Set e2 = TsSupport.NewTsError(eMessage)
+    If Not TsSupport.TakeThrown(e2, Err.Number, Err.Source, eMessage) Then Set e2 = TsSupport.CaughtError(Err.Number, eMessage)
     Resume Caught
 Caught:
     On Error GoTo 0
@@ -459,7 +458,7 @@ Private free As Variant
 Private Sub Class_Initialize()
     free = Array()
 End Sub
-Public Sub Init2(ByVal kindValue As Object)
+Public Sub Init(ByVal kindValue As Object)
     Set kind = kindValue
 End Sub
 Public Function take() As Variant
@@ -496,7 +495,7 @@ Public message As String
 Private Sub Class_Initialize()
     name = "Error"
 End Sub
-Public Sub Init(Optional ByVal message As Variant)
+Public Sub Init3(Optional ByVal message As Variant)
     If IsMissing(message) Then message = Empty
     Me.message = message
 End Sub
@@ -523,7 +522,7 @@ Public name As String
 Private Sub Class_Initialize()
     name = "RangeError"
 End Sub
-Public Sub Init3(Optional ByVal message As Variant)
+Public Sub Init2(Optional ByVal message As Variant)
     If IsMissing(message) Then message = Empty
     Me.message = message
 End Sub
@@ -1093,6 +1092,17 @@ Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback
     End If
 End Function
 
+' An error that Visual Basic raised, as an object: a TypeError for a value of the wrong kind or a
+' missing object or member, a RangeError for a number or a call stack that is too large.
+Public Function CaughtError(ByVal number As Long, ByVal message As String) As Object
+    Select Case number
+        Case 13, 91, 424, 438: Set CaughtError = New TsTypeError
+        Case 6, 28: Set CaughtError = New TsRangeError
+        Case Else: Set CaughtError = New TsError
+    End Select
+    CaughtError.message = message
+End Function
+
 ' Raises an error that carries a value (throw value). TakeThrown gives a handler the value.
 Public Sub ThrowValue(ByVal value As Variant, Optional ByVal number As Long = 0)
     Dim source As String, description As String
@@ -1250,22 +1260,22 @@ Public Function IsoText(ByVal value As Date) As String
     IsoText = IsoText & "." & Format$(ms - Int(ms / 1000) * 1000, "000") & "Z"
 End Function
 
-' A new TsError, made with the arguments of its TypeScript constructor (new TsError(...)).
-Public Function NewTsError(Optional ByVal a1 As Variant) As TsError
-    Set NewTsError = New TsError
-    NewTsError.Init a1
-End Function
-
 ' A new Pool, made with the arguments of its TypeScript constructor (new Pool(...)).
 Public Function NewPool(ByVal a1 As Variant) As Pool
     Set NewPool = New Pool
-    NewPool.Init2 a1
+    NewPool.Init a1
 End Function
 
 ' A new TsRangeError, made with the arguments of its TypeScript constructor (new TsRangeError(...)).
 Public Function NewTsRangeError(Optional ByVal a1 As Variant) As TsRangeError
     Set NewTsRangeError = New TsRangeError
-    NewTsRangeError.Init3 a1
+    NewTsRangeError.Init2 a1
+End Function
+
+' A new TsError, made with the arguments of its TypeScript constructor (new TsError(...)).
+Public Function NewTsError(Optional ByVal a1 As Variant) As TsError
+    Set NewTsError = New TsError
+    NewTsError.Init3 a1
 End Function
 
 ' A new TsTypeError, made with the arguments of its TypeScript constructor (new TsTypeError(...)).

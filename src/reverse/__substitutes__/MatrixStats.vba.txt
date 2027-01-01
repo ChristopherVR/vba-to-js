@@ -23,7 +23,6 @@
 ' warning substitute 22:174 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 25:3 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
 ' warning substitute 26:3 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init2
 ' warning substitute 26:108 Nothing says what this value is: its members are looked up by name when the program runs, as items of a Dictionary (an object literal) or members of an object of a class (reported at its first use in the module)
 ' warning substitute 28:37 map is a loop over the array, with the callback written in place
 ' warning substitute 28:59 A function expression is an object whose Apply method runs its body, hoisted into a procedure
@@ -45,14 +44,14 @@
 ' warning substitute 4:69 A parameter property is a field, set by the constructor
 ' warning substitute 4:3 VBA's New takes no arguments: the constructor is Init, and new Matrix(...) is a support function that makes the object and calls it
 ' warning substitute 9:31 throw is TsSupport.ThrowValue: an error (number vbObjectError + 513) whose Source is the class and whose Description is the message; catch gets the object itself (reported at its first use in the module)
-' warning substitute 9:37 VBA's New takes no arguments: TsSupport.NewTsTypeError makes the TsTypeError and calls its Init3
+' warning substitute 9:37 VBA's New takes no arguments: TsSupport.NewTsTypeError makes the TsTypeError and calls its Init2
 ' warning substitute 10:17 new Array(n) is an array of n Empty items
 ' warning substitute 12:12 VBA's New takes no arguments: TsSupport.NewMatrix makes the Matrix and calls its Init
 ' warning substitute 15:31 map is a loop over the array, with the callback written in place
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init2, and new TsError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init3, and new TsError(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init3, and new TsTypeError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init2, and new TsTypeError(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 Visual Basic refuses _ as the name of something a project declares: it is unusedValue
 ' ==== MatrixStats.bas
 Attribute VB_Name = "MatrixStats"
@@ -218,7 +217,7 @@ Catch:
     Dim e2 As Variant
     Dim eMessage As String
     eMessage = Err.Description
-    If Not TsSupport.TakeThrown(e2, Err.Number, Err.Source, eMessage) Then Set e2 = TsSupport.NewTsError(eMessage)
+    If Not TsSupport.TakeThrown(e2, Err.Number, Err.Source, eMessage) Then Set e2 = TsSupport.CaughtError(Err.Number, eMessage)
     Resume Caught
 Caught:
     On Error GoTo 0
@@ -394,7 +393,7 @@ Public message As String
 Private Sub Class_Initialize()
     name = "Error"
 End Sub
-Public Sub Init2(Optional ByVal message As Variant)
+Public Sub Init3(Optional ByVal message As Variant)
     If IsMissing(message) Then message = Empty
     Me.message = message
 End Sub
@@ -421,7 +420,7 @@ Public name As String
 Private Sub Class_Initialize()
     name = "TypeError"
 End Sub
-Public Sub Init3(Optional ByVal message As Variant)
+Public Sub Init2(Optional ByVal message As Variant)
     If IsMissing(message) Then message = Empty
     Me.message = message
 End Sub
@@ -1384,6 +1383,16 @@ Public Function JsonObject(ByVal value As Object) As Variant
     If IsObject(out(0)) Then Set JsonObject = out(0) Else JsonObject = out(0)
 End Function
 
+' An error that Visual Basic raised, as an object: a TypeError for a value of the wrong kind or a
+' missing object or member, a RangeError for a number or a call stack that is too large.
+Public Function CaughtError(ByVal number As Long, ByVal message As String) As Object
+    Select Case number
+        Case 13, 91, 424, 438: Set CaughtError = New TsTypeError
+        Case Else: Set CaughtError = New TsError
+    End Select
+    CaughtError.message = message
+End Function
+
 ' Raises an error that carries a value (throw value). TakeThrown gives a handler the value.
 Public Sub ThrowValue(ByVal value As Variant, Optional ByVal number As Long = 0)
     Dim source As String, description As String
@@ -1574,14 +1583,8 @@ Public Function NewMatrix(ByVal a1 As Variant, ByVal a2 As Variant, ByVal a3 As 
     NewMatrix.Init a1, a2, a3
 End Function
 
-' A new TsError, made with the arguments of its TypeScript constructor (new TsError(...)).
-Public Function NewTsError(Optional ByVal a1 As Variant) As TsError
-    Set NewTsError = New TsError
-    NewTsError.Init2 a1
-End Function
-
 ' A new TsTypeError, made with the arguments of its TypeScript constructor (new TsTypeError(...)).
 Public Function NewTsTypeError(Optional ByVal a1 As Variant) As TsTypeError
     Set NewTsTypeError = New TsTypeError
-    NewTsTypeError.Init3 a1
+    NewTsTypeError.Init2 a1
 End Function

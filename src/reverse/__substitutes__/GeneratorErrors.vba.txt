@@ -13,8 +13,7 @@
 ' warning substitute 53:11 VBA's New takes no arguments: TsSupport.NewStopClass makes the StopClass and calls its Init2
 ' warning substitute 56:11 VBA's New takes no arguments: TsSupport.NewTsRangeError makes the TsRangeError and calls its Init3
 ' warning substitute 58:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init4
-' warning substitute 66:11 VBA's New takes no arguments: TsSupport.NewTsTypeError makes the TsTypeError and calls its Init5
+' warning substitute 66:11 VBA's New takes no arguments: TsSupport.NewTsTypeError makes the TsTypeError and calls its Init4
 ' warning substitute 24:1 A VBA class is a module of its own: SafeSteps is written as a class module beside this one
 ' warning substitute 16:1 A VBA class is a module of its own: GridSteps is written as a class module beside this one
 ' warning substitute 10:2 A VBA class is a module of its own: BoxFillSteps is written as a class module beside this one
@@ -26,32 +25,31 @@
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 3:2 VBA's New takes no arguments: the constructor is Init2, and new StopClass(...) is a support function that makes the object and calls it
 ' warning substitute 9:2 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewBoxFillSteps makes the BoxFillSteps and calls its Init6
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewBoxFillSteps makes the BoxFillSteps and calls its Init5
 ' warning substitute 1:1 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
 ' warning substitute 28:9 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 1:1 throw is TsSupport.ThrowValue: an error (number vbObjectError + 513) whose Source is the class and whose Description is the message; catch gets the object itself (reported at its first use in the module)
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init4
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init7
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init7
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init7
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init6
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init6
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init6
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init, and new GridSteps(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 throw is TsSupport.ThrowValue: an error (number vbObjectError + 513) whose Source is the class and whose Description is the message; catch gets the object itself (reported at its first use in the module)
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init7
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init7
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init7
-' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init6, and new BoxFillSteps(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init6
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init6
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init6
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init5, and new BoxFillSteps(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 throw is TsSupport.ThrowValue: an error (number vbObjectError + 513) whose Source is the class and whose Description is the message; catch gets the object itself (reported at its first use in the module)
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init7
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init7
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init7
-' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init7, and new IteratorStep(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init6
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init6
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init6
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init6, and new IteratorStep(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init4, and new TsError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init7, and new TsError(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init3, and new TsRangeError(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init5, and new TsTypeError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init4, and new TsTypeError(...) is a support function that makes the object and calls it
 ' ==== GeneratorErrors.bas
 Attribute VB_Name = "GeneratorErrors"
 Public Function grid(ByVal rows As Double) As GridSteps
@@ -92,7 +90,7 @@ Catch:
     Dim e2 As Variant
     Dim eMessage As String
     eMessage = Err.Description
-    If Not TsSupport.TakeThrown(e2, Err.Number, Err.Source, eMessage) Then Set e2 = TsSupport.NewTsError(eMessage)
+    If Not TsSupport.TakeThrown(e2, Err.Number, Err.Source, eMessage) Then Set e2 = TsSupport.CaughtError(Err.Number, eMessage)
     Resume Caught
 Caught:
     On Error GoTo 0
@@ -309,7 +307,7 @@ Catch:
         Dim errorNumber As Long
         errorNumber = Err.Number
         errorMessage = Err.Description
-        If Not TsSupport.TakeThrown(error2, errorNumber, Err.Source, errorMessage) Then Set error2 = TsSupport.NewTsError(errorMessage)
+        If Not TsSupport.TakeThrown(error2, errorNumber, Err.Source, errorMessage) Then Set error2 = TsSupport.CaughtError(errorNumber, errorMessage)
         Resume Caught
 Caught:
         On Error GoTo 0
@@ -466,7 +464,7 @@ Public current As Variant
 Public sent As Variant
 Private state As Double
 Public returned As Variant
-Public Sub Init6(ByVal ownerGiven As Box)
+Public Sub Init5(ByVal ownerGiven As Box)
     Set owner = ownerGiven
 End Sub
 Public Function moveNext() As Boolean
@@ -539,7 +537,7 @@ Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
 Public value As Variant
 Public done As Boolean
-Public Sub Init7(ByVal doneGiven As Boolean, Optional ByVal valueGiven As Variant)
+Public Sub Init6(ByVal doneGiven As Boolean, Optional ByVal valueGiven As Variant)
     If IsMissing(valueGiven) And TypeName(valueGiven) = "Error" Then valueGiven = Empty
     TsSupport.LetAny value, valueGiven
     done = doneGiven
@@ -560,7 +558,7 @@ Public message As String
 Private Sub Class_Initialize()
     name = "Error"
 End Sub
-Public Sub Init4(Optional ByVal message As Variant)
+Public Sub Init7(Optional ByVal message As Variant)
     If IsMissing(message) Then message = Empty
     Me.message = message
 End Sub
@@ -614,7 +612,7 @@ Public name As String
 Private Sub Class_Initialize()
     name = "TypeError"
 End Sub
-Public Sub Init5(Optional ByVal message As Variant)
+Public Sub Init4(Optional ByVal message As Variant)
     If IsMissing(message) Then message = Empty
     Me.message = message
 End Sub
@@ -948,6 +946,17 @@ Public Sub ArrayResize(ByRef arr As Variant, ByVal n As Long)
     End If
 End Sub
 
+' An error that Visual Basic raised, as an object: a TypeError for a value of the wrong kind or a
+' missing object or member, a RangeError for a number or a call stack that is too large.
+Public Function CaughtError(ByVal number As Long, ByVal message As String) As Object
+    Select Case number
+        Case 13, 91, 424, 438: Set CaughtError = New TsTypeError
+        Case 6, 28: Set CaughtError = New TsRangeError
+        Case Else: Set CaughtError = New TsError
+    End Select
+    CaughtError.message = message
+End Function
+
 ' Raises an error that carries a value (throw value). TakeThrown gives a handler the value.
 Public Sub ThrowValue(ByVal value As Variant, Optional ByVal number As Long = 0)
     Dim source As String, description As String
@@ -1067,26 +1076,20 @@ Public Function NewTsRangeError(Optional ByVal a1 As Variant) As TsRangeError
     NewTsRangeError.Init3 a1
 End Function
 
-' A new TsError, made with the arguments of its TypeScript constructor (new TsError(...)).
-Public Function NewTsError(Optional ByVal a1 As Variant) As TsError
-    Set NewTsError = New TsError
-    NewTsError.Init4 a1
-End Function
-
 ' A new TsTypeError, made with the arguments of its TypeScript constructor (new TsTypeError(...)).
 Public Function NewTsTypeError(Optional ByVal a1 As Variant) As TsTypeError
     Set NewTsTypeError = New TsTypeError
-    NewTsTypeError.Init5 a1
+    NewTsTypeError.Init4 a1
 End Function
 
 ' A new BoxFillSteps, made with the arguments of its TypeScript constructor (new BoxFillSteps(...)).
 Public Function NewBoxFillSteps(ByVal a1 As Variant) As BoxFillSteps
     Set NewBoxFillSteps = New BoxFillSteps
-    NewBoxFillSteps.Init6 a1
+    NewBoxFillSteps.Init5 a1
 End Function
 
 ' A new IteratorStep, made with the arguments of its TypeScript constructor (new IteratorStep(...)).
 Public Function NewIteratorStep(ByVal a1 As Variant, Optional ByVal a2 As Variant) As IteratorStep
     Set NewIteratorStep = New IteratorStep
-    NewIteratorStep.Init7 a1, a2
+    NewIteratorStep.Init6 a1, a2
 End Function

@@ -26,7 +26,28 @@ Public Function ClassNameOf(ByVal value As Variant) As String
 End Function`,
 	);
 
+/** An error that VBA raised, as the object that JavaScript would throw. */
+export const caughtError = (cls: string, type = cls, range = cls): SupportProcedure =>
+	P(
+		[],
+		`' An error that Visual Basic raised, as an object: a TypeError for a value of the wrong kind or a
+' missing object or member, a RangeError for a number or a call stack that is too large.
+Public Function CaughtError(ByVal number As Long, ByVal message As String) As Object
+	Select Case number
+${[
+	['13, 91, 424, 438', type],
+	['6, 28', range],
+]
+	.filter(([, made]) => made !== cls)
+	.map(([numbers, made]) => `\t\tCase ${numbers}: Set CaughtError = New ${made}\n`)
+	.join('')}		Case Else: Set CaughtError = New ${cls}
+	End Select
+	CaughtError.message = message
+End Function`,
+	);
+
 export const ERROR_PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
+	CaughtError: caughtError('TsError'),
 	ThrowValue: P(
 		['ErrorHeld', 'ErrorText'],
 		`' Raises an error that carries a value (throw value). TakeThrown gives a handler the value.

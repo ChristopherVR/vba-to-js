@@ -24,7 +24,6 @@
 ' warning substitute 58:3 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 59:3 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 61:3 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
-' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init2
 ' warning substitute 70:16 map is a loop over the array, with the callback written in place
 ' warning substitute 70:16 map is a loop over the array, with the callback written in place
 ' warning substitute 74:19 sort is an insertion sort written in place (stable, as in TypeScript)
@@ -147,7 +146,7 @@ Catch:
         Dim err2 As Variant
         Dim errMessage As String
         errMessage = Err.Description
-        If Not TsSupport.TakeThrown(err2, Err.Number, Err.Source, errMessage) Then Set err2 = TsSupport.NewTsError(errMessage)
+        If Not TsSupport.TakeThrown(err2, Err.Number, Err.Source, errMessage) Then Set err2 = TsSupport.CaughtError(Err.Number, errMessage)
         Resume Caught
 Caught:
         On Error GoTo 0
@@ -870,6 +869,16 @@ Public Function RegExpPattern(ByVal pattern As String) As String
     Next
 End Function
 
+' An error that Visual Basic raised, as an object: a TypeError for a value of the wrong kind or a
+' missing object or member, a RangeError for a number or a call stack that is too large.
+Public Function CaughtError(ByVal number As Long, ByVal message As String) As Object
+    Select Case number
+        Case 6, 28: Set CaughtError = New TsRangeError
+        Case Else: Set CaughtError = New TsError
+    End Select
+    CaughtError.message = message
+End Function
+
 ' Raises an error that carries a value (throw value). TakeThrown gives a handler the value.
 Public Sub ThrowValue(ByVal value As Variant, Optional ByVal number As Long = 0)
     Dim source As String, description As String
@@ -1259,10 +1268,4 @@ End Function
 Public Function NewTsRangeError(Optional ByVal a1 As Variant) As TsRangeError
     Set NewTsRangeError = New TsRangeError
     NewTsRangeError.Init a1
-End Function
-
-' A new TsError, made with the arguments of its TypeScript constructor (new TsError(...)).
-Public Function NewTsError(Optional ByVal a1 As Variant) As TsError
-    Set NewTsError = New TsError
-    NewTsError.Init2 a1
 End Function
