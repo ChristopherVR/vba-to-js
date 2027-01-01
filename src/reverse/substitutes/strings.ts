@@ -221,7 +221,7 @@ export class StringMethods {
 				);
 			}
 			case 'concat':
-				return args.reduce<Out>((acc, x) => binaryOut('&', acc, this.x.write(x)), s);
+				return args.reduce<Out>((acc, x) => binaryOut('&', acc, this.x.sub.library.templatePart(x)), s);
 			case 'toString':
 			case 'valueOf':
 				return s;

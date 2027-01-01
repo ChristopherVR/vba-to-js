@@ -9,6 +9,7 @@ import { plain } from '../array-changes';
 import type { ExpressionWriter } from '../expressions';
 import { stringOut } from '../syntax';
 import { iteratedOf } from '../shapes';
+import { listable } from './shown-fields';
 import { isString, listType, typeNamed, VARIANT, type VbaType } from '../vba-types';
 
 const ident = (name: string): B.Identifier => ({ type: 'Identifier', name }) as B.Identifier;
@@ -134,7 +135,13 @@ export class DestructureWriter {
 		const taken: string[] = [];
 		for (const p of pattern.properties) {
 			if (p.type === 'RestElement') {
-				const rest = `${this.support.call('ObjectWithout')}(${[source, ...taken].join(', ')})`;
+				// (Of an object of a class, the fields.)
+				const isOpen =
+					!type ||
+					type.name === 'Variant' ||
+					this.x.ctx.program.classes.has(type.name.toLowerCase());
+				const all = isOpen ? listable(this.x.ctx, source) : source;
+				const rest = `${this.support.call('ObjectWithout')}(${[all, ...taken].join(', ')})`;
 				this.target(p.argument, this.x.alias(rest, null), rest, declared);
 				continue;
 			}

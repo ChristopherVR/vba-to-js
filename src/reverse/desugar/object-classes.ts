@@ -40,6 +40,9 @@ interface Literal {
 const acts = (o: B.ObjectExpression): boolean =>
 	o.properties.some((p) => p.type === 'ObjectMethod' && !p.computed);
 
+/** A method that says no `this`, which is a function wherever it stands. */
+const isLoose = (m: B.ObjectMethod): boolean => m.kind === 'method' && !m.generator && !usesThis(m);
+
 /** The class whose `this` a literal's arrows mean, and the field that holds its object. */
 interface Owner {
 	name: string;
@@ -115,8 +118,13 @@ export class ObjectClasses {
 		if (!this.chosen && methods.some((m) => m.generator)) return null;
 		if (o.properties.some((p) => p.type === 'SpreadElement' || p.computed || keyName(p) === null)) {
 			// `{ ...api, subscribe(l) { ... } }` is a Dictionary, whose functions need no `this`.
-			if (methods.every((m) => m.kind === 'method' && !m.generator && !usesThis(m)))
+			if (methods.every(isLoose))
 				o.properties = o.properties.map((p) => (p.type === 'ObjectMethod' ? held(p) : p));
+			return null;
+		}
+		// `handlers[name] ?? fallback` takes a function out of a table, which a Dictionary holds.
+		if (!declared && this.isTable(around) && methods.every((m) => isLoose(m))) {
+			o.properties = o.properties.map((p) => (p.type === 'ObjectMethod' ? held(p) : p));
 			return null;
 		}
 		const context = this.context(o, around);
@@ -163,6 +171,21 @@ export class ObjectClasses {
 			contracts.map((d) => d.id.name),
 			owner,
 		);
+	}
+
+	/** Whether the file reads the members of the literal's variable by a name worked out. */
+	private isTable(around: readonly B.Node[]): boolean {
+		const parent = around.at(-1);
+		const name = parent?.type === 'VariableDeclarator' ? (parent.id as B.Identifier).name : null;
+		let isRead = false;
+		if (name)
+			rewrite(this.file.program, (n, by, key) => {
+				if (n.type !== 'MemberExpression' && n.type !== 'OptionalMemberExpression') return;
+				if (!n.computed || n.object.type !== 'Identifier' || n.object.name !== name) return;
+				if (n.property.type === 'StringLiteral') return;
+				isRead ||= key !== 'callee' && !(by?.type === 'AssignmentExpression' && key === 'left');
+			});
+		return isRead;
 	}
 
 	/** Arrows that mean the `this` around the literal: the object holds that one in a field. */

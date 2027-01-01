@@ -26,6 +26,7 @@ import type {
 } from './options';
 import { ownTypeNames } from './desugar/own-type-names';
 import { commonModules } from './desugar/common-modules';
+import { moduleWrappers } from './desugar/module-wrappers';
 import { constructorFunctions } from './desugar/constructor-functions';
 import { namedFunctions } from './desugar/named-functions';
 import { objectPrototypes } from './desugar/object-prototypes';
@@ -198,6 +199,7 @@ function written(
 	const names = new NameAllocator(used);
 	const byHand = handWritten(files, bags, resolved.helpersModule);
 	for (const f of byHand) f.untyped = isUntyped(f);
+	moduleWrappers(byHand);
 	commonModules(byHand, names);
 	namedFunctions(byHand, names);
 	constructorFunctions(byHand);
