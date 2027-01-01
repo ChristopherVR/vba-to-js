@@ -7912,3 +7912,176 @@ x 16  25
  25 -2147221503 empty
 -2147221503 Long
  438 
+=== two_sinks
+--- M standard
+Option Explicit
+Sub Main()
+    Dim f As New Form1
+    f.Go
+    Debug.Print f.Result
+End Sub
+--- Form1 class
+Option Explicit
+Private WithEvents mT As Ticker
+Private WithEvents mU As Ticker
+Private s As String
+Private Sub Class_Initialize()
+    Set mT = New Ticker: Set mU = mT
+End Sub
+Public Sub Go()
+    mT.Run 4
+    Set mU = Nothing
+    mT.Run 2
+End Sub
+Private Sub mT_Tick(ByVal n As Long, Cancel As Boolean)
+    s = s & "t" & n
+    If n = 3 Then Cancel = True
+End Sub
+Private Sub mU_Tick(ByVal n As Long, Cancel As Boolean)
+    s = s & "u" & n & IIf(Cancel, "!", "")
+End Sub
+Private Sub mT_Done(why$)
+    s = s & "[" & why & "]": why = "seen"
+End Sub
+Public Property Get Result() As String: Result = s & mT.Last: End Property
+--- Ticker class
+Option Explicit
+Public Event Tick(ByVal n As Long, Cancel As Boolean)
+Public Event Done(why As String)
+Public Last As String
+Public Sub Run(ByVal n As Long)
+    Dim i As Long, c As Boolean
+    For i = 1 To n
+        RaiseEvent Tick(i, c)
+        If c Then Exit For
+    Next
+    Last = "x" & i
+    RaiseEvent Done(Last)
+End Sub
+--- prints
+t1u1t2u2t3u3![x3]t1t2[x3]seen
+=== rare_statements
+--- M standard
+Option Explicit
+Private Type A4: S As String * 4: End Type
+Private Type TwoW: Lo As Integer: Hi As Integer: End Type
+Private Type OneL: V As Long: End Type
+Private Enum Fl
+    fNone = 0
+    fA = 1
+    fB = 2
+    fC = 4
+    fAll = fA Or fB Or fC
+End Enum
+Private Function Nx(Optional ByVal reset As Boolean) As Long
+    Static n As Long
+    If reset Then n = 0 Else n = n + 1
+    Nx = n
+End Function
+Private Function Opt(a, Optional b As Variant, Optional c As String = "d", Optional d As Long) As String
+    Opt = a & IIf(IsMissing(b), "-", b) & c & d
+End Function
+Private Function Tot(ParamArray p()) As Double
+    Dim v
+    For Each v In p
+        If IsArray(v) Then Tot = Tot + Tot2(v) Else Tot = Tot + v
+    Next
+    If UBound(p) >= 0 Then If Not IsArray(p(0)) Then p(0) = -1
+End Function
+Private Function Tot2(v) As Double
+    Dim i: For i = LBound(v) To UBound(v): Tot2 = Tot2 + v(i): Next
+End Function
+Sub Main()
+    Dim w As TwoW, l As OneL, t As A4, x As Long, f As Fl
+    l.V = &H10002
+    LSet w = l
+    Debug.Print w.Lo; w.Hi
+    t.S = "abcdef": Debug.Print "[" & t.S & "]";: t.S = "z": Debug.Print "[" & t.S & "]"; Len(t)
+    RSet t.S = "q": Debug.Print "[" & t.S & "]"
+    Debug.Print Nx; Nx; Nx(True); Nx
+    Debug.Print Opt(1); Opt(1, 2); Opt(1, , "x"); Opt(1, d:=5); Opt(b:="k", a:="j")
+    x = 7
+    Debug.Print Tot(); Tot(x, 2, Array(1, 2.5)); x
+    f = fAll And Not fB
+    Debug.Print f; (f And fC) = fC; f Xor fA; fA Imp fB; fA Eqv fB
+    x = 3
+    GoSub Dbl: GoSub Dbl
+    Debug.Print x; 7 \ 2; -7 \ 2; -7 Mod 3; 7.5 \ 2; 2 ^ -1; 5 / 2
+    On x / 6 GoTo one, two
+    Debug.Print "none"
+one: Debug.Print "one"
+two: Debug.Print "two"
+    Dim d As Date: d = #2/29/2024 1:30:00 PM#
+    Debug.Print Year(DateAdd("yyyy", 1, d)); Day(DateAdd("yyyy", 1, d)); DateDiff("w", #1/1/2024#, d); DatePart("q", d); Weekday(d, vbMonday); Hour(d); CDbl(d)
+    Debug.Print DateSerial(2024, 14, 0) = #1/31/2025#; Format$(d, "ddd d mmm yy hh:nn AM/PM"); TimeSerial(25, 0, 0) > 1; IsDate("2024-02-30"); CLng(2.5); CLng(3.5); CInt("&H1F"); Round(2.345, 2)
+    Exit Sub
+Dbl: x = x * 2: Return
+End Sub
+--- prints
+ 2  1 
+[abcd][z   ] 4 
+[   q]
+ 1  2  0  1 
+1-d012d01-x01-d5jkd0
+ 0  12.5 -1 
+ 5 True 4 -2 -4 
+ 12  3 -3 -1  4  0.5  2.5 
+two
+ 2025  28  8  1  4  13  45351.5625 
+TrueThu 29 Feb 24 01:30 PMTrueFalse 2  4  31  2.35 
+=== priced_items
+--- M standard
+Option Explicit
+Sub Main()
+    Dim c As Collection, v As IItem, o As Object, i As Long
+    Set c = New Collection
+    c.Add MakeBook("B", 10), "b": c.Add New Pen, "p": c.Add MakeBook("A", 3), "a", Before:=1
+    For Each v In c
+        v.Price = v.Price * 1.1
+        Debug.Print v.Name; v.Price; TypeName(v); TypeOf v Is Book;
+    Next
+    Debug.Print
+    Set o = c("b"): Debug.Print o.Pages; o.Title
+    c.Remove "p": Debug.Print c.Count
+    For i = c.Count To 1 Step -1: Set v = c(i): Debug.Print v.Name;: Next
+    Debug.Print
+    On Error Resume Next
+    c.Add 1, "a": Debug.Print Err.Number: Err.Clear
+    Set v = c("zz"): Debug.Print Err.Number: Err.Clear
+    Set v = c(9): Debug.Print Err.Number: Err.Clear
+    Debug.Print o.Price: Debug.Print Err.Number
+End Sub
+Private Function MakeBook(t As String, pg As Long) As Book
+    Set MakeBook = New Book
+    With MakeBook: .Title = t: .Pages = pg: End With
+End Function
+--- IItem class
+Option Explicit
+Public Property Get Name() As String: End Property
+Public Property Get Price() As Currency: End Property
+Public Property Let Price(ByVal x As Currency): End Property
+--- Book class
+Option Explicit
+Implements IItem
+Public Title As String, Pages As Long
+Private f As Double
+Private Sub Class_Initialize(): f = 1: End Sub
+Private Property Get IItem_Name() As String: IItem_Name = "Book " & Title: End Property
+Private Property Get IItem_Price() As Currency: IItem_Price = Pages * 0.5 * f: End Property
+Private Property Let IItem_Price(ByVal x As Currency): f = x / (Pages * 0.5): End Property
+--- Pen class
+Option Explicit
+Implements IItem
+Private p As Currency
+Private Property Get IItem_Name() As String: IItem_Name = "Pen": End Property
+Private Property Get IItem_Price() As Currency: IItem_Price = p + 1: End Property
+Private Property Let IItem_Price(ByVal x As Currency): p = x: End Property
+--- prints
+Book A 1.65 BookTrueBook B 5.5 BookTruePen 2.1 PenFalse
+ 10 B
+ 2 
+Book BBook A
+ 457 
+ 5 
+ 9 
+ 438 

@@ -21,7 +21,8 @@ import {
 	prototypeMixins,
 	standsAlone,
 } from './prototype-mixins';
-import { find, id, keyName, member } from './rewrite';
+import { prototypeLoops } from './prototype-loops';
+import { find, id, isFunction, keyName, member } from './rewrite';
 
 /** What a statement at the top of a file does to a constructor function. */
 interface Change {
@@ -32,6 +33,7 @@ interface Change {
 
 export function constructorFunctions(files: readonly HandFile[]): void {
 	for (const file of files) {
+		prototypeLoops(file);
 		prototypeMixins(file);
 		inheriting(file);
 	}
@@ -46,27 +48,59 @@ export function constructorFunctions(files: readonly HandFile[]): void {
 	withNew(files.map((f) => f.program));
 }
 
+/** Whether a function gives its first argument, a constructor, the second as its base. */
+function isInheriting(f: B.Node | null | undefined): boolean {
+	if (!f || !isFunction(f) || f.params.length !== 2 || f.body.type !== 'BlockStatement')
+		return false;
+	const [c, p] = f.params.map(nameOf);
+	const changes = f.body.body.map(changeOf);
+	// (`C.super_ = P` says it once more.)
+	const isSaid = (m: Part): boolean => m.name === 'super_' && nameOf(m.value) === p;
+	return (
+		changes.every((x) => x?.of === c && (x?.base ? x.base === p : !!x?.members?.every(isSaid))) &&
+		changes.some((x) => x?.base)
+	);
+}
+
 /** `function extend(C, P) { C.prototype = Object.create(P.prototype); }` with its calls `extend(Dog, Animal);`. */
 function inheriting({ program }: HandFile): void {
 	const made = new Set<string>();
-	for (const s of program.body) {
-		if (s.type !== 'FunctionDeclaration' || !s.id || s.params.length !== 2) continue;
-		const [c, p] = s.params.map(nameOf);
-		const changes = s.body.body.map(changeOf);
-		const isIt = changes.every(
-			(x) => x?.of === c && (x?.base ? x.base === p : !x?.members?.length),
-		);
-		if (isIt && changes.some((x) => x?.base)) made.add(s.id.name);
-	}
+	if (!find(program, (n): n is B.Node => ofPrototype(n) !== null).length) return;
+	// (A program that asks for `super_` has to find it.)
+	const asks = (n: B.Node): boolean => isMember(n) && memberName(n) === 'super_';
+	const isRead = find(program, (n): n is B.Node => asks(n)).length > 1;
+	const isIt = (f: B.Node | null | undefined): boolean => !isRead && isInheriting(f);
+	program.body = program.body.filter((s) => {
+		if (s.type === 'FunctionDeclaration' && s.id && isIt(s)) {
+			made.add(s.id.name);
+			return false;
+		}
+		if (s.type !== 'VariableDeclaration') return true;
+		s.declarations = s.declarations.filter((v) => {
+			const name = nameOf(v.id);
+			if (name && isIt(v.init)) {
+				made.add(name);
+				return false;
+			}
+			// `var util = { inherits: function (C, P) { ... } };`
+			if (!name || v.init?.type !== 'ObjectExpression') return true;
+			v.init.properties = v.init.properties.filter((p) => {
+				const isOne = p.type !== 'SpreadElement' && isIt(p.type === 'ObjectMethod' ? p : p.value);
+				if (isOne) made.add(`${name}.${keyName(p)}`);
+				return !isOne;
+			});
+			return true;
+		});
+		return s.declarations.length > 0;
+	});
 	if (!made.size) return;
-	program.body = program.body.filter(
-		(s) => !(s.type === 'FunctionDeclaration' && s.id && made.has(s.id.name)),
-	);
 	for (const s of program.body) {
 		const e = s.type === 'ExpressionStatement' ? plain(s.expression) : null;
+		if (e?.type !== 'CallExpression') continue;
+		const f = e.callee;
+		const name = isMember(f) ? `${nameOf(f.object)}.${memberName(f)}` : (nameOf(f) ?? '');
 		// (As Node's `util.inherits(Dog, Animal)`.)
-		if (e?.type === 'CallExpression' && made.has(nameOf(e.callee) ?? ''))
-			e.callee = member(id('util'), 'inherits');
+		if (made.has(name)) e.callee = member(id('util'), 'inherits');
 	}
 }
 
@@ -216,7 +250,7 @@ function inBody(holder: { body: B.Statement[] }, program: B.Node): void {
 		}
 	}
 	for (const cls of classes.values()) {
-		constructorOf(cls);
+		constructorOf(cls, classes);
 		callsOfBase(cls, classes);
 	}
 	holder.body = holder.body.flatMap((s) => {

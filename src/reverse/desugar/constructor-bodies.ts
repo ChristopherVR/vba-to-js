@@ -29,7 +29,10 @@ export const usesThis = (body: B.Node): boolean =>
 	).length > 0;
 
 /** Writes what a constructor says of its base as `super(...)`, and functions it keeps as arrows. */
-export function constructorOf(cls: B.ClassDeclaration): void {
+export function constructorOf(
+	cls: B.ClassDeclaration,
+	classes: ReadonlyMap<string, B.ClassDeclaration>,
+): void {
 	const base = nameOf(cls.superClass);
 	const [made] = cls.body.body as [B.ClassMethod];
 	const own = (cls.id as B.Identifier).name;
@@ -54,7 +57,8 @@ export function constructorOf(cls: B.ClassDeclaration): void {
 		const args =
 			how === 'call'
 				? given
-				: given.map((a) => ({ type: 'SpreadElement', argument: a }) as B.SpreadElement);
+				: (nameOf(given[0]) === 'arguments' && passedOn(made, 'constructor', base, classes)) ||
+					given.map((a) => ({ type: 'SpreadElement', argument: a }) as B.SpreadElement);
 		return { ...n, callee: { type: 'Super' }, arguments: args } as B.CallExpression;
 	});
 	if (base && !isCalled)
