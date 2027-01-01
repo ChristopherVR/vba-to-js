@@ -178,7 +178,7 @@ Public Sub main()
     If Not TsSupport.IsNullish(part3) Then
         TsSupport.LetAny value2, part3.length
     End If
-    Debug.Print TsSupport.ShowText(value) & " " & TsSupport.ObjectText(value2) & " " & CStr(TsSupport.ArrayLength(Part_all))
+    Debug.Print TsSupport.ShowText(value) & " " & TsSupport.ShowText(value2) & " " & CStr(TsSupport.ArrayLength(Part_all))
     Dim shelf As Shelf
     Set shelf = New Shelf
     Dim kept As Object

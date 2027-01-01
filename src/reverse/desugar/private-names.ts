@@ -89,7 +89,11 @@ export function sharedMembers({ node }: ClassPlace): void {
 const LIBRARY = /^(?:console|Math|JSON|Object|Array|Number|String|Date|Promise|Symbol|Reflect)$/;
 
 /** A field that was `#count`: neither JSON nor console.log shows it. */
-export type Unlisted = B.ClassProperty & { unlisted?: true };
+export type Unlisted = B.ClassProperty & {
+	unlisted?: true;
+	/** A field that only some objects get: one without it does not list it. */
+	added?: true;
+};
 
 const isPrivate = (m: B.Node): boolean =>
 	m.type === 'ClassPrivateProperty' || m.type === 'ClassPrivateMethod';

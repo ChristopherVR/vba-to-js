@@ -93,7 +93,7 @@ function argumentsOf({ object, name }: Named, parent: B.Node, key: string): numb
 	if (TWO[object]?.has(name)) return isEach(parent, key) || name !== 'parseInt' ? 2 : 1;
 	if (ANY[object]?.has(name)) return Infinity;
 	if (object === 'console' && /^(?:log|info|warn|error|debug)$/.test(name))
-		return isEach(parent, key) ? 3 : 1;
+		return isEach(parent, key) ? 3 : Infinity;
 	return null;
 }
 

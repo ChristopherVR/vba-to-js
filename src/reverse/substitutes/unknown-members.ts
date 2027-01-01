@@ -34,7 +34,7 @@ export class UnknownMembers {
 		if (e.type !== 'MemberExpression' && e.type !== 'OptionalMemberExpression') return null;
 		if (!this.x.ctx.handwritten || e.object.type === 'Super') return null;
 		const key = e.property;
-		if (e.computed ? !this.x.isString(key) : key.type !== 'Identifier') return null;
+		if (e.computed ? !this.isName(e.object, key) : key.type !== 'Identifier') return null;
 		const name = keyOf(key, e.computed);
 		if (this.isFunctionField(e.object, name)) return { object: e.object, key: key as B.Expression };
 		if (e.computed && this.isKeyed(e.object)) return { object: e.object, key: key as B.Expression };
@@ -52,6 +52,13 @@ export class UnknownMembers {
 	private isKeyed(from: B.Expression): boolean {
 		const object = plain(from) as B.Expression;
 		return !!this.classOf(object) && !this.x.kindOf(object)?.dict && !this.x.kindOf(object)?.list;
+	}
+
+	/** Whether a key is a text, or may be one where the object has no items. */
+	private isName(from: B.Expression, key: B.Node): boolean {
+		if (this.x.isString(key)) return true;
+		const t = this.x.kindOf(key);
+		return (!t || (t.name === 'Variant' && !t.list && !t.array)) && this.isKeyed(from);
 	}
 
 	private classOf(object: B.Expression) {

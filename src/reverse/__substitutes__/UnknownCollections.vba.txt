@@ -139,22 +139,20 @@ Public Sub use(ByVal u As Variant)
     TsSupport.CallMember u, "set", "a", 1
     TsSupport.CallMember u, "set", "b", TsSupport.NewObject("q", 2)
     Dim result As Variant
-    Dim kept5 As Variant
     Dim kept4 As Variant
     Dim kept3 As Variant
     Dim kept2 As Variant
     Dim kept As Variant
     TsSupport.LetAny kept, TsSupport.CallMember(u, "get", "a")
-    TsSupport.LetAny kept2, TsSupport.GetMember(TsSupport.CallMember(u, "get", "b"), "q")
-    TsSupport.LetAny kept3, TsSupport.CallMember(u, "has", "c")
-    TsSupport.LetAny kept4, TsSupport.GetMember(u, "size")
-    TsSupport.LetAny kept5, TsSupport.CallMember(u, "delete", "a")
+    TsSupport.LetAny kept2, TsSupport.CallMember(u, "has", "c")
+    TsSupport.LetAny kept3, TsSupport.GetMember(u, "size")
+    TsSupport.LetAny kept4, TsSupport.CallMember(u, "delete", "a")
     If IsObject(u) Then
         TsSupport.LetAny result, TsSupport.CallMember(u, "keys")
     Else
         TsSupport.LetAny result, TsSupport.CallMember(u, "keys")
     End If
-    Debug.Print TsSupport.ShowText(kept) & " " & TsSupport.ShowText(kept2) & " " & TsSupport.ShowText(kept3) & " " & TsSupport.ShowText(kept4) & " " & TsSupport.ShowText(kept5) & " " & TsSupport.ToText(TsSupport.GetMember(u, "size")) & " " & TsSupport.ShowText(result)
+    Debug.Print TsSupport.ShowText(kept) & " " & TsSupport.ShowText(TsSupport.GetMember(TsSupport.CallMember(u, "get", "b"), "q")) & " " & TsSupport.ShowText(kept2) & " " & TsSupport.ShowText(kept3) & " " & TsSupport.ShowText(kept4) & " " & TsSupport.ToText(TsSupport.GetMember(u, "size")) & " " & TsSupport.ShowText(result)
 End Sub
 Public Sub part2()
     use New Reg

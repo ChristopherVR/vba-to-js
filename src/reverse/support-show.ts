@@ -17,6 +17,17 @@ Public Function ShowText(ByVal value As Variant, Optional ByVal kind As String) 
 	End If
 End Function`,
 	),
+	ShowItems: P(
+		['ShowText'],
+		`' The values of a list as console.log prints them, each after a space where something stands before.
+Public Function ShowItems(ByVal values As Variant, Optional ByVal before As String) As String
+	Dim value As Variant
+	For Each value In values
+		ShowItems = ShowItems & before & ShowText(value)
+		before = " "
+	Next
+End Function`,
+	),
 	ShowValue: P(
 		[
 			'ArrayLength',

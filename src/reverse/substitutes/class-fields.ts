@@ -3,6 +3,13 @@ import type * as B from '@babel/types';
 import { isGetter, type ClassOrigin } from '../desugar/class-origin';
 import type { Unlisted } from '../desugar/private-names';
 
+export interface Field {
+	readonly name: string;
+	readonly hidden: boolean;
+	/** Whether only some objects get the field, which the others do not list. */
+	readonly added?: boolean;
+}
+
 /** Whether a method or a field is one of the class's own, not of the class itself. */
 export const own = (m: B.ClassBody['body'][number]): boolean => !(m as { static?: boolean }).static;
 
@@ -16,8 +23,8 @@ export function valuesOf(d: B.ClassDeclaration): { name: string; hidden: boolean
 }
 
 /** The fields of an object of a class in TypeScript's order: parameter properties, then the declared. */
-export function fieldsOf(d: B.ClassDeclaration): { name: string; hidden: boolean }[] {
-	const out: { name: string; hidden: boolean }[] = [];
+export function fieldsOf(d: B.ClassDeclaration): Field[] {
+	const out: Field[] = [];
 	const isHidden = (a: string | null | undefined): boolean => a === 'private' || a === 'protected';
 	for (const m of d.body.body) {
 		if (m.type !== 'ClassMethod' || m.kind !== 'constructor') continue;
@@ -38,6 +45,10 @@ export function fieldsOf(d: B.ClassDeclaration): { name: string; hidden: boolean
 			m.key.type === 'Identifier' &&
 			!(m as Unlisted).unlisted
 		)
-			out.push({ name: m.key.name, hidden: isHidden(m.accessibility) });
+			out.push({
+				name: m.key.name,
+				hidden: isHidden(m.accessibility),
+				added: !!(m as Unlisted).added,
+			});
 	return out;
 }

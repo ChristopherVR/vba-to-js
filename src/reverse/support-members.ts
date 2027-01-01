@@ -36,6 +36,17 @@ Public Function OrUndefined(ByVal value As Variant) As Variant
 	End If
 End Function`,
 	),
+	GivenOnly: P(
+		[],
+		`' The fields of an object without those of some names that it never got.
+Public Function GivenOnly(ByVal fields As Object, ParamArray names() As Variant) As Object
+	Dim name As Variant
+	For Each name In names
+		If IsEmpty(fields(name)) Then fields.Remove name
+	Next
+	Set GivenOnly = fields
+End Function`,
+	),
 	ReadProperty: P(
 		['LetAny', 'OwnName'],
 		`' A member of an object of a class: Empty where the class has none of that name.

@@ -28,19 +28,42 @@ export function consoleCall(
 		`console.${name} is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator)`,
 	);
 	const one = (a: B.Node): Out => {
-		if (a.type === 'SpreadElement') return atom(`Join(${x.text(a.argument)}, " ")`);
+		if (a.type === 'SpreadElement') return items(x, [a], true);
 		const value = a as B.Expression;
 		const t = x.kindOf(value);
 		if (t?.big) return binaryOut('&', text(value), stringOut('n'));
 		return isLaidOut(x, value, t) ? shown(x, value, t) : text(value);
 	};
 	const { head, rest } = formatted(x, e, one);
-	const parts = [...head, ...rest.map(one)];
-	if (parts.length === 0) return ['Debug.Print'];
-	const joined = parts
-		.slice(1)
-		.reduce((acc, p) => binaryOut('&', binaryOut('&', acc, stringOut(' ')), p), parts[0] as Out);
-	return [`Debug.Print ${joined.text}`];
+	// (With a list in front, which may be empty, they are one list.)
+	if (!head.length && rest[0]?.type === 'SpreadElement')
+		return [`Debug.Print ${items(x, rest, false).text}`];
+	let joined = head[0] ?? null;
+	for (const a of rest) {
+		const spaced =
+			joined && a.type !== 'SpreadElement' ? binaryOut('&', joined, stringOut(' ')) : joined;
+		joined = spaced ? binaryOut('&', spaced, one(a)) : one(a);
+	}
+	return [joined ? `Debug.Print ${joined.text}` : 'Debug.Print'];
+}
+
+/** `...values`, and what may stand after them, as the text of one list. */
+function items(x: ExpressionWriter, all: readonly B.Node[], isAfter: boolean): Out {
+	const [first] = all as readonly B.SpreadElement[];
+	const t = first && all.length === 1 ? x.kindOf(first.argument) : null;
+	const text =
+		first && t?.list
+			? x.text(first.argument)
+			: x.valueText({ type: 'ArrayExpression', elements: all } as B.ArrayExpression);
+	if (
+		!isAfter &&
+		t?.list &&
+		!t.list.missing &&
+		/^(?:String|Double|Long|Integer)$/.test(t.list.name)
+	)
+		if (!t.list.list && !t.list.array && !t.list.big) return atom(`Join(${text}, " ")`);
+	classFields(x.ctx);
+	return atom(`${x.ctx.generated.support.call('ShowItems')}(${text}${isAfter ? ', " "' : ''})`);
 }
 
 /** `console.table(rows, names)`, in lines of + - and |. */
@@ -171,7 +194,7 @@ function isPlainMember(
 	}
 	if (t?.match) return true;
 	if (t?.list && e.computed) return isPlainValue(t.list);
-	return !e.computed && PLAIN_MEMBER.test(name ?? '');
+	return !e.computed && PLAIN_MEMBER.test(name ?? '') && !x.classOf(e.object);
 }
 
 function shown(x: ExpressionWriter, e: B.Expression, t: VbaType | null): Out {

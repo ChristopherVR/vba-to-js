@@ -14,7 +14,7 @@ import { membersWithPrivate } from '../support-members';
 import { fieldsWithGetters } from '../support-order';
 import { P, type SupportProcedure } from '../support-procedure';
 import { stringOut } from '../syntax';
-import { fieldsOf } from './class-fields';
+import { fieldsOf, type Field } from './class-fields';
 
 /** Makes `ShowFields` know the classes of the program. */
 export function classFields({ program, generated }: ModuleContext): void {
@@ -24,6 +24,7 @@ export function classFields({ program, generated }: ModuleContext): void {
 	if (!classes.length) return;
 	generated.support.call('NewObject');
 	if (classes.some((c) => c.loose.size)) generated.support.call('OrUndefined');
+	if (classes.some(hasAdded)) generated.support.call('GivenOnly');
 	if (classes.some((c) => c.origin.ofLiteral?.some(isGetter)))
 		generated.support.provide('FieldsOf', fieldsWithGetters);
 	generated.support.provide('ShowFields', () => showFields(classes, generated.shownFields ?? ''));
@@ -41,7 +42,7 @@ interface Shown {
 	readonly name: string;
 	readonly declaration: B.ClassDeclaration;
 	readonly origin: ClassOrigin;
-	readonly fields: readonly { name: string; hidden: boolean }[];
+	readonly fields: readonly Field[];
 	/** Fields for an object that TypeScript has as undefined where VBA has Nothing. */
 	readonly loose: ReadonlySet<string>;
 }
@@ -55,6 +56,16 @@ function classesOf(program: ProgramInfo): Shown[] {
 		const loose = new Set(fields.map((f) => f.name).filter(isLoose));
 		return [{ name, declaration, origin: declaration.body, fields, loose }];
 	});
+}
+
+const hasAdded = (c: Shown): boolean => !c.origin.ofLiteral && c.fields.some((f) => f.added);
+
+/** The object that lists the fields, without those that only other objects got. */
+function listed(c: Shown, pairsOf: string, support = ''): string {
+	const all = `${support}NewObject(${pairsOf})`;
+	if (!hasAdded(c)) return all;
+	const names = c.fields.flatMap((f) => (f.added ? [stringOut(f.name).text] : []));
+	return `${support}GivenOnly(${[all, ...names].join(', ')})`;
 }
 
 /** The fields, and the functions of an object literal, as arguments of `NewObject`. */
@@ -106,7 +117,10 @@ function showFields(classes: readonly Shown[], hidden: string): SupportProcedure
 			...(isObject ? ['\t\t\tlabel = "Object"'] : labelled(c)),
 			isHidden(c)
 				? `\t\t\tSet ShowFields = value.${hidden}()`
-				: `\t\t\tSet ShowFields = NewObject(${pairs(c, (f) => `value.${vbaMember(f)}`, '\t\t\t\t')})`,
+				: `\t\t\tSet ShowFields = ${listed(
+						c,
+						pairs(c, (f) => `value.${vbaMember(f)}`, '\t\t\t\t'),
+					)}`,
 		];
 	});
 	if (errors.length) cases.push(`\t\tCase ${errors.join(', ')}`, '\t\t\tlabel = "Error"');
@@ -117,7 +131,11 @@ function showFields(classes: readonly Shown[], hidden: string): SupportProcedure
 			'\t\t\tSet ShowFields = NewObject()',
 		);
 	return P(
-		['NewObject', ...(classes.some((c) => c.loose.size) ? ['OrUndefined'] : [])],
+		[
+			'NewObject',
+			...(classes.some((c) => c.loose.size) ? ['OrUndefined'] : []),
+			...(classes.some(hasAdded) ? ['GivenOnly'] : []),
+		],
 		`' The fields of an object of a class of the program, or Nothing for another object.
 Private Function ShowFields(ByVal value As Object, ByRef label As String) As Object
 	label = TypeName(value)
@@ -145,7 +163,11 @@ export function addShownFields(
 		const lines = [
 			"' What console.log prints of the object.",
 			`Public Function ${name}() As Object`,
-			`\tSet ${name} = ${support.call('NewObject')}(${pairs(c, vbaIdentifier, '\t\t', `${support.name}.`)})`,
+			`\tSet ${name} = ${listed(
+				c,
+				pairs(c, vbaIdentifier, '\t\t', `${support.name}.`),
+				`${support.name}.`,
+			)}`,
 			'End Function',
 		];
 		const text = lines

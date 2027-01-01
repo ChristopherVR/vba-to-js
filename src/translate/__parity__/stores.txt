@@ -6864,3 +6864,131 @@ aXYdef        fedYXa         4            Hello World
 1,234.6       (5)           z             25.6%           AB
 ba            ab+ae          12            31            5 65   x
 False          1             15           105           True          False
+=== sales_by_region
+--- M standard
+Option Explicit
+Private Type TSale
+    Region As String
+    Month As Integer
+    Amount As Currency
+End Type
+Private sales() As TSale, count As Long
+Private Sub AddSale(ByVal r As String, ByVal m As Integer, ByVal a As Currency)
+    If count = 0 Then ReDim sales(1 To 2) Else If count = UBound(sales) Then ReDim Preserve sales(1 To count * 2)
+    count = count + 1
+    With sales(count)
+        .Region = r: .Month = m: .Amount = a
+    End With
+End Sub
+Sub Main()
+    Dim regions As Object, i As Long, t() As Currency, k As Variant, m As Integer, line As String
+    Set regions = CreateObject("Scripting.Dictionary")
+    regions.CompareMode = vbTextCompare
+    AddSale "North", 1, 10.5: AddSale "south", 2, 20.25: AddSale "NORTH", 3, 1.1234: AddSale "South", 1, -5: AddSale "East", 2, 0.00005
+    For i = 1 To count
+        If Not regions.Exists(sales(i).Region) Then regions.Add sales(i).Region, regions.count
+    Next
+    ReDim t(0 To regions.count, 1 To 4)
+    For i = LBound(sales) To count
+        With sales(i)
+            t(regions(.Region), .Month) = t(regions(.Region), .Month) + .Amount
+            t(regions(.Region), 4) = t(regions(.Region), 4) + .Amount
+            t(regions.count, .Month) = t(regions.count, .Month) + .Amount
+        End With
+    Next
+    For Each k In regions.Keys
+        line = Left$(k & Space$(8), 8)
+        For m = 1 To 4: line = line & Right$(Space$(9) & Format$(t(regions(k), m), "0.00"), 9): Next
+        Debug.Print line
+    Next
+    Debug.Print t(regions.count, 1); t(regions.count, 2); t(3, 3); UBound(sales); TypeName(t(0, 1) * 2); TypeName(t(0, 1) / 2)
+End Sub
+--- prints
+North       10.50     0.00     1.12    11.62
+south       -5.00    20.25     0.00    15.25
+East         0.00     0.00     0.00     0.00
+ 5.5  20.2501  1.1234  8 CurrencyDouble
+=== queue_with_events
+--- Node class
+Option Explicit
+Public Value As Variant
+Public Nxt As Node
+--- Queue class
+Option Explicit
+Private head As Node, tail As Node, n As Long
+Public Event Changed(ByVal count As Long, ByRef cancel As Boolean)
+Public Sub Push(v As Variant)
+    Dim c As Boolean, x As Node
+    RaiseEvent Changed(n + 1, c)
+    If c Then Exit Sub
+    Set x = New Node
+    If IsObject(v) Then Set x.Value = v Else x.Value = v
+    If tail Is Nothing Then Set head = x Else Set tail.Nxt = x
+    Set tail = x: n = n + 1
+End Sub
+Public Function Pop() As Variant
+    If head Is Nothing Then Err.Raise 5, "Queue", "empty"
+    If IsObject(head.Value) Then Set Pop = head.Value Else Pop = head.Value
+    Set head = head.Nxt: n = n - 1
+    If head Is Nothing Then Set tail = Nothing
+End Function
+Public Property Get Count() As Long: Count = n: End Property
+Public Property Get Peek(Optional ByVal skip As Long = 0) As Variant
+    Dim x As Node: Set x = head
+    Do While skip > 0 And Not x Is Nothing: Set x = x.Nxt: skip = skip - 1: Loop
+    If x Is Nothing Then Peek = CVErr(2042) Else If IsObject(x.Value) Then Set Peek = x.Value Else Peek = x.Value
+End Property
+--- App class
+Option Explicit
+Private WithEvents q As Queue
+Public Log As String
+Public Property Get Q_() As Long: Q_ = q.Count: End Property
+Private Sub Class_Initialize(): Set q = New Queue: End Sub
+Private Sub q_Changed(ByVal count As Long, cancel As Boolean)
+    Log = Log & count & ";": cancel = count > 3
+End Sub
+Public Property Get Items() As Queue: Set Items = q: End Property
+--- M standard
+Option Explicit
+Sub Main()
+    Dim a As New App, c As New Collection, v As Variant
+    c.Add "in"
+    a.Items.Push 1: a.Items.Push "two": a.Items.Push c: a.Items.Push 4
+    Debug.Print a.Log, a.Items.Count, a.Items.Peek, a.Items.Peek(1), a.Items.Peek(2)(1), IsError(a.Items.Peek(9))
+    v = a.Items.Pop: Debug.Print v; a.Items.Pop; a.Items.Pop.Count; a.Items.Count
+    On Error Resume Next
+    v = a.Items.Pop: Debug.Print Err.Number, Err.Source, Err.Description
+End Sub
+--- prints
+1;2;3;4;       3             1            two           in            True
+ 1 two 1  0 
+ 5            Queue         empty
+=== easter_and_workdays
+--- M standard
+Option Explicit
+Private Function Easter(ByVal y As Integer) As Date
+    Dim a%, b%, c%, d%, e%, f%, g%, h%, i%, k%, l%, m%
+    a = y Mod 19: b = y \ 100: c = y Mod 100: d = b \ 4: e = b Mod 4: f = (b + 8) \ 25: g = (b - f + 1) \ 3
+    h = (19 * a + b - d - g + 15) Mod 30: i = c \ 4: k = c Mod 4: l = (32 + 2 * e + 2 * i - h - k) Mod 7: m = (a + 11 * h + 22 * l) \ 451
+    Easter = DateSerial(y, (h + l - 7 * m + 114) \ 31, ((h + l - 7 * m + 114) Mod 31) + 1)
+End Function
+Private Function WorkDays(ByVal a As Date, ByVal b As Date) As Long
+    Dim d As Date
+    For d = a To b
+        If Weekday(d, vbMonday) < 6 Then WorkDays = WorkDays + 1
+    Next
+End Function
+Sub Main()
+    Dim y As Variant, d As Date
+    For Each y In Array(1999, 2024, 2025): Debug.Print Format$(Easter(y), "yyyy-mm-dd ddd");: Debug.Print " ";: Next
+    Debug.Print
+    d = #1/31/2024#
+    Debug.Print Format$(DateAdd("m", 1, d), "yyyy-mm-dd"), DateDiff("ww", #1/1/2024#, d), DateDiff("yyyy", #12/31/2023#, d), DatePart("q", d), DatePart("y", #3/1/2024#), WorkDays(#2/1/2024#, #2/29/2024#)
+    Debug.Print Format$(d + TimeSerial(13, 5, 9), "hh:nn:ss AM/PM"), Format$(#12:00:00 AM#, "h:n"), Hour(0.75), CDbl(DateSerial(1899, 12, 29) + 0.5), Format$(-1.25, "yyyy-mm-dd hh:nn")
+    Debug.Print DateSerial(2024, 14, -1) = #1/30/2025#, IsDate("2024-02-30"), IsDate("12:61"), Year(DateSerial(29, 1, 1)), Year(DateSerial(30, 1, 1)), MonthName(3, True), WeekdayName(1, False, vbMonday)
+End Sub
+--- prints
+1999-04-04 Sun 2024-03-31 Sun 2025-04-20 Sun 
+2024-02-29     4             1             1             61            21 
+01:05:09 PM   0:0            18           -0.5          1899-12-29 06:00
+True          False         False          2029          2030         Mar           Monday

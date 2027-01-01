@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.263](./0.1.263) | 2027-01-02 | Lists printed beside what changes them, fields stored by name, console.log of a spread |
 | [0.1.262](./0.1.262) | 2027-01-02 | Libraries wrapped in a function (UMD), tables of functions, the rest of class objects  |
 | [0.1.261](./0.1.261) | 2027-01-02 | Older JavaScript: constructors without `new`, names on `module.exports`, null defaults |
 | [0.1.260](./0.1.260) | 2027-01-02 | Node's fs, path, assert, util and os in VBA, pattern results, enum names in Excel      |

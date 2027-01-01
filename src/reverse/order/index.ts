@@ -162,17 +162,41 @@ export class OperandOrder {
 	/** The operands that have to be kept, by their place: `first`, and what is before them. */
 	private decide(e: B.Node, slots: readonly Slot[], first: readonly number[]): Set<number> {
 		const keep = new Set(first);
+		const isPrint = this.isPrint(e);
 		for (let i = slots.length - 1; i >= 0; i--) {
 			const a = slots[i] as Slot;
 			for (let k = i + 1; k < slots.length && !keep.has(i); k++) {
 				const b = slots[k] as Slot;
 				if (!conflict(a.effects, b.effects)) continue;
+				if (isPrint && keep.has(k) && this.isSameList(a, b)) continue;
 				const ahead = b.lines || b.text === null;
 				if (keep.has(k) || (ahead ? !this.isSettled(a) || a.at > b.at : !this.inOrder(e, a, b)))
 					keep.add(i);
 			}
 		}
 		return keep;
+	}
+
+	/** Whether nothing tells what a value is, so it may be a list. */
+	private isOpen(e: B.Node): boolean {
+		const t = this.x.kindOf(e);
+		return !t || (t.name === 'Variant' && !t.list && !t.array && !t.big);
+	}
+
+	/**
+	 * Whether a list that is printed is still the same one after `b`, with other items perhaps:
+	 * TypeScript prints what it holds in the end, so it is read then. (A temporary would be a copy.)
+	 */
+	private isSameList(a: Slot, b: Slot): boolean {
+		const at = bare(a.node);
+		if (at.type !== 'Identifier' && (at.type !== 'MemberExpression' || at.computed)) return false;
+		// (Of a value of no known kind, a store by a name worked out may be into this very member.)
+		if (!this.x.isArray(a.node) && (!this.isOpen(a.node) || b.effects.writes.has('p:*')))
+			return false;
+		if (b.effects.writes.has('?')) return false;
+		if (a.effects.reads.has('p:size') || a.effects.reads.has('p:length')) return false;
+		const { reads, writes } = a.effects;
+		return !writes.size && ![...reads].some((p) => p !== 'e' && b.effects.writes.has(p));
 	}
 
 	private isSettled(a: Slot): boolean {
@@ -230,7 +254,8 @@ export class OperandOrder {
 		return slots.flatMap((b, k) =>
 			slots.slice(0, k).some((a) => {
 				if (!/^(?:Identifier|MemberExpression)$/.test(bare(a.node).type)) return false;
-				if (!this.x.isArray(a.node) && !this.places.isObject(a.node)) return false;
+				if (!this.x.isArray(a.node) && !this.places.isObject(a.node))
+					return this.isOpen(a.node) && this.isSameList(a, b) && b.effects.writes.has('e');
 				return overlap(b.effects.writes, new Set(['e', 'p:*']));
 			})
 				? [k]

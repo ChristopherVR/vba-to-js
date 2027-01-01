@@ -4,6 +4,7 @@ import type * as B from '@babel/types';
 import { plain } from '../array-changes';
 import { returnsValue } from '../function-shape';
 import type { Project } from './files';
+import { storedKeys, storesKeys } from './keyed-fields';
 import { membersOf, Receivers, type Holder } from './receivers';
 import { copyOf, find, id, isFunction, keyName, rewrite, typed } from './rewrite';
 import { keyword } from './support-call';
@@ -18,7 +19,10 @@ const isClass = (n: B.Node): n is Class =>
 	n.type === 'ClassDeclaration' || n.type === 'ClassExpression';
 
 export function assignedFields(project: Project): void {
-	const classes = project.files.flatMap(({ program }) => find(program, isClass));
+	const homes = new Map<Class, B.Node>();
+	for (const { program } of project.files)
+		for (const c of find(program, isClass)) homes.set(c, program);
+	const classes = [...homes.keys()];
 	const byName = new Map(classes.flatMap((c) => (c.id ? [[c.id.name, c] as const] : [])));
 	const above = (c: Class): Class[] => {
 		const out: Class[] = [];
@@ -39,7 +43,7 @@ export function assignedFields(project: Project): void {
 		const at = c.body.body.filter(isField).length;
 		c.body.body.splice(at, 0, {
 			...{ type: 'ClassProperty', key: id(name), value: null, static: false, computed: false },
-			...(!always && { optional: true }),
+			...(!always && { optional: true, added: true }),
 		} as unknown as B.ClassProperty);
 	};
 	const isOpen = project.files.some((f) => f.untyped);
@@ -49,6 +53,7 @@ export function assignedFields(project: Project): void {
 	for (const c of [...classes].sort((a, b) => above(a).length - above(b).length))
 		for (const m of [...c.body.body].sort((a, b) => Number(isMade(b)) - Number(isMade(a)))) {
 			if ((m as B.ClassMethod).static) continue;
+			for (const key of storedKeys(m, homes.get(c) ?? m)) declare(c, key, false);
 			const top = new Set<B.Node>(
 				isMade(m) ? m.body.body.map((s) => storeOf(s)).filter((s) => !!s) : [],
 			);
@@ -88,6 +93,12 @@ export function assignedFields(project: Project): void {
 		);
 		fromBelow(c, name, below, isAlways);
 	}
+	// `Object.assign(new Rect(5, 5), { label: 'big' })`
+	for (const { program } of project.files)
+		for (const n of find(program, (x): x is B.CallExpression => x.type === 'CallExpression')) {
+			const c = byName.get(ofClass(plain(n.arguments[0] ?? n)) ?? '');
+			if (c && isWhole(c)) for (const key of addedKeys(n)) declare(c, key, false);
+		}
 	for (const c of classes) holders(c, byName);
 	if (!classes.length) return;
 	const outside: B.MemberExpression[] = [];
@@ -170,24 +181,29 @@ function fromBelow(c: Class, name: string, below: readonly Class[], isAlways: bo
 	} as unknown as B.TSDeclareMethod);
 }
 
-const isFill = ({ callee: f, arguments: [to] }: B.CallExpression): boolean =>
+const isAssign = ({ callee: f }: B.CallExpression): boolean =>
 	f.type === 'MemberExpression' &&
 	f.object.type === 'Identifier' &&
 	f.object.name === 'Object' &&
-	keyName({ key: f.property } as B.Node) === 'assign' &&
-	to?.type === 'ThisExpression';
+	keyName({ key: f.property } as B.Node) === 'assign';
+
+const isFill = (n: B.CallExpression): boolean =>
+	isAssign(n) && n.arguments[0]?.type === 'ThisExpression';
 
 /** The names in `Object.assign(this, { type, value })`. */
 const filledKeys = (n: B.Node): string[] =>
-	n.type === 'CallExpression' && isFill(n)
+	n.type === 'CallExpression' && isFill(n) ? addedKeys(n) : [];
+
+const addedKeys = (n: B.CallExpression): string[] =>
+	isAssign(n)
 		? n.arguments.flatMap((a) =>
 				a.type === 'ObjectExpression' ? a.properties.flatMap((p) => keyName(p) ?? []) : [],
 			)
 		: [];
 
-/** Whether `Object.assign(this, data)` gives the objects fields that only the data names. */
+/** Whether `Object.assign(this, data)`, or a store into `this[name]`, gives the objects fields that only the data names. */
 const isFilled = (c: Class): boolean =>
-	find(c, (n): n is B.CallExpression => n.type === 'CallExpression').some(isFill);
+	storesKeys(c) || find(c, (n): n is B.CallExpression => n.type === 'CallExpression').some(isFill);
 
 /** `Box` of `new Box(...)`. */
 const ofClass = (v: B.Node): string | null =>

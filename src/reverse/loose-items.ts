@@ -4,7 +4,7 @@
 // empty (`xs[n] = true`). Everything else stays an index, which is plainer and tells a mistake.
 import type * as B from '@babel/types';
 import { plain } from './array-changes';
-import { find, isNode, type Made } from './desugar/rewrite';
+import { find, isNode, keyName, type Made } from './desugar/rewrite';
 import type { Binding } from './desugar/steps/bindings';
 import { Emptied } from './emptied';
 import { MovingEnds } from './moving-ends';
@@ -49,6 +49,7 @@ export class LooseItems {
 	private readonly emptied: Emptied;
 	private readonly parents: Parents;
 	private readonly asked = new Map<B.Node, boolean>();
+	private called: ReadonlyMap<string, readonly B.Node[]> | null = null;
 
 	constructor(
 		private readonly program: ProgramInfo,
@@ -207,6 +208,12 @@ export class LooseItems {
 		if (known !== undefined) return known;
 		this.asked.set(f, false);
 		const around = this.parents.of(f);
+		const member = f.type === 'ClassMethod' ? f : around?.type === 'ClassProperty' ? around : null;
+		if (member) {
+			const isLooked = (this.calls().get(keyName(member) ?? '') ?? []).some((c) => this.isAsked(c));
+			this.asked.set(f, isLooked);
+			return isLooked;
+		}
 		const id =
 			f.type === 'FunctionDeclaration'
 				? f.id
@@ -220,6 +227,23 @@ export class LooseItems {
 		});
 		this.asked.set(f, isAsked);
 		return isAsked;
+	}
+
+	/** The calls of a member by its name: `this.peek()`. */
+	private calls(): ReadonlyMap<string, readonly B.Node[]> {
+		if (this.called) return this.called;
+		const out = new Map<string, B.Node[]>();
+		for (const program of this.programs)
+			for (const n of find(program, (x): x is B.CallExpression => x.type === 'CallExpression')) {
+				const at = plain(n.callee);
+				const name =
+					at.type === 'MemberExpression' && !at.computed
+						? keyName({ key: at.property } as B.Node)
+						: null;
+				if (name) out.set(name, [...(out.get(name) ?? []), n]);
+			}
+		this.called = out;
+		return out;
 	}
 
 	/** Whether the parameter that gets an argument may be left out. */
