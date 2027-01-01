@@ -3,7 +3,17 @@
 // `TsSupport.AssignObject`, and the Dictionary itself (it cannot be frozen).
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
+import { assignFields, fieldsAsRecord, ownerOf } from './class-members';
+import { isOpenRecord } from '../key-order';
 import { atom, PREC, wrap, type Out } from '../syntax';
+import type { VbaType } from '../types';
+
+/** Whether the keys of an object must be asked for in TypeScript's order: some may be numbers. */
+export const listsInOrder = (x: ExpressionWriter, t: VbaType | null): boolean =>
+	x.ctx.handwritten &&
+	x.ctx.program.wholeKeys &&
+	(!t?.dict || t.dict === 'record') &&
+	isOpenRecord(t);
 
 /** `Object.name(args)` with a VBA form, or null. */
 export function objectStatic(
@@ -16,7 +26,15 @@ export function objectStatic(
 	if (!first) return null;
 	if (name === 'create' && first.type === 'NullLiteral' && args.length === 1)
 		return atom(x.ctx.generated.support.call('NewObject') + '()');
-	if (x.classOf(first))
+	if (ownerOf(x, first) && /^(?:keys|values|entries)$/.test(name)) {
+		const fields = fieldsAsRecord(x, first, name === 'keys');
+		if (fields && name === 'entries')
+			return atom(`${x.ctx.generated.support.call('Entries')}(${fields})`);
+		if (fields) return atom(`${fields}.${name === 'keys' ? 'Keys' : 'Items'}`);
+	}
+	const assigned = name === 'assign' && x.ctx.handwritten ? assignFields(x, e, args) : null;
+	if (assigned) return assigned;
+	if (ownerOf(x, first))
 		return x.unsupported(e, `Object.${name} of a class instance has no VBA form: name its members`);
 	if (name === 'assign' && x.kindOf(first)?.callable)
 		return x.unsupported(
@@ -24,20 +42,22 @@ export function objectStatic(
 			'Object.assign to a function has no VBA form (a function has no properties of its own): keep them in a class or in variables',
 		);
 	const o = wrap(x.write(first), PREC.atom);
+	const isOrdered = listsInOrder(x, x.kindOf(first));
+	const { support } = x.ctx.generated;
 	switch (name) {
 		case 'keys':
-			return atom(`${o}.Keys`);
+			return atom(isOrdered ? `${support.call('KeysInOrder')}(${o})` : `${o}.Keys`);
 		case 'values':
-			return atom(`${o}.Items`);
+			return atom(isOrdered ? `${support.call('ItemsInOrder')}(${o})` : `${o}.Items`);
 		case 'entries':
-			return atom(`${x.ctx.generated.support.call('Entries')}(${o})`);
+			return atom(`${support.call(isOrdered ? 'EntriesInOrder' : 'Entries')}(${o})`);
 		case 'fromEntries':
 			return atom(
 				`${x.ctx.generated.support.call('FromEntries')}(${x.text(x.sub.inside.walked(first))})`,
 			);
 		case 'assign': {
 			x.ctx.substitute(e, 'Object.assign copies the items of each Dictionary into the first');
-			const rest = args.slice(1).map((a) => x.text(a));
+			const rest = args.slice(1).map((a) => fieldsAsRecord(x, a) ?? x.text(a));
 			return atom(`${x.ctx.generated.support.call('AssignObject')}(${[o, ...rest].join(', ')})`);
 		}
 		case 'freeze':

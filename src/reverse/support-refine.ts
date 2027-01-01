@@ -98,6 +98,13 @@ const REFINEMENTS: readonly Refinement[] = [
 		uses: ['IsBig'],
 		lines: ['\tIf IsBig(value) Then Err.Raise 5, , "A BigInt cannot be written as JSON"'],
 	},
+	// (A function has no JSON.)
+	...['JsonText', 'JsonReplaced'].map((procedure) => ({
+		when: 'MakeFunction',
+		procedure,
+		uses: ['IsFunction'],
+		lines: ['\tIf IsFunction(value) Then Exit Function'],
+	})),
 	...['ToText', 'JsonText'].map((procedure) => ({
 		when: 'NewMatch',
 		procedure,

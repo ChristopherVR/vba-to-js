@@ -804,6 +804,17 @@ Private Function ShowFields(ByVal value As Object, ByRef label As String) As Obj
     End Select
 End Function
 
+' The fields of an object of a class, as the Dictionary an object literal would be.
+Public Function FieldsOf(ByVal value As Object) As Object
+    Dim label As String
+    If IsRecord(value) Then Set FieldsOf = value Else Set FieldsOf = ShowFields(value, label)
+End Function
+
+' Whether an object keeps its members as items: a Dictionary, or a proxy of one.
+Public Function IsRecord(ByVal value As Object) As Boolean
+    IsRecord = TypeName(value) = "Dictionary" Or TypeName(value) Like "TsProxy*"
+End Function
+
 ' The number of items of an array (0 for one without bounds yet).
 Public Function ArrayLength(ByRef arr As Variant) As Long
     If Not IsArray(arr) Then Exit Function
@@ -1011,6 +1022,7 @@ End Function
 ' JSON.stringify(value, null, indent): Empty when the value has no JSON (undefined).
 Public Function JsonText(ByVal value As Variant, Optional ByVal indent As Variant = "", Optional ByVal margin As String = "") As Variant
     Dim inner As String, brk As String, out As String, item As Variant, key As Variant, i As Long
+    If IsFunction(value) Then Exit Function
     If VarType(indent) <> vbString Then indent = Space$(IIf(indent > 10, 10, indent))
     inner = margin & indent
     If Len(indent) > 0 Then brk = vbLf
@@ -1175,9 +1187,9 @@ Public Function JsonObject(ByVal value As Object) As Variant
     Dim out As Variant
     Select Case TypeName(value)
         Case "Buffer"
-            Err.Raise 5, , "Buffer: its field lines is private, which only the class itself can read in VBA: give the class a toJSON method"
+            out = Array(FieldsOf(value))
         Case "History"
-            Err.Raise 5, , "History: its field done is private, which only the class itself can read in VBA: give the class a toJSON method"
+            out = Array(FieldsOf(value))
         Case "CommandClass"
             Err.Raise 5, , "CommandClass: its field bGiven is private, which only the class itself can read in VBA: give the class a toJSON method"
         Case "SharedText"

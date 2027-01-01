@@ -159,7 +159,7 @@ Public Sub main()
     For Each k2 In o.Keys
         s = s & k2
     Next
-    Debug.Print s & " " & TsSupport.ToText(o.Exists("a")) & " " & TsSupport.ToText(o.Exists("b")) & " " & CStr(TsSupport.ArrayLength(o.Keys))
+    Debug.Print s & " " & TsSupport.ToText(o.Exists("a")) & " " & TsSupport.ToText(o.Exists("b")) & " " & CStr(o.Count)
 End Sub
 
 Private Sub Initialise()

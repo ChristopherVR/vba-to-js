@@ -302,7 +302,7 @@ Private Function ShowValue(ByVal value As Variant, ByVal depth As Long, ByVal in
         Next
     Else
         i = 0
-        For Each key In fields.Keys
+        For Each key In KeysInOrder(fields, kind <> "")
             i = i + 1
             If i > 100 And kind <> "" Then Exit For
             If kind = "Set" Then
@@ -420,6 +420,43 @@ End Function
 
 ' The fields of an object of a class of the program, or Nothing for another object.
 Private Function ShowFields(ByVal value As Object, ByRef label As String) As Object
+End Function
+
+' Whether a key is the text of a whole number, as an array's index is.
+Private Function IsWholeKey(ByVal key As Variant) As Boolean
+    If VarType(key) <> vbString Then Exit Function
+    If Len(key) = 0 Or Len(key) > 10 Or key Like "*[!0-9]*" Then Exit Function
+    If Len(key) > 1 And Left$(key, 1) = "0" Then Exit Function
+    IsWholeKey = CDbl(key) < 4294967295#
+End Function
+
+' The keys of an object as TypeScript lists them: whole numbers first, in order, then the others.
+Public Function KeysInOrder(ByVal d As Object, Optional ByVal isMap As Boolean) As Variant
+    Dim keys As Variant, out() As Variant, i As Long, at As Long, whole As Long, rest As Long
+    keys = d.Keys
+    KeysInOrder = keys
+    If isMap Or d.Count = 0 Then Exit Function
+    For i = 0 To UBound(keys)
+        If IsWholeKey(keys(i)) Then rest = rest + 1
+    Next
+    If rest = 0 Then Exit Function
+    ReDim out(0 To UBound(keys))
+    For i = 0 To UBound(keys)
+        If IsWholeKey(keys(i)) Then
+            at = whole
+            Do While at > 0
+                If CDbl(out(at - 1)) < CDbl(keys(i)) Then Exit Do
+                out(at) = out(at - 1)
+                at = at - 1
+            Loop
+            out(at) = keys(i)
+            whole = whole + 1
+        Else
+            out(rest) = keys(i)
+            rest = rest + 1
+        End If
+    Next
+    KeysInOrder = out
 End Function
 
 ' An object as a variable for objects takes it: Nothing for undefined or null.

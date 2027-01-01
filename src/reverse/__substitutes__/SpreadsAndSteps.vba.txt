@@ -381,7 +381,7 @@ Public Function case4() As String
     Next
     Dim by As Object
     Set by = result
-    case4 = TsSupport.JsonText(by) & TsSupport.ArrayLength(TsSupport.Entries(by))
+    case4 = TsSupport.JsonText(by) & by.Count
 End Function
 Public Function case5() As String
     If Not initialised Then Initialise
@@ -542,7 +542,7 @@ Public Function case13() As String
     Next
     Dim by As Object
     Set by = result
-    case13 = TsSupport.JsonText(by) & TsSupport.ArrayLength(TsSupport.Entries(by))
+    case13 = TsSupport.JsonText(by) & by.Count
 End Function
 Public Function case14() As String
     If Not initialised Then Initialise
@@ -975,6 +975,10 @@ Public Function go() As String
     End If
     go = "yes" & TsSupport.ToText(t("value"))
 End Function
+' What console.log prints of the object.
+Public Function ShownFields() As Object
+    Set ShownFields = TsSupport.NewObject("ts", ts, "i", i)
+End Function
 ' ==== P8.cls
 VERSION 1.0 CLASS
 BEGIN
@@ -1044,6 +1048,10 @@ Public Function tot() As String
     Next
     tot = r
 End Function
+' What console.log prints of the object.
+Public Function ShownFields() As Object
+    Set ShownFields = TsSupport.NewObject("ls", ls)
+End Function
 ' ==== O13.cls
 VERSION 1.0 CLASS
 BEGIN
@@ -1061,6 +1069,10 @@ End Sub
 Public Property Get status() As String
     status = st
 End Property
+' What console.log prints of the object.
+Public Function ShownFields() As Object
+    Set ShownFields = TsSupport.NewObject("st", st)
+End Function
 ' ==== O14.cls
 VERSION 1.0 CLASS
 BEGIN
@@ -1078,6 +1090,10 @@ End Sub
 Public Property Get status() As String
     status = st
 End Property
+' What console.log prints of the object.
+Public Function ShownFields() As Object
+    Set ShownFields = TsSupport.NewObject("st", st)
+End Function
 ' ==== O15.cls
 VERSION 1.0 CLASS
 BEGIN
@@ -1140,6 +1156,10 @@ Public Function iterate() As Variant
         TsSupport.ArrayPush yielded3, item
     Next
     iterate = yielded3
+End Function
+' What console.log prints of the object.
+Public Function ShownFields() As Object
+    Set ShownFields = TsSupport.NewObject("xs", xs)
 End Function
 ' ==== G33Steps.cls
 VERSION 1.0 CLASS
@@ -2294,6 +2314,14 @@ Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As 
     Set MakeFunction = fn
 End Function
 
+' Whether a value is a function value: an object of a class made for them.
+Public Function IsFunction(ByVal value As Variant) As Boolean
+    Select Case TypeName(value)
+        Case "SpreadsAndStepsFn"
+            IsFunction = True
+    End Select
+End Function
+
 ' A property of an object read by name: a Dictionary's item, or an object's property.
 Public Function Prop(ByVal o As Object, ByVal name As String) As Variant
     If TypeName(o) = "Dictionary" Then
@@ -2340,6 +2368,77 @@ Public Function Entries(ByVal d As Object) As Variant
         ArrayPush out, Array(key, d(key))
     Next
     Entries = out
+End Function
+
+' The fields of an object of a class of the program, or Nothing for another object.
+Private Function ShowFields(ByVal value As Object, ByRef label As String) As Object
+    label = TypeName(value)
+    Select Case label
+        Case "O1"
+            Set ShowFields = NewObject("lines", value.lines)
+        Case "P7"
+            Set ShowFields = value.ShownFields()
+        Case "P8"
+            Set ShowFields = NewObject("ts", value.ts, "i", value.i)
+        Case "O12"
+            Set ShowFields = value.ShownFields()
+        Case "O13"
+            Set ShowFields = value.ShownFields()
+        Case "O14"
+            Set ShowFields = value.ShownFields()
+        Case "O15"
+            Set ShowFields = NewObject("status", value.status)
+        Case "Em16"
+            Set ShowFields = NewObject("hs", value.hs)
+        Case "Bag34"
+            Set ShowFields = value.ShownFields()
+        Case "G33Steps", "G32Steps", "G31Steps", "G30Steps", "G29Steps", "G28Steps", "G27Steps", "G26Steps", "G25Steps", "G24Steps", "G23Steps", "G22Steps", "G20Steps", "G19Steps", "G18Steps", "Lex9Steps", "ListSteps"
+            label = "Object [Generator]"
+            Set ShowFields = NewObject()
+    End Select
+End Function
+
+' The fields of an object of a class, as the Dictionary an object literal would be.
+Public Function FieldsOf(ByVal value As Object) As Object
+    Dim label As String
+    If IsRecord(value) Then Set FieldsOf = value Else Set FieldsOf = ShowFields(value, label)
+End Function
+
+' Whether a key is the text of a whole number, as an array's index is.
+Private Function IsWholeKey(ByVal key As Variant) As Boolean
+    If VarType(key) <> vbString Then Exit Function
+    If Len(key) = 0 Or Len(key) > 10 Or key Like "*[!0-9]*" Then Exit Function
+    If Len(key) > 1 And Left$(key, 1) = "0" Then Exit Function
+    IsWholeKey = CDbl(key) < 4294967295#
+End Function
+
+' The keys of an object as TypeScript lists them: whole numbers first, in order, then the others.
+Public Function KeysInOrder(ByVal d As Object, Optional ByVal isMap As Boolean) As Variant
+    Dim keys As Variant, out() As Variant, i As Long, at As Long, whole As Long, rest As Long
+    keys = d.Keys
+    KeysInOrder = keys
+    If isMap Or d.Count = 0 Then Exit Function
+    For i = 0 To UBound(keys)
+        If IsWholeKey(keys(i)) Then rest = rest + 1
+    Next
+    If rest = 0 Then Exit Function
+    ReDim out(0 To UBound(keys))
+    For i = 0 To UBound(keys)
+        If IsWholeKey(keys(i)) Then
+            at = whole
+            Do While at > 0
+                If CDbl(out(at - 1)) < CDbl(keys(i)) Then Exit Do
+                out(at) = out(at - 1)
+                at = at - 1
+            Loop
+            out(at) = keys(i)
+            whole = whole + 1
+        Else
+            out(rest) = keys(i)
+            rest = rest + 1
+        End If
+    Next
+    KeysInOrder = out
 End Function
 
 ' Whether an object keeps its members as items: a Dictionary, or a proxy of one.
@@ -3582,6 +3681,7 @@ End Function
 ' JSON.stringify(value, null, indent): Empty when the value has no JSON (undefined).
 Public Function JsonText(ByVal value As Variant, Optional ByVal indent As Variant = "", Optional ByVal margin As String = "") As Variant
     Dim inner As String, brk As String, out As String, item As Variant, key As Variant, i As Long
+    If IsFunction(value) Then Exit Function
     If IsMatch(value) Then value = MatchItems(value)
     If VarType(indent) <> vbString Then indent = Space$(IIf(indent > 10, 10, indent))
     inner = margin & indent
@@ -3595,7 +3695,7 @@ Public Function JsonText(ByVal value As Variant, Optional ByVal indent As Varian
             JsonText = JsonText(JsonObject(value), indent, margin)
             Exit Function
         End If
-        For Each key In value.Keys
+        For Each key In KeysInOrder(value)
             item = JsonText(value(key), indent, inner)
             If Not IsEmpty(item) Then
                 If Len(out) > 0 Then out = out & "," & brk
@@ -3749,21 +3849,21 @@ Public Function JsonObject(ByVal value As Object) As Variant
         Case "O1"
             out = Array(NewObject("lines", value.lines))
         Case "P7"
-            Err.Raise 5, , "P7: its field ts is private, which only the class itself can read in VBA: give the class a toJSON method"
+            out = Array(FieldsOf(value))
         Case "P8"
             out = Array(NewObject("ts", value.ts, "i", value.i))
         Case "O12"
-            Err.Raise 5, , "O12: its field ls is private, which only the class itself can read in VBA: give the class a toJSON method"
+            out = Array(FieldsOf(value))
         Case "O13"
-            Err.Raise 5, , "O13: its field st is private, which only the class itself can read in VBA: give the class a toJSON method"
+            out = Array(FieldsOf(value))
         Case "O14"
-            Err.Raise 5, , "O14: its field st is private, which only the class itself can read in VBA: give the class a toJSON method"
+            out = Array(FieldsOf(value))
         Case "O15"
             out = Array(NewObject("status", value.status))
         Case "Em16"
             out = Array(NewObject("hs", value.hs))
         Case "Bag34"
-            Err.Raise 5, , "Bag34: its field xs is private, which only the class itself can read in VBA: give the class a toJSON method"
+            out = Array(FieldsOf(value))
         Case "G33Steps"
             Err.Raise 5, , "G33Steps: its field xs is private, which only the class itself can read in VBA: give the class a toJSON method"
         Case "G32Steps"

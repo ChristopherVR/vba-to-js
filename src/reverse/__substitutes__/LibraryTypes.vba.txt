@@ -87,7 +87,7 @@ End Function
 Public Function case4() As String
     If Not initialised Then Initialise
     Const k As Variant = "c"
-    case4 = TsSupport.ToText(TsSupport.DictGet(k44, TsSupport.ToText(k))) & up44("q") & TsSupport.ArrayLength(k44.Keys)
+    case4 = TsSupport.ToText(TsSupport.DictGet(k44, TsSupport.ToText(k))) & up44("q") & k44.Count
 End Function
 Public Function case5() As String
     If Not initialised Then Initialise

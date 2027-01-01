@@ -36,6 +36,7 @@ import { ProgramInfo } from './program-info';
 import { markClasses } from './desugar/class-origin';
 import { addShownFields } from './substitutes/shown-fields';
 import { parseAsObject } from './support-json';
+import { inKeyOrder } from './support-order';
 import { reasonAsObject } from './support-promises';
 import type { ListClass } from './support-lists';
 import { textsOfObjects } from './support-values';
@@ -184,6 +185,7 @@ function written(
 	const generated = new GeneratedModules(names, resolved);
 	if (program.hasToString) generated.support.replace(textsOfObjects());
 	generated.support.lists = listClasses(program);
+	if (program.wholeKeys) generated.support.replace(inKeyOrder());
 	if (program.errorClass)
 		generated.support.replace({ ReasonOf: reasonAsObject(vbaIdentifier(program.errorClass)) });
 	if (program.syntaxError)

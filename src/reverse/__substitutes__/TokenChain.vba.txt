@@ -320,6 +320,14 @@ Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As 
     Set MakeFunction = fn
 End Function
 
+' Whether a value is a function value: an object of a class made for them.
+Public Function IsFunction(ByVal value As Variant) As Boolean
+    Select Case TypeName(value)
+        Case "TokenChainFn"
+            IsFunction = True
+    End Select
+End Function
+
 ' The number of items of an array (0 for one without bounds yet).
 Public Function ArrayLength(ByRef arr As Variant) As Long
     If Not IsArray(arr) Then Exit Function
@@ -468,6 +476,7 @@ End Function
 ' JSON.stringify(value, null, indent): Empty when the value has no JSON (undefined).
 Public Function JsonText(ByVal value As Variant, Optional ByVal indent As Variant = "", Optional ByVal margin As String = "") As Variant
     Dim inner As String, brk As String, out As String, item As Variant, key As Variant, i As Long
+    If IsFunction(value) Then Exit Function
     If VarType(indent) <> vbString Then indent = Space$(IIf(indent > 10, 10, indent))
     inner = margin & indent
     If Len(indent) > 0 Then brk = vbLf

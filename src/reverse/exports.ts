@@ -296,7 +296,7 @@ function exposed(s: B.Statement, wanted: ReadonlySet<string>): B.Statement[] {
 }
 
 /** A file that holds one class, and no more than types beside it, is the module of that class. */
-function isClassAlone({ program }: HandFile): boolean {
+export function isClassAlone({ program }: HandFile): boolean {
 	const held = program.body
 		.map((s) => (s.type === 'ExportDefaultDeclaration' ? s.declaration : declared(s)))
 		.filter(

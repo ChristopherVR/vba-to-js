@@ -7,6 +7,7 @@ import { arrayParameters } from './array-parameters';
 import { arrowResults } from './arrow-results';
 import { localClasses } from './local-classes';
 import { caught } from './caught';
+import { classFiles } from './class-files';
 import { classValues } from './class-values';
 import { CollectionClasses, type Collections } from './collections';
 import { ConstantKeys } from './constant-keys';
@@ -159,6 +160,7 @@ export function desugar(
 		fieldsFirst(c);
 	}
 	madeReceivers(project);
+	classFiles(project);
 	const { syntaxError } = errors;
 	return { bases, collections, errorClass, syntaxError, regexps, list };
 }

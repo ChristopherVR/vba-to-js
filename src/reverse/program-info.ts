@@ -19,6 +19,7 @@ import type { TsSource } from './source';
 import { vbaName, vbaNameProblem } from '../bridge/vba-names';
 import { appliedClass } from './generic-classes';
 import { KeyNames } from './key-names';
+import { hasWholeKeys } from './key-order';
 import { isPlain, isStructured } from './shapes';
 import { StaticTypes } from './static-types';
 import { ModuleUses } from './module-uses';
@@ -135,6 +136,8 @@ export class ProgramInfo implements TypeNames {
 	readonly errorClass: string | null;
 	readonly syntaxError: string | null;
 	readonly regexps: RegexpForms;
+	/** Whether objects may have whole numbers as keys, which TypeScript lists first. */
+	readonly wholeKeys: boolean;
 	/** The class that arrays with two names live in. */
 	readonly list: string | null;
 
@@ -178,6 +181,10 @@ export class ProgramInfo implements TypeNames {
 			[...new Set(byHand)].filter((p) => !!p),
 		);
 		for (const m of this.files) if (m.handwritten) this.infer(m);
+		this.wholeKeys = hasWholeKeys(
+			[...new Set(byHand)].filter((p) => !!p),
+			this.statics,
+		);
 	}
 
 	/** Adds what functions, methods and variables without an annotation give, for objects. */

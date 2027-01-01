@@ -12,7 +12,7 @@ import type { PlannedProcedure } from '../output';
 import type { ProgramInfo } from '../program-info';
 import { P, type SupportProcedure } from '../support-procedure';
 import { stringOut } from '../syntax';
-import { fieldsOf } from './json';
+import { fieldsOf } from './class-fields';
 
 /** Makes `ShowFields` know the classes of the program. */
 export function classFields({ program, generated }: ModuleContext): void {

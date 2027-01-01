@@ -10,6 +10,7 @@ import { vbaIdentifier } from '../own-names';
 import { parameterisedConstructor } from '../function-shape';
 import type { ExpressionWriter } from '../expressions';
 import { JsonPlaces } from './json-places';
+import { fieldsAsRecord, hasMember, ownerOf } from './class-members';
 import { objectStatic } from './object-statics';
 import { atom, PREC, stringOut, wrap, type Out } from '../syntax';
 import { maybe, tupleType, valuesOf } from '../shapes';
@@ -51,7 +52,7 @@ export class CollectionWriter {
 			if (p.type === 'SpreadElement') {
 				if (args.length > 0) parts.push(made());
 				args = [];
-				parts.push(this.x.text(p.argument));
+				parts.push(fieldsAsRecord(this.x, p.argument) ?? this.x.text(p.argument));
 				continue;
 			}
 			if (p.type === 'ObjectMethod') {
@@ -161,11 +162,8 @@ export class CollectionWriter {
 	has(e: B.BinaryExpression): Out {
 		const isRecord = this.dictOf(e.right) === 'record';
 		const key = isRecord ? this.json.nameOf(e.left) : this.x.text(e.left as B.Expression);
-		if (this.x.classOf(e.right))
-			return this.x.unsupported(
-				e,
-				'in on a class instance has no VBA form: test the member itself',
-			);
+		const isOpen = this.x.ctx.handwritten && !this.dictOf(e.right);
+		if (isOpen && this.x.ctx.program.classes.size > 0) return hasMember(this.x, key, e.right);
 		this.x.ctx.substitute(e, 'k in o is Dictionary.Exists');
 		return atom(`${wrap(this.x.write(e.right), PREC.atom)}.Exists(${key})`);
 	}
@@ -358,7 +356,14 @@ export class CollectionWriter {
 			if (name === 'values') return listType((from?.dict && valuesOf(from)) || VARIANT);
 			if (name === 'entries')
 				return from?.dict ? listType(tupleType([typeNamed('String'), valuesOf(from)])) : listType();
-			if (name === 'assign') return from?.dict ? from : dictType('record');
+			if (name === 'assign') {
+				const cls = of && ownerOf(this.x, of);
+				return cls
+					? { ...typeNamed(cls.name), object: true }
+					: from?.dict
+						? from
+						: dictType('record');
+			}
 			return null;
 		}
 		const type = this.x.kindOf(c.object);

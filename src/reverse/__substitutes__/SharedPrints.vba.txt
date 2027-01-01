@@ -796,6 +796,7 @@ End Function
 Public Function JsonText(ByVal value As Variant, Optional ByVal indent As Variant = "", Optional ByVal margin As String = "") As Variant
     Dim inner As String, brk As String, out As String, item As Variant, key As Variant, i As Long
     If TypeName(value) = "SharedList" Then value = value.items
+    If IsFunction(value) Then Exit Function
     If VarType(indent) <> vbString Then indent = Space$(IIf(indent > 10, 10, indent))
     inner = margin & indent
     If Len(indent) > 0 Then brk = vbLf

@@ -6,9 +6,6 @@
 ' warning substitute 3:45 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 6:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
 ' warning substitute 6:14 Nothing says what this value is: its members are looked up by name when the program runs, as items of a Dictionary (an object literal) or members of an object of a class (reported at its first use in the module)
-' warning substitute 8:31 k in o is Dictionary.Exists
-' warning substitute 8:41 k in o is Dictionary.Exists
-' warning substitute 10:14 k in o is Dictionary.Exists
 ' warning substitute 17:10 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 19:28 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 19:23 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
@@ -51,9 +48,9 @@ Public Sub main()
     TsSupport.SetMember TsSupport.GetMember(u, "a"), "b", TsSupport.Add(TsSupport.GetMember(TsSupport.GetMember(u, "a"), "b"), 1)
     TsSupport.SetMember TsSupport.GetMember(u, "a"), "b", TsSupport.Add(TsSupport.GetMember(TsSupport.GetMember(u, "a"), "b"), 5)
     TsSupport.SetMember c, "x", TsSupport.Add(TsSupport.GetMember(c, "x"), 1)
-    Debug.Print TsSupport.ShowText(TsSupport.GetMember(TsSupport.GetMember(u, "a"), "b")) & " " & TsSupport.ShowText(TsSupport.GetMember(u, "x")) & " " & TsSupport.ShowText(TsSupport.GetMember(c, "x")) & " " & TsSupport.ToText(u.Exists("a")) & " " & TsSupport.ToText(u.Exists("zz"))
+    Debug.Print TsSupport.ShowText(TsSupport.GetMember(TsSupport.GetMember(u, "a"), "b")) & " " & TsSupport.ShowText(TsSupport.GetMember(u, "x")) & " " & TsSupport.ShowText(TsSupport.GetMember(c, "x")) & " " & TsSupport.ToText(TsSupport.HasMember(u, "a")) & " " & TsSupport.ToText(TsSupport.HasMember(u, "zz"))
     TsSupport.DictDelete u, "a"
-    Debug.Print TsSupport.ToText(u.Exists("a")) & " " & TsSupport.ToText(IsEmpty(TsSupport.GetMember(u, "a"))) & " " & TsSupport.ToText(TsSupport.Length(TsSupport.GetMember(u, "list"))) & " " & TsSupport.ShowText(TsSupport.ItemOf(TsSupport.GetMember(u, "list"), 1))
+    Debug.Print TsSupport.ToText(TsSupport.HasMember(u, "a")) & " " & TsSupport.ToText(IsEmpty(TsSupport.GetMember(u, "a"))) & " " & TsSupport.ToText(TsSupport.Length(TsSupport.GetMember(u, "list"))) & " " & TsSupport.ShowText(TsSupport.ItemOf(TsSupport.GetMember(u, "list"), 1))
     TsSupport.JsonStore u, 7, "list", 1
     Dim items As Variant
     items = TsSupport.GetMember(u, "list")
@@ -500,6 +497,14 @@ Private Function ShowFields(ByVal value As Object, ByRef label As String) As Obj
     Select Case label
         Case "Pt"
             Set ShowFields = NewObject("x", value.x, "kids", value.kids)
+    End Select
+End Function
+
+' Whether an object has a member of this name (key in value).
+Public Function HasMember(ByVal value As Object, ByVal key As String) As Boolean
+    Select Case TypeName(value)
+        Case "Pt": HasMember = InStr(",x,kids,dbl,add,", "," & key & ",") > 0
+        Case Else: If IsRecord(value) Then HasMember = value.Exists(key)
     End Select
 End Function
 

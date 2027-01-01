@@ -979,6 +979,12 @@ Private Function ShowFields(ByVal value As Object, ByRef label As String) As Obj
     End Select
 End Function
 
+' The fields of an object of a class, as the Dictionary an object literal would be.
+Public Function FieldsOf(ByVal value As Object) As Object
+    Dim label As String
+    If IsRecord(value) Then Set FieldsOf = value Else Set FieldsOf = ShowFields(value, label)
+End Function
+
 ' Whether an object keeps its members as items: a Dictionary, or a proxy of one.
 Public Function IsRecord(ByVal value As Object) As Boolean
     IsRecord = TypeName(value) = "Dictionary" Or TypeName(value) Like "TsProxy*"
@@ -1101,6 +1107,7 @@ End Function
 ' JSON.stringify(value, null, indent): Empty when the value has no JSON (undefined).
 Public Function JsonText(ByVal value As Variant, Optional ByVal indent As Variant = "", Optional ByVal margin As String = "") As Variant
     Dim inner As String, brk As String, out As String, item As Variant, key As Variant, i As Long
+    If IsFunction(value) Then Exit Function
     If VarType(indent) <> vbString Then indent = Space$(IIf(indent > 10, 10, indent))
     inner = margin & indent
     If Len(indent) > 0 Then brk = vbLf
@@ -1267,7 +1274,7 @@ Public Function JsonObject(ByVal value As Object) As Variant
         Case "Box"
             out = Array(NewObject("v", value.v))
         Case "Leaf"
-            Err.Raise 5, , "Leaf: its field up is private, which only the class itself can read in VBA: give the class a toJSON method"
+            out = Array(FieldsOf(value))
         Case Else
             Err.Raise 5, , "Only arrays, Dictionaries and values can be written as JSON"
     End Select

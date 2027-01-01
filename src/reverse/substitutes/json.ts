@@ -5,10 +5,12 @@
 import type * as B from '@babel/types';
 import { vbaMember } from '../../bridge/names';
 import { vbaIdentifier } from '../own-names';
-import type { Unlisted } from '../desugar/private-names';
+import type { ClassOrigin } from '../desugar/class-origin';
 import type { ExpressionWriter } from '../expressions';
 import { P, type SupportProcedure } from '../support-procedure';
 import { atom, stringOut, type Out } from '../syntax';
+import { fieldsOf, own } from './class-fields';
+import { classFields } from './shown-fields';
 
 const isNothing = (e: B.Node | undefined): boolean =>
 	!e || e.type === 'NullLiteral' || (e.type === 'Identifier' && e.name === 'undefined');
@@ -79,9 +81,6 @@ function functionOf(x: ExpressionWriter, e: B.Expression): { text: string; count
 	return { text: x.text(e), count };
 }
 
-/** Whether a method or a field is one of the class's own, not of the class itself. */
-const own = (m: B.ClassBody['body'][number]): boolean => !(m as { static?: boolean }).static;
-
 /** Writes `JsonObject` for the classes of the program; gives those it cannot read, with why. */
 function classObjects(x: ExpressionWriter): ReadonlyMap<string, string> {
 	const { program, generated } = x.ctx;
@@ -100,10 +99,17 @@ function classObjects(x: ExpressionWriter): ReadonlyMap<string, string> {
 				m.key.name === 'toJSON',
 		);
 		const fields = fieldsOf(d);
+		const origin: ClassOrigin = d.body;
 		const hidden = fields.find((f) => f.hidden);
 		let why = '';
 		if (method?.params.length) why = 'its toJSON takes an argument, which VBA does not give it';
-		else if (!method && hidden)
+		else if (!method && hidden && origin.ofProgram && !origin.ofError) {
+			classFields(x.ctx);
+			uses.add('FieldsOf');
+			generated.support.call('FieldsOf');
+			cases.push(cls, '\t\t\tout = Array(FieldsOf(value))');
+			continue;
+		} else if (!method && hidden)
 			why = `its field ${hidden.name} is private, which only the class itself can read in VBA: give the class a toJSON method`;
 		if (why) {
 			refused.set(name, why);
@@ -135,30 +141,3 @@ ${cases.join('\n')}
 	If IsObject(out(0)) Then Set JsonObject = out(0) Else JsonObject = out(0)
 End Function`,
 	);
-
-/** The fields of an object of a class in TypeScript's order: parameter properties, then the declared. */
-export function fieldsOf(d: B.ClassDeclaration): { name: string; hidden: boolean }[] {
-	const out: { name: string; hidden: boolean }[] = [];
-	const isHidden = (a: string | null | undefined): boolean => a === 'private' || a === 'protected';
-	for (const m of d.body.body) {
-		if (m.type !== 'ClassMethod' || m.kind !== 'constructor') continue;
-		for (const p of m.params) {
-			if (p.type !== 'TSParameterProperty') continue;
-			const id = p.parameter.type === 'AssignmentPattern' ? p.parameter.left : p.parameter;
-			if (id.type === 'Identifier')
-				out.push({
-					name: id.name,
-					hidden: p.accessibility !== 'public' && p.accessibility != null,
-				});
-		}
-	}
-	for (const m of d.body.body)
-		if (
-			m.type === 'ClassProperty' &&
-			own(m) &&
-			m.key.type === 'Identifier' &&
-			!(m as Unlisted).unlisted
-		)
-			out.push({ name: m.key.name, hidden: isHidden(m.accessibility) });
-	return out;
-}

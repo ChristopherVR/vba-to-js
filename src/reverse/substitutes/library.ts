@@ -101,12 +101,27 @@ export class LibraryWriter {
 			return null;
 		}
 		if (e.property.type !== 'Identifier' || e.property.name !== 'length') return null;
+		const counted = this.countOf(o);
+		if (counted) return counted;
 		if (t?.list) return atom(`${this.support.call('ArrayLength')}(${this.x.text(o)})`);
 		if (isString(t)) return atom(`Len(${this.x.text(o)})`);
 		if (t?.array && this.handwritten)
 			return atom(`${this.support.call('ArrayLength')}(${this.x.text(o)})`);
 		if (!t && this.handwritten) return atom(`${this.support.call('Length')}(${this.x.text(o)})`);
 		return null;
+	}
+
+	/** `Object.keys(o).length`: the count of the Dictionary. */
+	private countOf(e: B.Node): Out | null {
+		if (!this.handwritten || e.type !== 'CallExpression') return null;
+		const { callee, arguments: args } = e;
+		if (callee.type !== 'MemberExpression' || callee.computed || args.length !== 1) return null;
+		if (!isGlobal(this.x, callee.object, 'Object') || callee.property.type !== 'Identifier')
+			return null;
+		if (!/^(?:keys|values|entries)$/.test(callee.property.name)) return null;
+		const of = args[0] as B.Expression;
+		const isRecord = this.x.kindOf(of)?.dict === 'record' && !this.x.classOf(of);
+		return isRecord ? atom(`${wrap(this.x.write(of), PREC.atom)}.Count`) : null;
 	}
 
 	/** `Math.PI` and `Math.E`. */
@@ -125,7 +140,8 @@ export class LibraryWriter {
 			if (isGlobal(this.x, c.object, o)) return `${o}.${name} has no VBA form`;
 		const t = this.x.kindOf(c.object);
 		if (!t || t.object || t.dict) return null;
-		const of = t.list || t.array ? 'an array' : isString(t) ? 'text' : isNumber(t.name) ? 'a number' : null;
+		const of =
+			t.list || t.array ? 'an array' : isString(t) ? 'text' : isNumber(t.name) ? 'a number' : null;
 		return of && `The method ${name} of ${of} has no VBA form`;
 	}
 
@@ -182,7 +198,7 @@ export class LibraryWriter {
 		if (c.type !== 'MemberExpression' || c.computed || c.property.type !== 'Identifier')
 			return null;
 		const o = c.object;
-		if (isGlobal(this.x, o, 'console')) 
+		if (isGlobal(this.x, o, 'console'))
 			return consoleCall(this.x, e, c.property.name, (a) => this.text(a));
 		const t = this.x.kindOf(o);
 		if (t?.dict || this.x.classOf(o) || isString(t)) return null;
@@ -226,7 +242,13 @@ export class LibraryWriter {
 			return items ? listType(items) : null;
 		}
 		if (isGlobal(this.x, c.object, 'Object')) {
-			if (name === 'fromEntries' || name === 'create' || name === 'assign' || name === 'freeze' || name === 'seal')
+			if (
+				name === 'fromEntries' ||
+				name === 'create' ||
+				name === 'assign' ||
+				name === 'freeze' ||
+				name === 'seal'
+			)
 				return dictType('record');
 			if (name === 'keys' || name === 'values' || name === 'entries') return listType();
 			return null;
@@ -321,10 +343,7 @@ export class LibraryWriter {
 			case '>>>':
 				return atom(`${this.support.call('ShiftRightZero')}(${l.text}, ${r.text})`);
 			case '>>':
-				this.x.ctx.substitute(
-					e,
-					'>> is Int of a division by a power of 2 (no 32-bit wrap-around)',
-				);
+				this.x.ctx.substitute(e, '>> is Int of a division by a power of 2 (no 32-bit wrap-around)');
 				return atom(`Int(${binaryOut('/', l, pow).text})`);
 			default:
 				return this.x.unsupported(e, `The ${e.operator} operator has no VBA form`);

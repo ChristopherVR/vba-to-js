@@ -10,6 +10,7 @@ import type * as B from '@babel/types';
 import type { Made } from '../desugar/rewrite';
 import type { ExpressionWriter } from '../expressions';
 import { walkingOf } from './locked-loops';
+import { listsInOrder } from './object-statics';
 import type { TurnHooks } from '../loops';
 import { iteratedOf } from '../shapes';
 import { stringOut } from '../syntax';
@@ -232,7 +233,10 @@ export class IterationWriter {
 				s,
 				"for ... in over an object or Map is For Each over the Dictionary's Keys",
 			);
-			return { header: `For Each ${element} In ${value}.Keys`, item: null, kind: 'For' };
+			const keys = listsInOrder(this.x, t)
+				? `${this.support.call('KeysInOrder')}(${value})`
+				: `${value}.Keys`;
+			return { header: `For Each ${element} In ${keys}`, item: null, kind: 'For' };
 		}
 		if (cls) {
 			const fields = [...cls.members.values()]
