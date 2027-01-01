@@ -49,7 +49,7 @@ export function voidValues(project: Project): void {
 
 /** Where a value is taken: `x = f()`, `g(f())`, `${f()}`. A call alone, or behind `&&`, is none. */
 const TAKES =
-	/^(?:VariableDeclarator|AssignmentExpression|TemplateLiteral|BinaryExpression|ArrayExpression|ObjectProperty|(?:Optional)?CallExpression|NewExpression)$/;
+	/^(?:VariableDeclarator|AssignmentExpression|TemplateLiteral|BinaryExpression|ArrayExpression|ObjectProperty|(?:Optional)?CallExpression|NewExpression|AwaitExpression)$/;
 
 /** Names that lists, maps and texts have too: `rows.push(3)` need not be the class's own `push`. */
 const SHARED = new Set(
@@ -60,9 +60,6 @@ const SHARED = new Set(
 
 const isShared = (e: B.Node): boolean =>
 	e.type === 'MemberExpression' && SHARED.has((e.property as B.Identifier).name);
-
-const isMethodCall = (e: B.Node): e is B.CallExpression =>
-	e.type === 'CallExpression' && e.callee.type === 'MemberExpression';
 
 const saysVoid = (m: B.TSMethodSignature): boolean =>
 	m.typeAnnotation?.typeAnnotation.type === 'TSVoidKeyword';
@@ -151,12 +148,12 @@ export function emptyResults(project: Project): void {
 		return isShared(c) || key === null || gives.has(key) ? null : names.target(e);
 	};
 	/** `return log(x);` gives back what is none. */
-	const isEmpty = (e: B.Node, depth: number): boolean =>
+	const isEmpty = (e: B.Node, depth: number): e is B.CallExpression =>
 		e.type === 'CallExpression' && isSub(target(e), depth);
 	for (const { program } of project.files)
 		rewrite(program, (n, parent, key) => {
 			// `() => this.tick()` is a Sub too.
-			if (n.type === 'ArrowFunctionExpression' && isMethodCall(n.body) && isEmpty(n.body, 0)) {
+			if (n.type === 'ArrowFunctionExpression' && isEmpty(n.body, 0)) {
 				n.body = { ...block([run(n.body)]), loc: n.body.loc ?? null };
 				n.expression = false;
 				return undefined;

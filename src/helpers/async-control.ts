@@ -18,7 +18,7 @@ import { captureError } from './errors';
 import { dropLoop, syncObjectsAsync } from './lifetime';
 import { ArrayCursor, endLast, leftOpen } from './loop-cursor';
 import { machineState } from './machine-state';
-import { Debug, flushLater, printParts } from './objects';
+import { Debug, flushLater, printItems } from './objects';
 import { orderedArgs } from './runtime-object';
 import { refusedElement, type AnyClass } from './object-checks';
 import { session } from './session';
@@ -54,7 +54,7 @@ export const DebugAsync = {
 	Assert: Debug.Assert,
 	Print(...items: Variant[]): void {
 		const s = session();
-		debugPrint(s, printParts(items));
+		printItems(items, (parts) => debugPrint(s, parts));
 		if (s.debugLine?.open && !depths.get(s)) flushLater(s);
 	},
 };

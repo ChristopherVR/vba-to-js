@@ -2,6 +2,7 @@
 // and one after an optional parameter, which VBA does not allow. Such a parameter is one array
 // argument, and each call packs its items into an array.
 import type * as B from '@babel/types';
+import type { Made } from './desugar/rewrite';
 import { vbaIdentifier } from './own-names';
 import type { ExpressionWriter } from './expressions';
 import type { ModuleContext } from './context';
@@ -28,9 +29,13 @@ export function passesOn(rest: B.RestElement, body: B.Node): boolean {
 	const { name } = rest.argument;
 	let uses = 0;
 	let inPlace = 0;
+	const isIt = (n: B.Node): boolean =>
+		n.type === 'MemberExpression' && n.object.type === 'Identifier' && n.object.name === name;
 	visitAll([body], (n) => {
 		if (n.type === 'Identifier' && n.name === name) uses++;
 		const { object, property, computed } = n as B.MemberExpression;
+		// (`args[i] ?? ''` may read past the end: a procedure that takes the array does that.)
+		if (isIt(n) && (n as Made).loose) uses++;
 		const reads =
 			(n.type === 'MemberExpression' &&
 				object.type === 'Identifier' &&

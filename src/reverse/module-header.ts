@@ -5,6 +5,7 @@ import type * as B from '@babel/types';
 import { PRAGMA } from '../bridge/names';
 import { moduleNameProblem } from '../bridge/vba-names';
 import type { ModuleContext } from './context';
+import { refusedModule } from './node-modules/refusal';
 import { isHelpersSource } from './program-info';
 
 /** The module name a relative import names (`./ModB` is `ModB`). */
@@ -57,7 +58,7 @@ export function readImports(ctx: ModuleContext, body: readonly B.Statement[]): v
 				}
 				if (sp.type === 'ImportNamespaceSpecifier') ctx.namespaces.set(local, module);
 				else ctx.imported.set(local, { module, name: importedName(sp) ?? 'default' });
-			} else ctx.unsupported(s, `Imports from ${source} have no VBA equivalent`);
+			} else ctx.unsupported(s, refusedModule(source));
 		}
 	}
 }

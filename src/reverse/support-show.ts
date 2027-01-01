@@ -118,6 +118,35 @@ Private Function ShowValue(ByVal value As Variant, ByVal depth As Long, ByVal in
 End Function`,
 		['Private shownDepth As Long'],
 	),
+	ShowMatch: P(
+		['ShowValue'],
+		`' What console.log prints of a match: its text and groups, and where it is.
+Private Function ShowMatch(ByVal m As Object, ByVal depth As Long, ByVal indent As Long) As String
+	Dim parts() As String, size As Long, i As Long, key As Variant, brk As String
+	If depth > 2 Then
+		ShowMatch = "[Array]"
+		Exit Function
+	End If
+	size = m("length")
+	ReDim parts(0 To size + 2)
+	For i = 0 To size - 1
+		parts(i) = ShowValue(m(i), depth + 1, indent + 2)
+	Next
+	i = size
+	For Each key In Array("index", "input", "groups")
+		parts(i) = key & ": undefined"
+		If m.Exists(key) Then parts(i) = key & ": " & IIf(key = "groups", "[Object: null prototype] ", "") & ShowValue(m(key), depth + 1, indent + 2)
+		i = i + 1
+	Next
+	ShowMatch = Join(parts, ", ")
+	If Len(ShowMatch) + indent + 13 <= 80 And InStr(ShowMatch, vbLf) = 0 Then
+		ShowMatch = "[ " & ShowMatch & " ]"
+	Else
+		brk = vbLf & Space$(indent)
+		ShowMatch = "[" & brk & "  " & Join(parts, "," & brk & "  ") & brk & "]"
+	End If
+End Function`,
+	),
 	IsShownNumber: P(
 		[],
 		`' Whether console.log puts an item to the right of its column.

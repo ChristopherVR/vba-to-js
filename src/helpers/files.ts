@@ -35,7 +35,7 @@ import {
 	type Field,
 } from './record-image';
 import { session } from './session';
-import { printParts } from './objects';
+import { printItems } from './objects';
 import type { Ref } from './types';
 import { toValue, fromStored, fromVariant, type Variant } from './values';
 
@@ -115,7 +115,8 @@ export const VbaFiles = {
 		sync(nameFile(context(), toValue(before), toValue(after)));
 	},
 	Print(n: Variant, ...items: Variant[]) {
-		filePrint(context(), number(n), printParts(items));
+		const to = number(n);
+		printItems(items, (parts) => filePrint(context(), to, parts));
 	},
 	Write(n: Variant, ending: ',' | ';' | null, ...items: Variant[]) {
 		fileWrite(context(), number(n), items.map(toValue), ending === null);

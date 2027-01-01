@@ -5,20 +5,85 @@ import { returned } from './async-names';
 import { declared, type HandFile, type Project } from './files';
 import { block, copyOf, find, giveBack, id, isFunction, rewrite, run, variable } from './rewrite';
 import { TIMERS } from './promise-calls';
+import { Bindings } from './steps/bindings';
 import { support } from './support-call';
+
+/** `export const main = async () => { ... }` as the function that it is. */
+function asFunction(
+	s: B.Statement,
+	used: ReadonlySet<string>,
+	listed: ReadonlySet<string>,
+): B.Statement {
+	const d = declared(s);
+	const [v, other] = d.type === 'VariableDeclaration' && d.kind === 'const' ? d.declarations : [];
+	const f = v?.init;
+	if (!v || other || !f || !isFunction(f) || v.id.type !== 'Identifier') return s;
+	if (s === d && !listed.has(v.id.name)) return s;
+	if (used.has(v.id.name) || (v.id.typeAnnotation && f.params.length)) return s;
+	const { params, body, async, generator, returnType, typeParameters } = f as B.FunctionExpression;
+	const made = {
+		...{ type: 'FunctionDeclaration', id: id(v.id.name), params, async, generator, returnType },
+		...{ typeParameters, loc: (d as B.Node).loc },
+		body:
+			(body as B.Node).type === 'BlockStatement'
+				? body
+				: block([giveBack(body as B.Node as B.Expression)]),
+	} as unknown as B.FunctionDeclaration;
+	if (s === d) return made;
+	(s as B.ExportNamedDeclaration).declaration = made;
+	return s;
+}
+
+/** The names in `export { run };`. */
+const listedIn = (program: B.Program): Set<string> =>
+	new Set(
+		program.body.flatMap((s) =>
+			s.type === 'ExportNamedDeclaration' && !s.source
+				? s.specifiers.flatMap((x) => (x.type === 'ExportSpecifier' ? [x.local.name] : []))
+				: [],
+		),
+	);
+
+/** The names of the top level that the program mentions. */
+function mentioned(project: Project): Set<string> {
+	const used = new Set<string>();
+	for (const { program } of project.files) {
+		const names = new Bindings(program);
+		rewrite(program, (n, parent, key) => {
+			if (n.type !== 'Identifier' || key === 'id') return;
+			const b = names.of(n);
+			// (A parameter, a local variable or a member of the same name is another thing.)
+			if (b && b.fn) return;
+			if (parent?.type === 'ExportSpecifier') return;
+			const isKey = key === 'key' && (parent as { computed?: boolean } | null)?.computed !== true;
+			const isMember =
+				key === 'property' &&
+				parent?.type === 'MemberExpression' &&
+				!parent.computed &&
+				names.of(parent.object)?.kind !== 'import';
+			if (!isKey && !isMember) used.add(n.name);
+		});
+	}
+	return used;
+}
+
+/** Writes each `export const main = async () => { ... }` that starts a run as a function. */
+export function entryFunctions(project: Project): void {
+	const used = mentioned(project);
+	for (const { program } of project.files) {
+		const listed = listedIn(program);
+		program.body = program.body.map((s) => asFunction(s, used, listed));
+	}
+}
 
 /** The exported functions that nothing in the program mentions: where VBA starts a run. */
 export function entries(project: Project): { file: HandFile; node: B.FunctionDeclaration }[] {
-	const used = new Set<string>();
-	for (const { program } of project.files)
-		rewrite(program, (n, parent, key) => {
-			if (n.type === 'Identifier' && !(parent?.type === 'FunctionDeclaration' && key === 'id'))
-				used.add(n.name);
-		});
+	const used = mentioned(project);
 	return project.files.flatMap((file) =>
 		file.program.body.flatMap((s) => {
 			const node = declared(s);
-			if (s === node || node.type !== 'FunctionDeclaration' || !node.id) return [];
+			if (node.type !== 'FunctionDeclaration' || !node.id) return [];
+			if (s === node && !listedIn(file.program).has(node.id.name)) return [];
 			if (node.generator || used.has(node.id.name)) return [];
 			return [{ file, node }];
 		}),

@@ -14,9 +14,16 @@ const DIR = join(dirname(fileURLToPath(import.meta.url)), '__javascript__');
 function load(files: readonly TsModuleInput[]): { main: () => unknown } {
 	const loaded = new Map<string, { exports: unknown }>();
 	const node = createRequire(import.meta.url);
+	// The VBA runs on Windows: a program sees that here too, unless it opens files of this machine.
+	const isLocal = files.some(({ source }) => /require\('(?:node:)?fs/.test(source));
+	const ofNode = (path: string): unknown => {
+		const module = node(path) as Record<string, unknown>;
+		if (/^(?:node:)?os$/.test(path)) return { ...module, EOL: '\r\n', platform: () => 'win32' };
+		return /^(?:node:)?path$/.test(path) && !isLocal ? module.win32 : module;
+	};
 	const open = (path: string): unknown => {
 		const file = files.find(({ fileName: f }) => f === path || f === `${path}.js`);
-		if (!file) return node(path);
+		if (!file) return ofNode(path);
 		const known = loaded.get(file.fileName);
 		if (known) return known.exports;
 		const module = { exports: {} };

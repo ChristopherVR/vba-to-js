@@ -29,6 +29,7 @@ import {
 	type Value,
 	type VbaSession,
 } from 'vba-interpreter/runtime';
+import { inTurn } from './debug';
 
 type Access = 'Read' | 'Write' | 'ReadWrite';
 
@@ -62,8 +63,10 @@ export class FileStatements {
 		fileClose(this.session, numbers);
 
 	/** `Print #n, items`, with the parts Debug.Print uses. */
-	readonly print = (n: Value, parts: readonly PrintPart[]): void =>
-		filePrint(this.session, this.number(n), parts);
+	readonly print = (n: Value, parts: readonly PrintPart[]): void => {
+		const number = this.number(n);
+		inTurn(this.session, parts, (p) => filePrint(this.session, number, p));
+	};
 
 	/** `Write #n, values`; `newline` unless the list ends with a separator. */
 	readonly write = (n: Value, values: readonly Value[], newline: boolean): void =>

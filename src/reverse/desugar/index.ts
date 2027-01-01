@@ -6,6 +6,7 @@ import { accessorObjects } from './accessor-objects';
 import { accessorTypes } from './accessor-types';
 import { arrayParameters } from './array-parameters';
 import { arrowResults } from './arrow-results';
+import { collectionResults } from './collection-results';
 import { localClasses, localEnums, namedClasses } from './local-classes';
 import { argumentsObjects } from './arguments-object';
 import { errorDetails } from './error-details';
@@ -133,6 +134,7 @@ export function desugar(
 	assignedFields(project);
 	missingArguments(project);
 	libraryAliases(project);
+	collectionResults(project);
 	optionalClassMethods(project);
 	ownThen(project);
 	moduleObjects(project);

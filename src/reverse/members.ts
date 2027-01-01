@@ -114,20 +114,28 @@ export class MemberWriter {
 
 	/** A member of an enum, by the shortest name that no variable hides. */
 	private enumMember(name: string, prop: string): Out {
-		const { enumMembers, enumModules } = this.ctx.program;
+		const { enumMembers, enumModules, modules } = this.ctx.program;
+		const module = enumModules.get(lower(name));
 		const ambiguous =
 			(enumMembers.get(lower(prop)) ?? 0) > 1 ||
 			this.proc.hides(prop) ||
 			this.isMember(prop) ||
 			this.isDeclared(prop) ||
-			(this.ctx.handwritten && this.isShared(prop));
+			((this.ctx.handwritten || module !== this.ctx.info.name) && this.isShared(prop));
 		if (!ambiguous) return atom(vbaIdentifier(prop));
 		// (`LegalNames` finds the names Excel refuses by their brackets.)
 		const own = this.ctx.handwritten ? vbaIdentifier(prop) : vbaMember(prop);
 		const member = `${vbaIdentifier(name)}.${own}`;
 		// `Dim color As Color`: the variable hides the enum, which its module names.
-		const home = (this.proc.hides(name) || this.isMember(name)) && enumModules.get(lower(name));
-		return atom(home ? `${home}.${member}` : member);
+		// (One that the procedure declares further on hides it too.)
+		const isHidden = this.proc.hides(name) || this.isMember(name) || this.isDeclared(name);
+		if (!isHidden || !module) return atom(member);
+		// (Excel refuses a variable declared after `Module.Op.Add` where the enum is `Op`.)
+		const isOne = (enumMembers.get(lower(prop)) ?? 0) < 2;
+		const isPlain = [...modules.values()].some(
+			(m) => lower(m.name) === lower(module) && !m.functions.has(lower(prop)),
+		);
+		return atom(this.ctx.handwritten && isOne && isPlain ? `${module}.${own}` : `${module}.${member}`);
 	}
 
 	/** Whether the class has a member of a name: `Pop` is its method `pop` there, not `Op.Pop`. */

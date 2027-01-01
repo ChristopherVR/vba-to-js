@@ -19,7 +19,7 @@ import {
 	type Value,
 } from 'vba-interpreter/runtime';
 import { kind, lockRange, shape, type Cell } from './files';
-import { printParts } from './objects';
+import { printItems } from './objects';
 import { image, restore, scalarField, vt, type Composite, type Field } from './record-image';
 import { session } from './session';
 import type { Ref } from './types';
@@ -56,7 +56,8 @@ export const VbaFilesAsync = {
 		await nameFile(session(), toValue(before), toValue(after));
 	},
 	async Print(n: Variant, ...items: Variant[]): Promise<void> {
-		await filePrint(session(), fileLong(n), printParts(items));
+		const number = fileLong(n);
+		printItems(items, (parts) => filePrint(session(), number, parts));
 	},
 	async Write(n: Variant, ending: ',' | ';' | null, ...items: Variant[]): Promise<void> {
 		await fileWrite(session(), fileLong(n), items.map(toValue), ending === null);

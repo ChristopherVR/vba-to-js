@@ -51,7 +51,9 @@
 ' ==== KeptHandlers.bas
 Attribute VB_Name = "KeptHandlers"
 ' Event bus with typed payloads, once-handlers, priorities and a middleware pipeline.
-Public Function compose(ParamArray fns() As Variant) As Object
+Public Function compose(ParamArray fnsGiven() As Variant) As Object
+    Dim fns As Variant
+    fns = fnsGiven
     Dim env As KeptHandlersEnv
     Set env = New KeptHandlersEnv
     env.fns = fns
@@ -73,18 +75,16 @@ Public Sub TsLambdaTsLambdacomposeLambdarun(ByVal env As KeptHandlersEnv2, ByVal
     Set env2 = New KeptHandlersEnv3
     Set env2.Parent = env
     env2.i = i
-    Dim fn As Variant
+    Dim fn
     TsSupport.LetAny fn, TsSupport.ArrayItem(env.Parent.fns, env2.i)
     If TsSupport.IsTruthy(fn) Then
         fn.Apply env.ctx, TsSupport.MakeFunction(New KeptHandlersFn, 3, env2)
     End If
 End Sub
 
-Public Function TsLambdaTsLambdaTsLambdacomposeLambdarunLambda(ByVal env As KeptHandlersEnv3) As Variant
-    Dim value As Variant
-    TsSupport.LetAny value, env.Parent.run.Apply(env.i + 1)
-    If IsObject(value) Then Set TsLambdaTsLambdaTsLambdacomposeLambdarunLambda = value Else TsLambdaTsLambdaTsLambdacomposeLambdarunLambda = value
-End Function
+Public Sub TsLambdaTsLambdaTsLambdacomposeLambdarunLambda(ByVal env As KeptHandlersEnv3)
+    env.Parent.run.Apply env.i + 1
+End Sub
 
 Public Sub main()
     Dim env As KeptHandlersEnv4
@@ -371,7 +371,7 @@ Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant
         Case 2
             KeptHandlers.TsLambdaTsLambdacomposeLambdarun Env, a1
         Case 3
-            TsSupport.LetAny result, KeptHandlers.TsLambdaTsLambdaTsLambdacomposeLambdarunLambda(Env)
+            KeptHandlers.TsLambdaTsLambdaTsLambdacomposeLambdarunLambda Env
         Case 4
             KeptHandlers.TsLambdamainLambda Env, a1
         Case 5

@@ -42,6 +42,10 @@ export function objectStatic(
 	}
 	const assigned = name === 'assign' && x.ctx.handwritten ? assignFields(x, e, args) : null;
 	if (assigned) return assigned;
+	if (ownerOf(x, first) && /^(?:freeze|seal)$/.test(name)) {
+		x.ctx.substitute(e, `Object.${name} is left out: a VBA object cannot be frozen`);
+		return x.write(first);
+	}
 	if (ownerOf(x, first))
 		return x.unsupported(e, `Object.${name} of a class instance has no VBA form: name its members`);
 	if (name === 'assign' && x.kindOf(first)?.callable)

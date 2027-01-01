@@ -211,9 +211,20 @@ function holders(c: Class, known: ReadonlyMap<string, unknown>): void {
 		const names = new Set(values.map((v) => (isFunction(v) ? 'Function' : ofClass(v))));
 		names.delete('null');
 		const [name] = names;
-		if (names.size !== 1 || !name || (name !== 'Function' && !known.has(name))) continue;
+		if (names.size !== 1 || !name) continue;
+		const any = { type: 'TSAnyKeyword' } as B.TSAnyKeyword;
+		// (`new Map<string, number>()` says itself what it holds.)
+		const isSaid = values.some((v) => !!(v as B.NewExpression).typeParameters);
+		const holds = isSaid ? null : name === 'Map' ? [any, any] : name === 'Set' ? [any] : null;
+		if (name !== 'Function' && !known.has(name) && !holds) continue;
 		const hasNull = values.some((v) => v.type === 'NullLiteral');
-		const type = { type: 'TSTypeReference', typeName: id(name) } as B.TSTypeReference;
+		const type = {
+			...{ type: 'TSTypeReference', typeName: id(name) },
+			...(holds &&
+				!known.has(name) && {
+					typeParameters: { type: 'TSTypeParameterInstantiation', params: holds },
+				}),
+		} as unknown as B.TSTypeReference;
 		m.typeAnnotation = typed(
 			hasNull
 				? ({ type: 'TSUnionType', types: [type, { type: 'TSNullKeyword' }] } as B.TSUnionType)

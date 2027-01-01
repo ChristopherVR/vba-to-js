@@ -124,6 +124,29 @@ const REFINEMENTS: readonly Refinement[] = [
 		lines: ['\tIf IsMatch(value) Then value = MatchItems(value)'],
 	})),
 	{
+		// (A group by its number, where the match is not known to be one.)
+		when: 'NewMatch',
+		procedure: 'ArrayItem',
+		uses: ['IsMatch'],
+		lines: [
+			'\tIf IsMatch(arr) Then',
+			'\t\tIf arr.Exists(index) Then ArrayItem = arr(index)',
+			'\t\tExit Function',
+			'\tEnd If',
+		],
+	},
+	{
+		when: 'NewMatch',
+		procedure: 'ShowValue',
+		uses: ['IsMatch', 'ShowMatch'],
+		lines: [
+			'\tIf IsMatch(value) Then',
+			'\t\tShowValue = ShowMatch(value, depth, indent)',
+			'\t\tExit Function',
+			'\tEnd If',
+		],
+	},
+	{
 		when: 'NewMatch',
 		procedure: 'Length',
 		uses: ['IsMatch'],

@@ -55,7 +55,12 @@ describe('run-time features without a VBA form', () => {
 			"const K = Symbol('k');\nexport class A { [K]() { return 1; } }\nexport const key = K;",
 			/named by a symbol/,
 		],
-		['a module that is not of the program', inMain("require('fs');"), /require has a VBA form/],
+		['a module that is not of the program', inMain("require('http');"), /VBA has no packages/],
+		[
+			'other functions of a module of Node',
+			inMain("require('fs').watch('x');"),
+			/Of Node's 'fs' these have a VBA form: existsSync/,
+		],
 		['a module named at run time', inMain('require(given);'), /require has a VBA form/],
 		['an unknown global', inMain('console.log(globalThis.document);'), /globalThis has a VBA form/],
 		[

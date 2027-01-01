@@ -30,7 +30,7 @@ Public top As Double
 Public Function show(ByVal o As Op) As String
     If Not initialised Then Initialise
     Dim choice As Variant
-    If o = Op.ShowValue Then
+    If o = EnumMemberNames.ShowValue Then
         choice = "is show"
     Else
         TsSupport.LetAny choice, TsSupport.DictGet(OpMembers, CStr(o))
@@ -41,8 +41,8 @@ Public Function localValue(ByVal mode As Mode) As String
     If Not initialised Then Initialise
     Const count = 3
     Dim off As Boolean
-    off = mode = EnumMemberNames.Mode.Off
-    localValue = count & " " & TsSupport.ToText(off) & " " & TsSupport.ToText(mode = EnumMemberNames.Mode.Count) & " " & Op.Count
+    off = mode = EnumMemberNames.Off
+    localValue = count & " " & TsSupport.ToText(off) & " " & TsSupport.ToText(mode = EnumMemberNames.Mode.Count) & " " & EnumMemberNames.Op.Count
 End Function
 Public Sub main()
     If Not initialised Then Initialise
@@ -50,15 +50,15 @@ Public Sub main()
     Set s = New Stack
     s.run Push, 5
     s.run Push, 6
-    Debug.Print CStr(s.run(TopValue)) & " " & CStr(s.run(Op.Count)) & " " & CStr(s.run(Pop)) & " " & CStr(s.run(Op.Count)) & " " & CStr(s.run(Op.ShowValue)) & " " & s.named(Pop)
-    Debug.Print CStr(top) & " " & show(Op.ShowValue) & " " & show(TopValue) & " " & localValue(Mode.Off) & " " & localValue(Mode.Count)
+    Debug.Print CStr(s.run(TopValue)) & " " & CStr(s.run(EnumMemberNames.Op.Count)) & " " & CStr(s.run(Pop)) & " " & CStr(s.run(EnumMemberNames.Op.Count)) & " " & CStr(s.run(EnumMemberNames.ShowValue)) & " " & s.named(Pop)
+    Debug.Print CStr(top) & " " & show(EnumMemberNames.ShowValue) & " " & show(TopValue) & " " & localValue(EnumMemberNames.Off) & " " & localValue(EnumMemberNames.Mode.Count)
     top = top + TopValue
     Debug.Print CStr(top)
 End Sub
 
 Public Sub Initialise()
     initialised = True
-    Set OpMembers = TsSupport.NewObject(CStr(Push), "Push", CStr(Pop), "Pop", CStr(TopValue), "Top", CStr(Op.Count), "Count", CStr(Op.ShowValue), "Show", "Push", Push, "Pop", Pop, "Top", TopValue, "Count", Op.Count, "Show", Op.ShowValue)
+    Set OpMembers = TsSupport.NewObject(CStr(Push), "Push", CStr(Pop), "Pop", CStr(TopValue), "Top", CStr(EnumMemberNames.Op.Count), "Count", CStr(EnumMemberNames.ShowValue), "Show", "Push", Push, "Pop", Pop, "Top", TopValue, "Count", EnumMemberNames.Op.Count, "Show", EnumMemberNames.ShowValue)
     top = 40
 End Sub
 ' ==== Stack.cls
@@ -106,23 +106,23 @@ End Property
 Public Function run(ByVal op As Op, Optional ByVal n As Variant = 0) As Double
     If Not EnumMemberNames.initialised Then EnumMemberNames.Initialise
     Select Case op
-        Case EnumMemberNames.Op.Push
+        Case EnumMemberNames.Push
             push n
             run = n
-        Case EnumMemberNames.Op.Pop
+        Case EnumMemberNames.Pop
             run = pop
         Case TopValue
             run = top
         Case EnumMemberNames.Op.Count
             run = count
         Case Else
-            run = Mode.Count
+            run = EnumMemberNames.Mode.Count
     End Select
 End Function
 Public Function named(ByVal name As Op) As String
     If Not EnumMemberNames.initialised Then EnumMemberNames.Initialise
     Dim list
-    list = Array(Op.Push, Op.Pop, TopValue, Op.Count)
+    list = Array(EnumMemberNames.Push, EnumMemberNames.Pop, TopValue, EnumMemberNames.Op.Count)
     Dim mapped As Variant
     Dim result As String
     Dim i As Long

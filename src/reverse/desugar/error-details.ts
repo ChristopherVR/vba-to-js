@@ -15,7 +15,28 @@ const isErrorMade = (n: B.Node | null | undefined): n is B.NewExpression =>
 const nameIn = (e: B.MemberExpression): string | null =>
 	keyName({ key: e.property, computed: e.computed } as unknown as B.Node);
 
+/** The fields of the classes of the program that extend an error: others are without them. */
+function ownFields(project: Project): string[] {
+	const classes = project.classes();
+	const isOne = (name: string, depth = 0): boolean => {
+		if (/^(?:\w*Error)$/.test(name) && !classes.some((c) => c.name === name)) return true;
+		const above = classes.find((c) => c.name === name)?.node.superClass;
+		return above?.type === 'Identifier' && depth < 9 && isOne(above.name, depth + 1);
+	};
+	return classes
+		.filter((c) => isOne(c.name))
+		.flatMap((c) =>
+			c.node.body.body.flatMap((m) =>
+				m.type === 'ClassProperty' && !m.static ? [keyName(m) ?? ''] : [],
+			),
+		)
+		.filter((n) => n && !OWN.test(n));
+}
+
 export function errorDetails(project: Project): void {
+	// (TypeScript asks for the class before it reads one of its fields.)
+	const isPlain = project.files.some((f) => f.untyped);
+	project.errorDetails = new Set(isPlain ? ownFields(project) : []);
 	const made = new Set<B.NewExpression>();
 	const details = new Set<string>();
 	const { file, all } = { file: project.files[0], all: project.files };
@@ -60,7 +81,7 @@ export function errorDetails(project: Project): void {
 	const fields = [...details].map((d) => `${d}?: any;`).join(' ');
 	const cls = statement(`class ${name} extends Error { ${fields} }`) as B.ClassDeclaration;
 	file.program.body.push(cls);
-	project.errorDetails = details;
+	project.errorDetails = new Set([...project.errorDetails, ...details]);
 	for (const e of made) e.callee = id(name);
 	for (const f of all)
 		if (find(f.program, (n): n is B.NewExpression => made.has(n as B.NewExpression)).length)

@@ -144,7 +144,7 @@ Public Function exec(ByRef code As Variant, Optional ByVal limit As Variant = 10
                 items = env.st
                 TsSupport.ArrayPush items, arg
                 env.st = items
-            Case StackMachine.Op.Add
+            Case StackMachine.Add
                 bin.Apply TsSupport.MakeFunction(New StackMachineFn, 2, Nothing)
             Case SubValue
                 bin.Apply TsSupport.MakeFunction(New StackMachineFn, 3, Nothing)
@@ -173,7 +173,7 @@ Public Function exec(ByRef code As Variant, Optional ByVal limit As Variant = 10
                 vars(arg) = result
             Case Jmp
                 pc = arg
-            Case StackMachine.Op.Jz
+            Case StackMachine.Jz
                 Dim items4 As Variant
                 items4 = env.st
                 Dim result2 As Variant
@@ -308,7 +308,7 @@ End Function
 
 Private Sub Initialise()
     initialised = True
-    Set OpMembers = TsSupport.NewObject(CStr(Push), "Push", CStr(Op.Add), "Add", CStr(SubValue), "Sub", CStr(Mul), "Mul", CStr(Div), "Div", CStr(Load), "Load", CStr(Store), "Store", CStr(Jmp), "Jmp", CStr(Op.Jz), "Jz", CStr(Lt), "Lt", CStr(PrintValue), "Print", CStr(Halt), "Halt", "Push", Push, "Add", Op.Add, "Sub", SubValue, "Mul", Mul, "Div", Div, "Load", Load, "Store", Store, "Jmp", Jmp, "Jz", Op.Jz, "Lt", Lt, "Print", PrintValue, "Halt", Halt)
+    Set OpMembers = TsSupport.NewObject(CStr(Push), "Push", CStr(StackMachine.Add), "Add", CStr(SubValue), "Sub", CStr(Mul), "Mul", CStr(Div), "Div", CStr(Load), "Load", CStr(Store), "Store", CStr(Jmp), "Jmp", CStr(StackMachine.Jz), "Jz", CStr(Lt), "Lt", CStr(PrintValue), "Print", CStr(Halt), "Halt", "Push", Push, "Add", StackMachine.Add, "Sub", SubValue, "Mul", Mul, "Div", Div, "Load", Load, "Store", Store, "Jmp", Jmp, "Jz", StackMachine.Jz, "Lt", Lt, "Print", PrintValue, "Halt", Halt)
 End Sub
 ' ==== Compiler.cls
 VERSION 1.0 CLASS
@@ -407,14 +407,14 @@ Private Sub stmt()
         expr
         Dim jz As Double
         jz = TsSupport.ArrayLength(code)
-        TsSupport.ArrayPush code, Array(Op.Jz)
+        TsSupport.ArrayPush code, Array(StackMachine.Jz)
         take "{"
         Do Until isValue("}")
             stmt
         Loop
         take "}"
         TsSupport.ArrayPush code, Array(Jmp, top)
-        TsSupport.ArrayPut code, jz, Array(Op.Jz, TsSupport.ArrayLength(code))
+        TsSupport.ArrayPut code, jz, Array(StackMachine.Jz, TsSupport.ArrayLength(code))
         Exit Sub
     End If
     If isValue("print") Then
@@ -470,7 +470,7 @@ Private Sub sum()
         term
         Dim choice As Long
         If TsSupport.SameValue(o("v"), "+") Then
-            choice = Op.Add
+            choice = StackMachine.Add
         Else
             choice = SubValue
         End If
@@ -850,6 +850,10 @@ End Function
 ' The item at an index (xs[i]); Empty when the array has no such item.
 Public Function ArrayItem(ByRef arr As Variant, ByVal index As Variant) As Variant
     Dim i As Long
+    If IsMatch(arr) Then
+        If arr.Exists(index) Then ArrayItem = arr(index)
+        Exit Function
+    End If
     i = ElementIndex(index, ArrayLength(arr), False)
     If i < 0 Then Exit Function
     If IsObject(arr(LBound(arr) + i)) Then Set ArrayItem = arr(LBound(arr) + i) Else ArrayItem = arr(LBound(arr) + i)

@@ -1,11 +1,9 @@
-// What a program takes of Node's own modules and VBA has nothing for, as a file of the program:
-// `require('events')` is a class `EventEmitter` in TypeScript, which is converted like the others.
+// `require('events')` and `import { EventEmitter } from 'node:events'`: a class `EventEmitter` in
+// TypeScript, with the methods that the program names.
 import type * as B from '@babel/types';
-import { find, id, rewrite } from './desugar/rewrite';
-import { identifiersIn } from './names-alloc';
-import type { TsModuleInput } from './options';
-
-const EVENTS = /^(?:node:)?events$/;
+import { find, id, rewrite } from '../desugar/rewrite';
+import { asked, asText, namesNode } from './asking';
+import type { TsModuleInput } from '../options';
 
 /** The methods of an emitter, by what they are called; each that the program names is written. */
 const METHODS: Readonly<Record<string, string>> = {
@@ -64,40 +62,28 @@ export class ${cls} {
 `;
 };
 
-interface Parsed {
-	readonly fileName: string;
-	readonly source: { readonly program: B.Program | null };
-}
-
-const asked = (n: B.Node | null | undefined, path: (source: string) => boolean): boolean =>
-	n?.type === 'CallExpression' &&
-	n.callee.type === 'Identifier' &&
-	n.callee.name === 'require' &&
-	n.arguments[0]?.type === 'StringLiteral' &&
-	path(n.arguments[0].value);
-
-const isRequire = (n: B.Node | null | undefined): boolean => asked(n, (s) => EVENTS.test(s));
+const isNode = namesNode('events');
+const isRequire = (n: B.Node | null | undefined): boolean => asked(n, isNode);
 
 const isImport = (n: B.Node): n is B.ImportDeclaration =>
-	n.type === 'ImportDeclaration' && EVENTS.test(n.source.value);
+	n.type === 'ImportDeclaration' && isNode(n.source.value);
 
-/** Names the file of the module where the program asks Node for it; gives that file. */
-export function nodeModules(files: readonly Parsed[]): TsModuleInput | null {
-	const programs = files.flatMap(({ source }) => source.program ?? []);
+/** The file of the class, for the programs that ask for it; null when none does. */
+export function eventsModule(
+	programs: readonly B.Program[],
+	used: ReadonlySet<string>,
+): TsModuleInput | null {
 	const asking = programs.filter(
 		(p) => find(p, (n): n is B.Node => isRequire(n) || isImport(n)).length,
 	);
 	if (!asking.length) return null;
-	const used = new Set<string>();
-	for (const p of programs) identifiersIn(p, used);
 	const isOwn = programs.some((p) =>
 		find(p, (n): n is B.ClassDeclaration | B.FunctionDeclaration =>
 			/^(?:Class|Function)Declaration$/.test(n.type),
 		).some((d) => d.id?.name === 'EventEmitter'),
 	);
 	const cls = isOwn ? 'NodeEventEmitter' : 'EventEmitter';
-	const path = `./${cls}`;
-	for (const p of asking) inFile(p, cls, path);
+	for (const p of asking) inFile(p, cls, `./${cls}`);
 	return { fileName: `${cls}.ts`, source: emitter(cls, used) };
 }
 
@@ -108,7 +94,7 @@ function inFile(program: B.Program, cls: string, path: string): void {
 		({ type: 'ImportSpecifier', imported: id(cls), local }) as B.ImportSpecifier;
 	rewrite(program, (n) => {
 		if (isImport(n)) {
-			n.source = { type: 'StringLiteral', value: path } as B.StringLiteral;
+			n.source = asText(path);
 			n.specifiers = n.specifiers.map((x) => {
 				if (x.type !== 'ImportSpecifier') whole.add(x.local.name);
 				return named(x.local);
@@ -125,8 +111,7 @@ function inFile(program: B.Program, cls: string, path: string): void {
 				for (const p of n.id.properties)
 					if (p.type === 'ObjectProperty') Object.assign(p, { key: id(cls), shorthand: false });
 		}
-		if (n.type === 'CallExpression' && isRequire(n))
-			n.arguments = [{ type: 'StringLiteral', value: path } as B.StringLiteral];
+		if (n.type === 'CallExpression' && isRequire(n)) n.arguments = [asText(path)];
 		// `require('events').EventEmitter`
 		if (
 			n.type === 'MemberExpression' &&

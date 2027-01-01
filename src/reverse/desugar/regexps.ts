@@ -96,6 +96,7 @@ function formsOf(project: Project, least: RegexpForms): RegexpForms {
 			if (typeof p !== 'string' && p.beyond) own = true;
 		}
 	}
+	places = programs.some(printsMatch);
 	for (const p of programs)
 		rewrite(p, (n) => {
 			if (isMember(n)) {
@@ -113,6 +114,24 @@ function formsOf(project: Project, least: RegexpForms): RegexpForms {
 				}
 		});
 	return { used: true, own: own || (steps && programs.some((p) => movesOn(p, programs))), places };
+}
+
+/** `console.log(m)` of what `exec` found, which prints where it is too. */
+function printsMatch(program: B.Program): boolean {
+	const isFound = (n: B.Node | null | undefined): boolean =>
+		n?.type === 'CallExpression' && isMember(n.callee) && nameOf(n.callee.property) === 'exec';
+	const names = new Set(
+		find(program, (n): n is B.VariableDeclarator => n.type === 'VariableDeclarator').flatMap((v) =>
+			v.id.type === 'Identifier' && isFound(v.init) ? [v.id.name] : [],
+		),
+	);
+	return find(program, (n): n is B.CallExpression => n.type === 'CallExpression').some(
+		({ callee, arguments: args }) =>
+			isMember(callee) &&
+			callee.object.type === 'Identifier' &&
+			callee.object.name === 'console' &&
+			args.some((a) => isFound(a) || (a.type === 'Identifier' && names.has(a.name))),
+	);
 }
 
 /** Whether a global expression gets where `exec` or `test` would go on with it. */

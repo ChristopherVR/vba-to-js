@@ -8,6 +8,7 @@ import {
 	debugAssert,
 	debugPrint,
 	flushDebug,
+	printLine,
 	type VbaSession,
 	notSupported,
 	scalar,
@@ -202,8 +203,36 @@ export const Tab = (n?: number): PrintPart => ({ tab: n });
 export const isPart = (x: unknown): x is PrintPart =>
 	x === ZONE || x === KEEP || (typeof x === 'object' && x !== null && ('spc' in x || 'tab' in x));
 
-export function printParts(items: readonly Variant[]): PrintPart[] {
-	return items.map((x) => (isPart(x) ? x : { value: toValue(x) }));
+/**
+ * Writes a print list. An item that has no text (an array, an object without a default member)
+ * raises its error when its turn comes: the items ahead of it are out by then.
+ */
+export function printItems(
+	items: readonly Variant[],
+	write: (parts: readonly PrintPart[]) => void,
+): void {
+	const parts: PrintPart[] = [];
+	try {
+		for (const x of items) parts.push(isPart(x) ? x : { value: toValue(x) });
+		write(parts);
+	} catch (e) {
+		const failing = parts.findIndex((p) => 'value' in p && !hasText(p));
+		// (None of them when one could not be read, or when the file is not open.)
+		const isRead = parts.length === items.length;
+		const ahead = failing < 0 ? (isRead ? [] : parts) : parts.slice(0, failing);
+		const last = ahead.at(-1);
+		if (last) write('sep' in last ? ahead : [...ahead, KEEP]);
+		throw e;
+	}
+}
+
+function hasText(part: PrintPart): boolean {
+	try {
+		printLine([part], session());
+		return true;
+	} catch {
+		return false;
+	}
 }
 
 const flushing = new WeakSet<VbaSession>();
@@ -230,7 +259,7 @@ export const Debug = {
 	 */
 	Print(...items: Variant[]): void {
 		const s = session();
-		debugPrint(s, printParts(items));
+		printItems(items, (parts) => debugPrint(s, parts));
 		if (s.debugLine?.open) flushLater(s);
 	},
 	/** `Debug.Assert condition`. */

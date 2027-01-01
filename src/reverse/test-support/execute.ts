@@ -4,6 +4,7 @@
 // console.log becomes), captured from vba-interpreter.
 import { format } from 'node:util';
 import { createInterpreter } from 'vba-interpreter';
+import { browserPlatform, MemoryFileSystem } from 'vba-interpreter/browser';
 import type { ReversedModule } from '../index';
 
 /** What a run printed, one entry per line, and the error that ended it, if any. */
@@ -38,6 +39,13 @@ const strict = (code: string): string =>
 				'$&Option Explicit\r\n',
 			);
 
+/** A drive in memory with a folder for temporary files. */
+const files = () =>
+	browserPlatform({
+		files: new MemoryFileSystem({ files: { 'C:/Temp/other.txt': '' } }),
+		env: { TEMP: 'C:\\Temp' },
+	});
+
 /**
  * Compiles the modules and runs the procedure `entry` with Debug.Print captured. `implicit` is for a
  * program that has variables without a Dim on purpose.
@@ -55,7 +63,10 @@ export async function runVba(
 			source: implicit ? m.code : strict(m.code),
 			...(m.basic && { basic: true }),
 		})),
-		session: { debug: { print: (text) => lines.push(...text.split(/\r?\n/)) } },
+		session: {
+			debug: { print: (text) => lines.push(...text.split(/\r?\n/)) },
+			platform: files(),
+		},
 		limits: { maxSteps: 5_000_000, maxMillis: 20_000 },
 	});
 	try {

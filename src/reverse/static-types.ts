@@ -3,7 +3,10 @@
 // where nothing tells it.
 import type * as B from '@babel/types';
 import { initialType, type ClassInfo } from './class-info';
+import type { ModuleInfo } from './program-info';
 import { find, isFunction, rewrite } from './desugar/rewrite';
+import { moduleName } from './desugar/files';
+import { ImportHomes } from './desugar/import-homes';
 import { Bindings, patternNames, type Binding } from './desugar/steps/bindings';
 import { ExpectedTypes } from './expected-types';
 import { argumentsOf } from './object-types';
@@ -27,6 +30,7 @@ import { isString } from './vba-types';
 /** What the reader needs of the program. */
 export interface StaticProgram {
 	readonly classes: ReadonlyMap<string, ClassInfo>;
+	readonly modules: ReadonlyMap<string, ModuleInfo>;
 	classOf(t: VbaType | null): ClassInfo | null;
 	typeOf(t: B.TSType | null | undefined): VbaType | null;
 }
@@ -50,6 +54,7 @@ const EACH = /^(?:map|filter|forEach|some|every|find(?:Last)?(?:Index)?|flatMap)
 
 export class StaticTypes {
 	private readonly bindings: Bindings[] = [];
+	private readonly homes: ImportHomes;
 	/** The class whose object `this` is. */
 	private readonly selves = new WeakMap<B.Node, string>();
 	/** The call a function is an argument of. */
@@ -80,6 +85,8 @@ export class StaticTypes {
 			this.bindings.push(new Bindings(p));
 			this.read(p, null);
 		}
+		const named = (source: string) => program.modules.get(moduleName(`${source}.ts`).toLowerCase());
+		this.homes = new ImportHomes(programs, this.bindings, (s) => named(s)?.source.program);
 	}
 
 	private read(root: B.Node, cls: string | null): void {
@@ -111,7 +118,7 @@ export class StaticTypes {
 	binding(id: B.Node): Binding | undefined {
 		for (const all of this.bindings) {
 			const b = all.of(id);
-			if (b) return b.kind === 'import' ? (this.imported(b) ?? b) : b;
+			if (b) return b.kind === 'import' ? (this.homes.declared(b) ?? b) : b;
 		}
 		return undefined;
 	}
@@ -122,18 +129,6 @@ export class StaticTypes {
 		if (b?.node.type !== 'VariableDeclarator' || b.uses.some((u) => u.write)) return null;
 		const { id: name, init } = b.node;
 		return name.type === 'Identifier' && !name.typeAnnotation ? (init ?? null) : null;
-	}
-
-	/** The variable or function an import names, in the file that declares it. */
-	private imported(b: Binding): Binding | undefined {
-		if (b.node.type !== 'ImportSpecifier') return undefined;
-		const { imported } = b.node;
-		const name = imported.type === 'Identifier' ? imported.name : imported.value;
-		for (const { top } of this.bindings) {
-			const found = top.get(name);
-			if (found && found.kind !== 'import') return found;
-		}
-		return undefined;
 	}
 
 	/** The constant a function is the value of. */

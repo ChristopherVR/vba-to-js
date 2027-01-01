@@ -3,6 +3,7 @@
 // comment (a statement), so the module is still written and the gap is visible.
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
+import { refusedModule } from '../node-modules/refusal';
 import { atom, type Out } from '../syntax';
 
 /** Why an expression of each kind has no VBA form, and what to write instead. */
@@ -115,12 +116,15 @@ export const REFUSED_GLOBALS: Readonly<Record<string, string>> = {
 /** The reason a use of a global with no VBA form is refused, when `e` is one (and not a name of the program). */
 export function refusedGlobal(x: ExpressionWriter, e: B.Node): string | null {
 	let root: B.Node = e;
+	let asked: B.Node | undefined;
 	while (
 		root.type === 'MemberExpression' ||
 		root.type === 'OptionalMemberExpression' ||
 		root.type === 'CallExpression'
-	)
+	) {
+		if (root.type === 'CallExpression') [asked] = root.arguments;
 		root = root.type === 'CallExpression' ? root.callee : root.object;
+	}
 	if (root.type !== 'Identifier' || !Object.hasOwn(REFUSED_GLOBALS, root.name)) return null;
 	if (
 		x.proc.lookup(root.name) ||
@@ -128,5 +132,7 @@ export function refusedGlobal(x: ExpressionWriter, e: B.Node): string | null {
 		x.ctx.info.functions.has(root.name.toLowerCase())
 	)
 		return null;
+	if (root.name === 'require' && asked?.type === 'StringLiteral' && !asked.value.startsWith('.'))
+		return refusedModule(asked.value);
 	return REFUSED_GLOBALS[root.name] ?? null;
 }

@@ -38,7 +38,7 @@ import { namespaceNames } from './desugar/namespace-names';
 import { splitNamespaces } from './desugar/namespaces';
 import { plainSources } from './exports-file';
 import { PlainExports } from './exports';
-import { nodeModules } from './node-modules';
+import { nodeModules, supportOf } from './node-modules';
 import { ownCallbacks } from './own-callbacks';
 import { ProgramInfo } from './program-info';
 import { markClasses } from './desugar/class-origin';
@@ -169,10 +169,11 @@ function written(
 	}));
 	for (const f of files) dropExactMembers(f.source.program);
 	flattenPaths(files, resolved.helpersModule);
-	const node = nodeModules(files);
-	if (node) {
+	for (const node of nodeModules(files)) {
 		const bag = bags[0] as DiagnosticBag;
-		files.push({ fileName: node.fileName, source: parseTs(node.source, bag) });
+		const source = parseTs(node.source, bag);
+		supportOf(source.program);
+		files.push({ fileName: node.fileName, source });
 		bags.push(bag);
 	}
 	// A namespace is a module of its own, which reports what is wrong with its file.

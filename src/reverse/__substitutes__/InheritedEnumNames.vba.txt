@@ -121,13 +121,13 @@ End Function
 Public Function act(ByVal a As Act) As String
     If Not InheritedEnumNames.initialised Then InheritedEnumNames.Initialise
     Select Case a
-        Case InheritedEnumNames.Act.Move
+        Case InheritedEnumNames.Move
             act = move(1)
-        Case InheritedEnumNames.Act.StopValue
+        Case InheritedEnumNames.StopValue
             act = StopValue & "!"
-        Case InheritedEnumNames.Act.Area
+        Case InheritedEnumNames.Area
             act = CStr(TsSupport.JsRound(area))
-        Case InheritedEnumNames.Act.Label
+        Case InheritedEnumNames.Label
             act = label
     End Select
 End Function
@@ -182,7 +182,7 @@ End Function
 Public Function which() As Variant
     If Not InheritedEnumNames.initialised Then InheritedEnumNames.Initialise
     Dim items As Variant
-    items = Array(InheritedEnumNames.Act.Move, InheritedEnumNames.Act.StopValue, InheritedEnumNames.Act.Area, InheritedEnumNames.Act.Label)
+    items = Array(InheritedEnumNames.Move, InheritedEnumNames.StopValue, InheritedEnumNames.Area, InheritedEnumNames.Label)
     Dim mapped As Variant
     Dim result As String
     Dim i As Long
@@ -202,13 +202,13 @@ End Function
 Public Function act(ByVal a As Act) As String
     If Not InheritedEnumNames.initialised Then InheritedEnumNames.Initialise
     Select Case a
-        Case InheritedEnumNames.Act.Move
+        Case InheritedEnumNames.Move
             act = move(1)
-        Case InheritedEnumNames.Act.StopValue
+        Case InheritedEnumNames.StopValue
             act = StopValue & "!"
-        Case InheritedEnumNames.Act.Area
+        Case InheritedEnumNames.Area
             act = CStr(TsSupport.JsRound(area))
-        Case InheritedEnumNames.Act.Label
+        Case InheritedEnumNames.Label
             act = label
     End Select
 End Function

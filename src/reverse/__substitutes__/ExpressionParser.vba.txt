@@ -1142,6 +1142,10 @@ End Function
 ' The item at an index (xs[i]); Empty when the array has no such item.
 Public Function ArrayItem(ByRef arr As Variant, ByVal index As Variant) As Variant
     Dim i As Long
+    If IsMatch(arr) Then
+        If arr.Exists(index) Then ArrayItem = arr(index)
+        Exit Function
+    End If
     i = ElementIndex(index, ArrayLength(arr), False)
     If i < 0 Then Exit Function
     If IsObject(arr(LBound(arr) + i)) Then Set ArrayItem = arr(LBound(arr) + i) Else ArrayItem = arr(LBound(arr) + i)

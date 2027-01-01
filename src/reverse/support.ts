@@ -14,6 +14,7 @@ import { EQUALITY_PROCEDURES } from './support-equality';
 import { ERROR_PROCEDURES } from './support-errors';
 import { JSON_PROCEDURES } from './support-json';
 import { FETCH_PROCEDURES } from './support-fetch';
+import { FILE_PROCEDURES } from './support-files';
 import { LOCALE_PROCEDURES } from './support-locale';
 import { MATH_PROCEDURES } from './support-math';
 import { MEMBER_PROCEDURES } from './support-members';
@@ -62,6 +63,7 @@ const PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
 	...SYMBOL_PROCEDURES,
 	...PROXY_PROCEDURES,
 	...FETCH_PROCEDURES,
+	...FILE_PROCEDURES,
 	...LOCALE_PROCEDURES,
 	...ERROR_PROCEDURES,
 	...EQUALITY_PROCEDURES,

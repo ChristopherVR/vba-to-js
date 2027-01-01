@@ -3,6 +3,8 @@
 import type * as B from '@babel/types';
 import { plain } from '../array-changes';
 import type { Project } from './files';
+import { ImportHomes } from './import-homes';
+import { fileOf } from './own-type-names';
 import { find, isFunction } from './rewrite';
 import { Bindings, type Binding, type Use } from './steps/bindings';
 
@@ -27,8 +29,15 @@ export class NameIndex {
 	protected readonly calls = new Map<B.Node, B.CallExpression>();
 	protected readonly loops = new Map<B.Node, B.Node>();
 
+	private readonly homes: ImportHomes;
+
 	constructor(project: Project) {
 		this.files = project.files.map((f) => new Bindings(f.program));
+		this.homes = new ImportHomes(
+			project.files.map((f) => f.program),
+			this.files,
+			(source) => fileOf(project.files, source)?.program,
+		);
 		for (const { program } of project.files)
 			for (const n of find(program, (_): _ is B.Node => true)) this.read(n);
 		for (const all of this.files)
@@ -68,13 +77,7 @@ export class NameIndex {
 				if (b) return b;
 				continue;
 			}
-			if (b.node.type !== 'ImportSpecifier') return null;
-			const name = nameOf(b.node.imported);
-			for (const { top } of this.files) {
-				const found = name && top.get(name);
-				if (found && found.kind !== 'import') return found;
-			}
-			return null;
+			return this.homes.declared(b);
 		}
 		return null;
 	}

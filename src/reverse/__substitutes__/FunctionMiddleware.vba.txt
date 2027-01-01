@@ -73,7 +73,9 @@ Public Function TsLambdamemom(ByVal env As FunctionMiddlewareEnv2, ByVal a As Va
     If IsObject(r) Then Set TsLambdamemom = r Else TsLambdamemom = r
 End Function
 
-Private Function compose(ParamArray mws() As Variant) As Variant
+Private Function compose(ParamArray mwsGiven() As Variant) As Variant
+    Dim mws As Variant
+    mws = mwsGiven
     Dim env As FunctionMiddlewareEnv3
     Set env = New FunctionMiddlewareEnv3
     env.mws = mws
@@ -95,18 +97,16 @@ Public Sub TsLambdaTsLambdacomposeLambdago(ByVal env As FunctionMiddlewareEnv4, 
     Set env2 = New FunctionMiddlewareEnv5
     Set env2.Parent = env
     env2.i = i
-    Dim m As Variant
+    Dim m
     TsSupport.LetAny m, TsSupport.ArrayItem(env.Parent.mws, env2.i)
     If TsSupport.IsTruthy(m) Then
         m.Apply env.ctx, TsSupport.MakeFunction(New FunctionMiddlewareFn, 6, env2)
     End If
 End Sub
 
-Public Function TsLambdaTsLambdaTsLambdacomposeLambdagoLambda(ByVal env As FunctionMiddlewareEnv5) As Variant
-    Dim value As Variant
-    TsSupport.LetAny value, env.Parent.go.Apply(env.i + 1)
-    If IsObject(value) Then Set TsLambdaTsLambdaTsLambdacomposeLambdagoLambda = value Else TsLambdaTsLambdaTsLambdacomposeLambdagoLambda = value
-End Function
+Public Sub TsLambdaTsLambdaTsLambdacomposeLambdagoLambda(ByVal env As FunctionMiddlewareEnv5)
+    env.Parent.go.Apply env.i + 1
+End Sub
 
 Private Function curry(ByVal f As Object) As Variant
     Dim env As FunctionMiddlewareEnv6
@@ -242,7 +242,7 @@ Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant
         Case 5
             FunctionMiddleware.TsLambdaTsLambdacomposeLambdago Env, a1
         Case 6
-            TsSupport.LetAny result, FunctionMiddleware.TsLambdaTsLambdaTsLambdacomposeLambdagoLambda(Env)
+            FunctionMiddleware.TsLambdaTsLambdaTsLambdacomposeLambdagoLambda Env
         Case 7
             TsSupport.LetAny result, FunctionMiddleware.TsLambdacurryLambda(Env, a1)
         Case 8

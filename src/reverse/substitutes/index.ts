@@ -241,7 +241,7 @@ export class Substitutes {
 
 	/** A call with a substitute, or null. */
 	call(e: B.CallExpression): Out | null {
-		const refused = refusedGlobal(this.x, e.callee);
+		const refused = refusedGlobal(this.x, e);
 		if (refused) return this.x.unsupported(e, refused);
 		if (this.isOfModule(e.callee)) return null;
 		return (
@@ -276,7 +276,7 @@ export class Substitutes {
 
 	/** A call written as a statement with a substitute's statement form, or null. */
 	callStatement(e: B.CallExpression): string[] | null {
-		const refused = refusedGlobal(this.x, e.callee);
+		const refused = refusedGlobal(this.x, e);
 		if (refused) return this.discard(this.x.unsupported(e, refused));
 		if (this.isOfModule(e.callee)) return null;
 		if (this.own.call(e, false)) return [];

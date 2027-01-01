@@ -21,7 +21,7 @@ import {
 } from './async-names';
 import { declared, type HandFile, type Project } from './files';
 import { block, copyOf, exported, find, giveBack, id, isFunction, rewrite, typed } from './rewrite';
-import { entries, entry, touching } from './promise-entries';
+import { entryFunctions, entries, entry, touching } from './promise-entries';
 import { PromiseCalls, TIMERS } from './promise-calls';
 import { arrow, support, typeRef } from './support-call';
 import { NotDivided } from './not-divided';
@@ -29,6 +29,7 @@ import { Divider } from './suspend';
 import { StepDriver } from './suspend-steps';
 
 export function promises(project: Project): void {
+	entryFunctions(project);
 	const names = new AsyncNames(project);
 	if (project.files.some((file) => needsQueue(file, names))) new Promises(project, names).run();
 }

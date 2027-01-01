@@ -5,6 +5,7 @@ import {
 	debugPrint,
 	EMPTY,
 	hostClass,
+	printLine,
 	scalar,
 	toBool,
 	type PrintPart,
@@ -16,6 +17,36 @@ import {
 const SEMI: PrintPart = Object.freeze({ sep: ';' as const });
 const COMMA: PrintPart = Object.freeze({ sep: ',' as const });
 
+/**
+ * Writes a print list. An item that has no text (an array) raises its error when its turn comes:
+ * the items ahead of it are out by then.
+ */
+export function inTurn(
+	session: VbaSession,
+	parts: readonly PrintPart[],
+	write: (parts: readonly PrintPart[]) => void,
+): void {
+	try {
+		write(parts);
+	} catch (e) {
+		const failing = parts.findIndex((p) => 'value' in p && !hasText(session, p));
+		if (failing > 0) {
+			const ahead = parts.slice(0, failing);
+			write('sep' in (ahead.at(-1) as PrintPart) ? ahead : [...ahead, SEMI]);
+		}
+		throw e;
+	}
+}
+
+function hasText(session: VbaSession, part: PrintPart): boolean {
+	try {
+		printLine([part], session);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 export class DebugOutput {
 	constructor(
 		private readonly session: VbaSession,
@@ -23,7 +54,8 @@ export class DebugOutput {
 		private readonly onFalse: () => void = () => undefined,
 	) {}
 
-	readonly print = (parts: readonly PrintPart[]): void => debugPrint(this.session, parts);
+	readonly print = (parts: readonly PrintPart[]): void =>
+		inTurn(this.session, parts, (p) => debugPrint(this.session, p));
 	/** The `Debug` object: its one method that takes an ordinary argument, Assert. */
 	readonly object = (): VbaObject =>
 		hostClass<VbaSession>({
