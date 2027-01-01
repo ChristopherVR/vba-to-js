@@ -117,7 +117,9 @@ export class SimpleWriter {
 			return this.x.store(lhs, value, this.x.text(value), t && t.name !== 'Variant' ? t : null);
 		}
 		const setter = this.x.setterOf(target);
-		const set = setter ? setter === 'set' : this.x.isObject(target) || this.x.isObject(value);
+		const set = setter
+			? setter === 'set'
+			: this.x.isObject(target) || this.x.isObject(value) || this.isHostObject(target, value);
 		return `${set ? 'Set ' : ''}${lhs} = ${this.x.text(value)}`;
 	}
 
@@ -142,6 +144,23 @@ export class SimpleWriter {
 		if (value.type !== 'CallExpression') return value;
 		const held = this.x.calls.helperName(value.callee) === 'unlocked';
 		return held ? ((value.arguments[1] as B.Expression | undefined) ?? value) : value;
+	}
+
+	/**
+	 * `v = host.Selection` into a Variant of the program: a `Set`. (What a plain store reads of the
+	 * host goes through `asVariant`, and its constants have names in lower case: `xlUp`.)
+	 */
+	private isHostObject(target: B.LVal | null, value: B.Expression): boolean {
+		if (this.ctx.handwritten || value.type !== 'MemberExpression' || value.computed) return false;
+		const { object, property } = value;
+		if (object.type !== 'Identifier' || !this.ctx.hosts.has(object.name)) return false;
+		if (property.type !== 'Identifier' || !/^[A-Z]/.test(property.name)) return false;
+		if (target?.type !== 'MemberExpression' || target.computed) return true;
+		// (A property of a host object may take the value of another one.)
+		const of = bare(target.object);
+		if (of.type === 'ThisExpression') return true;
+		const t = this.x.kindOf(of);
+		return !!t && (!t.object || this.ctx.program.classes.has(t.name.toLowerCase()));
 	}
 
 	private isSetReference(value: B.Expression): boolean {
@@ -224,7 +243,10 @@ export class SimpleWriter {
 					member?.type === 'StringLiteral' && member.value === ''
 						? this.x.calls.withKey(target, indices, marked.endsWith('Key') ? lhs : null)
 						: null;
-				const place = key ?? `${lhs}(${this.x.calls.args(indices)})`;
+				// (`Items()("v") = 3`: `Items("v")` may hand "v" to a parameter.)
+				const isDirect = member?.type === 'StringLiteral' && member.value === '';
+				const gap = isDirect ? this.x.gap(target, lhs) : '';
+				const place = key ?? `${lhs}${gap}(${this.x.calls.args(indices)})`;
 				if (how === 'basic' && !this.ctx.basic) return [variantStore(this.x, place, value, lhs)];
 				const prefix =
 					how === 'set' ? 'Set ' : this.ctx.basic && /^(let|object)$/.test(how) ? 'Let ' : '';
@@ -425,6 +447,7 @@ export class SimpleWriter {
 			(proc.resultType !== null && proc.resultType.name !== 'Variant');
 		const set =
 			this.isSetReference(arg) ||
+			this.isHostObject(null, arg) ||
 			this.x.isObject(arg) ||
 			(!!proc.resultType?.object && !proc.resultType.list && !proc.resultType.array);
 		const { resultType } = proc;

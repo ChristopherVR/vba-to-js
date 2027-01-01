@@ -313,14 +313,18 @@ export class StatementWriter {
 			return;
 		}
 		this.lead(s);
+		const type = this.x.kindOf(d.init);
 		this.emit(`With ${this.x.text(d.init)}`);
 		this.heading(s.loc?.start.line, first);
 		this.ctx.comments.reached(first.loc?.end.line ?? 0);
 		this.proc.withs.push(d.id.name);
+		// (`Set .Area = Union(.Area, cell)`: the type of the field tells that it is a Set.)
+		if (type) this.proc.subjects.set(d.id.name, type);
 		try {
 			this.nested(() => this.list(s.body.slice(1), false, s.loc?.end.line));
 		} finally {
 			this.proc.withs.pop();
+			this.proc.subjects.delete(d.id.name);
 		}
 		this.w.line('End With');
 	}
