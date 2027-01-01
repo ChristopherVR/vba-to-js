@@ -4,7 +4,7 @@ import type * as B from '@babel/types';
 import { plain } from '../array-changes';
 import type { Project } from './files';
 import { find, isFunction } from './rewrite';
-import { Bindings, type Binding } from './steps/bindings';
+import { Bindings, type Binding, type Use } from './steps/bindings';
 
 type Named = B.Identifier | B.StringLiteral;
 
@@ -133,10 +133,14 @@ export class NameIndex {
 		}
 		const owner = this.owners.get(f);
 		if (!owner) return [];
-		const uses = this.files.flatMap((all) =>
+		return this.usesOf(owner).flatMap((u) => this.calls.get(u.id) ?? []);
+	}
+
+	/** Every use of a name, those in the files that import it included. */
+	protected usesOf(owner: Binding): Use[] {
+		return this.files.flatMap((all) =>
 			[...all.all()].filter((b) => this.stands(b, owner)).flatMap((b) => b.uses),
 		);
-		return uses.flatMap((u) => this.calls.get(u.id) ?? []);
 	}
 
 	private stands(b: Binding, owner: Binding): boolean {

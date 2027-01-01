@@ -1,5 +1,5 @@
 // Implicit conversions: what VBA does to a value stored into a variable or passed to a parameter
-// of a declared type (Let coercion). They are the same functions as `CLng`, `CStr`, ..., and
+// of a declared type (Let coercion). They are the functions `CLng`, `CStr`, ... for all but error values, and
 // `asVariant` reads an object stored by Let through its default member; the translator writes
 // these names so that the way back (TypeScript to VBA) can tell a conversion VBA did implicitly,
 // which it drops, from one the program wrote.
@@ -27,21 +27,31 @@ import { setReference } from './object-checks';
 import { vbCall } from './statements';
 import { fromStored, readDefault, toValue, type Variant, type VbDate } from './values';
 
+/** A conversion for a store: an error value, which the functions take, has no other type there. */
+function stored<R>(convert: (value: Variant) => R): (value: Variant) => R {
+	return (value) => {
+		if (typeof value === 'object' && value !== null && toValue(value).vt === VT.Error)
+			throw new VbaRuntimeError(13);
+		return convert(value);
+	};
+}
+
 /** A value stored into a `Boolean`. */
-export const asBoolean = CBool;
+export const asBoolean = stored(CBool);
 /** A value stored into a `Byte`. */
-export const asByte = CByte;
+export const asByte = stored(CByte);
 /** A value stored into a `Integer`. */
-export const asInteger = CInt;
+export const asInteger = stored(CInt);
 /** A value stored into a `Long`. */
-export const asLong = CLng;
+export const asLong = stored(CLng);
 /** A value stored into a `LongLong`. */
-export const asLongLong = VariantMath.CLngLng;
+export const asLongLong = stored(VariantMath.CLngLng);
 /** A value stored into a `LongPtr`. */
-export const asLongPtr = VariantMath.CLngPtr;
+export const asLongPtr = stored(VariantMath.CLngPtr);
 /** A value stored into a `Single`. */
 export function asSingle(value: Variant): Single {
 	const { vt, v } = toValue(value) as { vt: number; v: unknown };
+	if (vt === VT.Error) throw new VbaRuntimeError(13);
 	if (vt !== VT.Double || !Number.isFinite(v)) return CSng(value);
 	// A Double that rounds to the largest Single is in range.
 	const single = Math.fround(v as number);
@@ -54,14 +64,14 @@ export function asDouble(value: Variant): number {
 	return toDbl(letAs(VT.Double, toValue(value), s), s);
 }
 /** A value stored into a `Currency`. */
-export const asCurrency = VariantMath.CCur;
+export const asCurrency = stored(VariantMath.CCur);
 /** A value stored into a `Decimal`. */
-export const asDecimal = VariantMath.CDec;
+export const asDecimal = stored(VariantMath.CDec);
 /** A value stored into a `Date`; a number of a declared type out of range raises 6, not 13. */
 export const asDate = (value: Variant, typed?: 'typed'): VbDate =>
 	typed ? (fromStored(letAs(VT.Date, toValue(value), session(), true)) as VbDate) : CDate(value);
 /** A value stored into a `String`. */
-export const asString = CStr;
+export const asString = stored(CStr);
 
 /** String * n starts with n NULs, whereas a store pads a short value with spaces. */
 export function fixedString(width: number): string {
@@ -71,7 +81,7 @@ export function fixedString(width: number): string {
 
 export function asFixedString(value: Variant, width: number): string {
 	if (!validFixedStringWidth(width)) throw new VbaRuntimeError(5);
-	return fixLen(CStr(value), width);
+	return fixLen(asString(value), width);
 }
 
 /** A ByRef String sees the fixed-width storage even in a procedure declared with plain String. */

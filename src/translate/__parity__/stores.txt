@@ -3996,3 +3996,74 @@ End Sub
 --- prints
  1924  part 19 end
  240  16008 
+=== error_values_stored
+--- M standard
+Option Explicit
+Private Type T
+    S As Single
+End Type
+Private Sub P(ParamArray h() As Variant)
+    Dim a(1) As Single, l As Long, d As Double, s As String, b As Boolean, dt As Date, c As Currency, n As Integer, by As Byte, v As Variant, r As T
+    On Error Resume Next
+    a(1) = h(1): Debug.Print Err.Number; a(1): Err.Clear
+    l = h(1): Debug.Print Err.Number; l: Err.Clear
+    d = h(1): Debug.Print Err.Number; d: Err.Clear
+    s = h(1): Debug.Print Err.Number; s: Err.Clear
+    b = h(1): Debug.Print Err.Number; b: Err.Clear
+    dt = h(1): Debug.Print Err.Number; CDbl(dt): Err.Clear
+    c = h(1): Debug.Print Err.Number; c: Err.Clear
+    n = h(1): Debug.Print Err.Number; n: Err.Clear
+    by = h(1): Debug.Print Err.Number; by: Err.Clear
+    r.S = h(1): Debug.Print Err.Number; r.S: Err.Clear
+    v = h(1): Debug.Print Err.Number; IsMissing(v); IsError(v): Err.Clear
+    d = h(1) + 1: Debug.Print Err.Number; d: Err.Clear
+    s = "x" & h(1): Debug.Print Err.Number; s: Err.Clear
+    If h(1) = 5 Then Debug.Print "eq"
+    Debug.Print Err.Number: Err.Clear
+    s = CStr(h(1)): Debug.Print Err.Number; s: Err.Clear
+    Debug.Print IsMissing(h(1)); VarType(h(1)); TypeName(h(1))
+End Sub
+Private Sub O(Optional x As Variant)
+    Dim d As Double, s As Single, l As Long
+    On Error Resume Next
+    d = x: Debug.Print Err.Number; d: Err.Clear
+    s = x: Debug.Print Err.Number; s: Err.Clear
+    l = x: Debug.Print Err.Number; l: Err.Clear
+    d = -x: Debug.Print Err.Number; d: Err.Clear
+    d = Abs(x): Debug.Print Err.Number; d: Err.Clear
+    d = x * 2: Debug.Print Err.Number; d: Err.Clear
+    l = CVErr(5): Debug.Print Err.Number; l: Err.Clear
+    s = CVErr(5): Debug.Print Err.Number; s: Err.Clear
+    d = CVErr(5): Debug.Print Err.Number; d: Err.Clear
+End Sub
+Sub Main()
+    P 1, , 3
+    O
+End Sub
+--- prints
+ 13  0 
+ 13  0 
+ 13  0 
+ 13 
+ 13 False
+ 13  0 
+ 13  0 
+ 13  0 
+ 13  0 
+ 13  0 
+ 0 TrueTrue
+ 13  0 
+ 13 
+eq
+ 13 
+ 0 Error 448
+True 10 Error
+ 13  0 
+ 13  0 
+ 13  0 
+ 13  0 
+ 13  0 
+ 13  0 
+ 13  0 
+ 13  0 
+ 13  0 
