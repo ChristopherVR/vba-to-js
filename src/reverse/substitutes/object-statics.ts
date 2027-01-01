@@ -5,6 +5,7 @@ import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { assignFields, fieldsAsRecord, ownerOf } from './class-members';
 import { isOpenRecord } from '../key-order';
+import { listable } from './shown-fields';
 import { atom, PREC, wrap, type Out } from '../syntax';
 import type { VbaType } from '../types';
 
@@ -14,6 +15,13 @@ export const listsInOrder = (x: ExpressionWriter, t: VbaType | null): boolean =>
 	x.ctx.program.wholeKeys &&
 	(!t?.dict || t.dict === 'record') &&
 	isOpenRecord(t);
+
+/** What lists the keys and values of a value that may be a list. */
+const OF_ANY: Readonly<Record<string, string>> = {
+	keys: 'KeysOf',
+	values: 'ItemsOfAny',
+	entries: 'EntriesOfAny',
+};
 
 /** `Object.name(args)` with a VBA form, or null. */
 export function objectStatic(
@@ -42,8 +50,15 @@ export function objectStatic(
 			'Object.assign to a function has no VBA form (a function has no properties of its own): keep them in a class or in variables',
 		);
 	const o = wrap(x.write(first), PREC.atom);
-	const isOrdered = listsInOrder(x, x.kindOf(first));
+	const kind = x.kindOf(first);
+	const isOrdered = listsInOrder(x, kind);
 	const { support } = x.ctx.generated;
+	// A value of no known type may be a list, whose keys are its places.
+	const any = OF_ANY[name];
+	if (any && x.ctx.handwritten && (!kind || kind.array || kind.name === 'Variant'))
+		return atom(
+			`${support.call(any)}(${kind?.array ? x.text(first) : listable(x.ctx, x.text(first))})`,
+		);
 	switch (name) {
 		case 'keys':
 			return atom(isOrdered ? `${support.call('KeysInOrder')}(${o})` : `${o}.Keys`);

@@ -35,6 +35,19 @@ End Function`,
 	);
 
 export const ORDER_PROCEDURES: Procedures = {
+	FieldsOfAny: P(
+		['FieldsOf'],
+		`' The fields of a value that may be an object of a class, as a Dictionary; any other value as it is.
+Public Function FieldsOfAny(ByVal value As Variant) As Variant
+	If Not IsObject(value) Then
+		FieldsOfAny = value
+	ElseIf value Is Nothing Then
+		FieldsOfAny = Null
+	Else
+		Set FieldsOfAny = FieldsOf(value)
+	End If
+End Function`,
+	),
 	FieldsOf: P(
 		['ShowFields', 'IsRecord'],
 		`' The fields of an object of a class, as the Dictionary an object literal would be.

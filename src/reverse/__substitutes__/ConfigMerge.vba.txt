@@ -129,9 +129,9 @@ Private Function equal(ByVal a As Variant, ByVal b As Variant) As Boolean
     End If
     If TsSupport.IsTruthy(value2) Then
         Dim ka
-        ka = TsSupport.KeysInOrder(a)
+        ka = TsSupport.KeysOf(a)
         Dim kb
-        kb = TsSupport.KeysInOrder(b)
+        kb = TsSupport.KeysOf(b)
         Dim test3 As Boolean
         test3 = False
         If TsSupport.ArrayLength(ka) = TsSupport.ArrayLength(kb) Then
@@ -537,6 +537,25 @@ Public Function IsFunction(ByVal value As Variant) As Boolean
         Case "ConfigMergeFn"
             IsFunction = True
     End Select
+End Function
+
+' The keys for ... in walks: a Dictionary's keys, or an array's indexes as text.
+Public Function KeysOf(ByVal value As Variant) As Variant
+    Dim out As Variant, i As Long
+    If IsObject(value) Then
+        KeysOf = KeysInOrder(value)
+    ElseIf IsArray(value) Then
+        out = Array()
+        If ArrayLength(value) > 0 Then
+            ReDim out(0 To ArrayLength(value) - 1)
+            For i = 0 To UBound(out)
+                out(i) = CStr(i)
+            Next
+        End If
+        KeysOf = out
+    Else
+        KeysOf = Array()
+    End If
 End Function
 
 ' A new Dictionary with the items of each given Dictionary in turn ({ ...a, ...b }).

@@ -10,6 +10,7 @@ import { isGetter, type ClassOrigin } from '../desugar/class-origin';
 import { vbaIdentifier } from '../own-names';
 import type { PlannedProcedure } from '../output';
 import type { ProgramInfo } from '../program-info';
+import { membersWithPrivate } from '../support-members';
 import { fieldsWithGetters } from '../support-order';
 import { P, type SupportProcedure } from '../support-procedure';
 import { stringOut } from '../syntax';
@@ -26,6 +27,14 @@ export function classFields({ program, generated }: ModuleContext): void {
 	if (classes.some((c) => c.origin.ofLiteral?.some(isGetter)))
 		generated.support.provide('FieldsOf', fieldsWithGetters);
 	generated.support.provide('ShowFields', () => showFields(classes, generated.shownFields ?? ''));
+}
+
+/** A value of no known type with its keys, as VBA text: an object of a class is read as its fields. */
+export function listable(ctx: ModuleContext, value: string): string {
+	if (!classesOf(ctx.program).some((c) => c.origin.ofProgram ?? c.origin.ofLiteral)) return value;
+	classFields(ctx);
+	ctx.generated.support.replace(membersWithPrivate());
+	return `${ctx.generated.support.call('FieldsOfAny')}(${value})`;
 }
 
 interface Shown {

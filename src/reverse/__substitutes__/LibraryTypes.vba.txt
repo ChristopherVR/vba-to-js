@@ -60,7 +60,7 @@ Public Function key55(ByVal o As Object, ByVal k As Variant) As Double
 End Function
 Public Function case1() As String
     If Not initialised Then Initialise
-    case1 = last11(Array(1, 2, 3)) & TsSupport.NumberText(2.25, 1, 3, ".", ",") & TsSupport.JoinText(OPT11.Keys, ",")
+    case1 = last11(Array(1, 2, 3)) & TsSupport.NumberText(2.25, 1, 3, ".", ",") & TsSupport.JoinText(TsSupport.KeysOf(TsSupport.FieldsOfAny(OPT11)), ",")
 End Function
 Public Function case2() As String
     If Not initialised Then Initialise
@@ -212,6 +212,56 @@ Public Function JoinText(ByVal items As Variant, ByVal separator As String) As S
             JoinText = JoinText & ToText(items(i))
         End If
     Next
+End Function
+
+' The keys for ... in walks: a Dictionary's keys, or an array's indexes as text.
+Public Function KeysOf(ByVal value As Variant) As Variant
+    Dim out As Variant, i As Long
+    If IsObject(value) Then
+        KeysOf = value.Keys
+    ElseIf IsArray(value) Then
+        out = Array()
+        If ArrayLength(value) > 0 Then
+            ReDim out(0 To ArrayLength(value) - 1)
+            For i = 0 To UBound(out)
+                out(i) = CStr(i)
+            Next
+        End If
+        KeysOf = out
+    Else
+        KeysOf = Array()
+    End If
+End Function
+
+' The fields of an object of a class of the program, or Nothing for another object.
+Private Function ShowFields(ByVal value As Object, ByRef label As String) As Object
+    label = TypeName(value)
+    Select Case label
+        Case "Pt33"
+            Set ShowFields = NewObject("x", value.x)
+    End Select
+End Function
+
+' The fields of a value that may be an object of a class, as a Dictionary; any other value as it is.
+Public Function FieldsOfAny(ByVal value As Variant) As Variant
+    If Not IsObject(value) Then
+        FieldsOfAny = value
+    ElseIf value Is Nothing Then
+        FieldsOfAny = Null
+    Else
+        Set FieldsOfAny = FieldsOf(value)
+    End If
+End Function
+
+' The fields of an object of a class, as the Dictionary an object literal would be.
+Public Function FieldsOf(ByVal value As Object) As Object
+    Dim label As String
+    If IsRecord(value) Then Set FieldsOf = value Else Set FieldsOf = ShowFields(value, label)
+End Function
+
+' Whether an object keeps its members as items: a Dictionary, or a proxy of one.
+Public Function IsRecord(ByVal value As Object) As Boolean
+    IsRecord = TypeName(value) = "Dictionary" Or TypeName(value) Like "TsProxy*"
 End Function
 
 ' The number of items of an array (0 for one without bounds yet).

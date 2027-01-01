@@ -14,6 +14,7 @@ export interface ListClass {
 /** The parameter that may be such an object. */
 const TAKES: Readonly<Record<string, string>> = {
 	...{ ShowValue: 'value', ToText: 'value', JsonText: 'value', TextOfNumber: 'value' },
+	...{ ItemsOfAny: 'value', EntriesOfAny: 'value', FieldsOfAny: 'value' },
 	...{ ValuesOf: 'value', Walked: 'value', PlacesOf: 'value', KeysOf: 'value', ItemsOf: 'value' },
 	...{
 		GetMember: 'value',

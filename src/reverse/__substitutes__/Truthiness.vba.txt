@@ -50,7 +50,7 @@ Public Sub main()
         result = v2 + 1
         If IsObject(result) Then Set mapped(i2 - LBound(items2)) = result Else mapped(i2 - LBound(items2)) = result
     Next
-    Debug.Print TsSupport.JoinText(mapped, ",") & " " & CStr(TsSupport.ArrayLength(TsSupport.KeysInOrder(cfg))) & " " & TsSupport.ToText(cfg.Exists("list"))
+    Debug.Print TsSupport.JoinText(mapped, ",") & " " & CStr(TsSupport.ArrayLength(TsSupport.KeysOf(cfg))) & " " & TsSupport.ToText(cfg.Exists("list"))
     If TsSupport.IsTruthy(TsSupport.DictGet(cfg, "missing")) Then
         Debug.Print "missing"
     End If
@@ -201,6 +201,25 @@ Public Function IsFunction(ByVal value As Variant) As Boolean
         Case "TruthinessFn"
             IsFunction = True
     End Select
+End Function
+
+' The keys for ... in walks: a Dictionary's keys, or an array's indexes as text.
+Public Function KeysOf(ByVal value As Variant) As Variant
+    Dim out As Variant, i As Long
+    If IsObject(value) Then
+        KeysOf = KeysInOrder(value)
+    ElseIf IsArray(value) Then
+        out = Array()
+        If ArrayLength(value) > 0 Then
+            ReDim out(0 To ArrayLength(value) - 1)
+            For i = 0 To UBound(out)
+                out(i) = CStr(i)
+            Next
+        End If
+        KeysOf = out
+    Else
+        KeysOf = Array()
+    End If
 End Function
 
 ' What console.log prints of a value: a text as it is, an array or an object with its parts.

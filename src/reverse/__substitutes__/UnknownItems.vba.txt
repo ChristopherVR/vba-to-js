@@ -50,7 +50,7 @@ Public Sub main()
     Const i As Variant = 1
     Debug.Print TsSupport.ShowText(TsSupport.ItemOf(TsSupport.GetMember(u, "xs"), i)) & " " & TsSupport.ShowText(TsSupport.ItemOf(TsSupport.GetMember(u, "s"), i))
     TsSupport.DictDelete TsSupport.GetMember(u, "o"), "1"
-    Debug.Print CStr(TsSupport.ArrayLength(TsSupport.KeysInOrder(TsSupport.GetMember(u, "o"))))
+    Debug.Print CStr(TsSupport.ArrayLength(TsSupport.KeysOf(TsSupport.GetMember(u, "o"))))
     Dim held
     TsSupport.LetAny held, TsSupport.ItemOf(TsSupport.GetMember(u, "xs"), 0)
     TsSupport.JsonStore u, TsSupport.ItemOf(TsSupport.GetMember(u, "xs"), 1), "xs", 0
@@ -264,6 +264,25 @@ Public Function IsFunction(ByVal value As Variant) As Boolean
         Case "UnknownItemsFn"
             IsFunction = True
     End Select
+End Function
+
+' The keys for ... in walks: a Dictionary's keys, or an array's indexes as text.
+Public Function KeysOf(ByVal value As Variant) As Variant
+    Dim out As Variant, i As Long
+    If IsObject(value) Then
+        KeysOf = KeysInOrder(value)
+    ElseIf IsArray(value) Then
+        out = Array()
+        If ArrayLength(value) > 0 Then
+            ReDim out(0 To ArrayLength(value) - 1)
+            For i = 0 To UBound(out)
+                out(i) = CStr(i)
+            Next
+        End If
+        KeysOf = out
+    Else
+        KeysOf = Array()
+    End If
 End Function
 
 ' What console.log prints of a value: a text as it is, an array or an object with its parts.

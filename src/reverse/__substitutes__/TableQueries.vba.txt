@@ -465,7 +465,7 @@ Public Sub main()
         product = item("product")
         Dim rest As Variant
         TsSupport.LetAny rest, TsSupport.ObjectWithout(item, "region", "product")
-        Debug.Print TsSupport.StrSlice(UCase$(region), 0, 2) & " " & product & " " & TsSupport.ToText(TsSupport.GetMember(rest, "qty")) & " " & Format$(TsSupport.GetMember(rest, "price"), "0.000") & " " & TsSupport.JoinText(TsSupport.KeysInOrder(rest), "/")
+        Debug.Print TsSupport.StrSlice(UCase$(region), 0, 2) & " " & product & " " & TsSupport.ToText(TsSupport.GetMember(rest, "qty")) & " " & Format$(TsSupport.GetMember(rest, "price"), "0.000") & " " & TsSupport.JoinText(TsSupport.KeysOf(rest), "/")
     Next
     Dim byMonth As Object
     Set byMonth = TsSupport.NewObject()
@@ -786,6 +786,25 @@ Public Function IsFunction(ByVal value As Variant) As Boolean
         Case "TableQueriesFn"
             IsFunction = True
     End Select
+End Function
+
+' The keys for ... in walks: a Dictionary's keys, or an array's indexes as text.
+Public Function KeysOf(ByVal value As Variant) As Variant
+    Dim out As Variant, i As Long
+    If IsObject(value) Then
+        KeysOf = KeysInOrder(value)
+    ElseIf IsArray(value) Then
+        out = Array()
+        If ArrayLength(value) > 0 Then
+            ReDim out(0 To ArrayLength(value) - 1)
+            For i = 0 To UBound(out)
+                out(i) = CStr(i)
+            Next
+        End If
+        KeysOf = out
+    Else
+        KeysOf = Array()
+    End If
 End Function
 
 ' A new Dictionary with the items of each given Dictionary in turn ({ ...a, ...b }).

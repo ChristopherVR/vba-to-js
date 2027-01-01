@@ -237,7 +237,7 @@ Public Sub main()
     TsSupport.LetAny mean, s("mean")
     Dim others As Variant
     TsSupport.LetAny others, TsSupport.ObjectWithout(s, "mean")
-    Debug.Print TsSupport.JoinText(others.Keys, ",") & " " & CStr(TsSupport.JsRound(mean))
+    Debug.Print TsSupport.JoinText(TsSupport.KeysOf(TsSupport.FieldsOfAny(others)), ",") & " " & CStr(TsSupport.JsRound(mean))
     Dim kept2 As Variant
     Dim kept As Variant
     kept = Matrix_identity(2).size
@@ -592,6 +592,25 @@ Public Function IsFunction(ByVal value As Variant) As Boolean
     End Select
 End Function
 
+' The keys for ... in walks: a Dictionary's keys, or an array's indexes as text.
+Public Function KeysOf(ByVal value As Variant) As Variant
+    Dim out As Variant, i As Long
+    If IsObject(value) Then
+        KeysOf = value.Keys
+    ElseIf IsArray(value) Then
+        out = Array()
+        If ArrayLength(value) > 0 Then
+            ReDim out(0 To ArrayLength(value) - 1)
+            For i = 0 To UBound(out)
+                out(i) = CStr(i)
+            Next
+        End If
+        KeysOf = out
+    Else
+        KeysOf = Array()
+    End If
+End Function
+
 ' A copy of a Dictionary without the keys given (const { a, ...rest } = o).
 Public Function ObjectWithout(ByVal o As Object, ParamArray keys() As Variant) As Object
     Dim out As Object, key As Variant, i As Long, skip As Boolean
@@ -816,6 +835,23 @@ Private Function ShowFields(ByVal value As Object, ByRef label As String) As Obj
     End Select
 End Function
 
+' The fields of a value that may be an object of a class, as a Dictionary; any other value as it is.
+Public Function FieldsOfAny(ByVal value As Variant) As Variant
+    If Not IsObject(value) Then
+        FieldsOfAny = value
+    ElseIf value Is Nothing Then
+        FieldsOfAny = Null
+    Else
+        Set FieldsOfAny = FieldsOf(value)
+    End If
+End Function
+
+' The fields of an object of a class, as the Dictionary an object literal would be.
+Public Function FieldsOf(ByVal value As Object) As Object
+    Dim label As String
+    If IsRecord(value) Then Set FieldsOf = value Else Set FieldsOf = ShowFields(value, label)
+End Function
+
 ' Whether an object keeps its members as items: a Dictionary, or a proxy of one.
 Public Function IsRecord(ByVal value As Object) As Boolean
     IsRecord = TypeName(value) = "Dictionary" Or TypeName(value) Like "TsProxy*"
@@ -843,6 +879,16 @@ Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Va
     If number <> 0 And number <> 438 Then Err.Raise number, source, text
 End Function
 
+' A field that only the class itself can read, as the class gives it.
+Private Function PrivateField(ByVal value As Object, ByVal name As String) As Variant
+    Dim fields As Object
+    Set fields = FieldsOf(value)
+    If fields Is Nothing Then Exit Function
+    If Not fields.Exists(name) Then Exit Function
+    If VarType(fields(name)) = vbString Then If Left$(fields(name), 1) = vbNullChar Then Exit Function
+    LetAny PrivateField, fields(name)
+End Function
+
 ' value.name where the kind of the value is not known: Empty for a key that is not there.
 Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Variant
     Dim out As Variant
@@ -852,6 +898,7 @@ Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Vari
             If name = "size" And Not value.Exists(name) Then out = value.Count Else LetAny out, DictGet(value, name)
         Else
             LetAny out, ReadProperty(value, OwnName(name))
+            If IsEmpty(out) Then LetAny out, PrivateField(value, name)
         End If
     ElseIf IsEmpty(value) Or IsNull(value) Then
         Err.Raise 91

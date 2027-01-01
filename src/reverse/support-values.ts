@@ -281,6 +281,35 @@ Public Function KeysOf(ByVal value As Variant) As Variant
 	End If
 End Function`,
 	),
+	ItemsOfAny: P(
+		['KeysOf'],
+		`' The values of an object, or the items of an array (Object.values(o)).
+Public Function ItemsOfAny(ByVal value As Variant) As Variant
+	Dim out As Variant, i As Long
+	If IsArray(value) Then
+		ItemsOfAny = value
+		Exit Function
+	End If
+	out = KeysOf(value)
+	For i = 0 To UBound(out)
+		If IsObject(value(out(i))) Then Set out(i) = value(out(i)) Else out(i) = value(out(i))
+	Next
+	ItemsOfAny = out
+End Function`,
+	),
+	EntriesOfAny: P(
+		['ItemsOfAny', 'KeysOf'],
+		`' The Array(key, value) pairs of an object or of an array (Object.entries(o)).
+Public Function EntriesOfAny(ByVal value As Variant) As Variant
+	Dim out As Variant, items As Variant, i As Long
+	out = KeysOf(value)
+	items = ItemsOfAny(value)
+	For i = 0 To UBound(out)
+		out(i) = Array(out(i), items(LBound(items) + i))
+	Next
+	EntriesOfAny = out
+End Function`,
+	),
 	ItemsOf: P(
 		['ArrayPush'],
 		`' What For Each walks in a value, as an array.

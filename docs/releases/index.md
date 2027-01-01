@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.247](./0.1.247) | 2027-01-01 | Object.keys of any value, and for await over async iterators written by hand.          |
 | [0.1.246](./0.1.246) | 2027-01-01 | Typed arrays, mixins, and objects with valueOf as numbers in code from TypeScript.     |
 | [0.1.245](./0.1.245) | 2027-01-01 | Paths into untyped values, null beside null, catch patterns, With blocks coming back.  |
 | [0.1.244](./0.1.244) | 2027-01-01 | Getters and setters in object literals, console.table and Math.imul.                   |

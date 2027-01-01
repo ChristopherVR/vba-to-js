@@ -7,6 +7,7 @@ import { accessorTypes } from './accessor-types';
 import { arrayParameters } from './array-parameters';
 import { arrowResults } from './arrow-results';
 import { localClasses } from './local-classes';
+import { asyncStreams } from './async-streams';
 import { caught } from './caught';
 import { classFiles } from './class-files';
 import { classValues } from './class-values';
@@ -97,6 +98,7 @@ export function desugar(
 	const project = new Project(files, names);
 	plainHeads(project);
 	mixins(project);
+	asyncStreams(project);
 	typedArrays(project);
 	accessorTypes(project);
 	stringTags(project);

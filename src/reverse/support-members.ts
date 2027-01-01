@@ -52,6 +52,18 @@ Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Va
 	If number <> 0 And number <> 438 Then Err.Raise number, source, text
 End Function`,
 	),
+	PrivateField: P(
+		['FieldsOf', 'LetAny'],
+		`' A field that only the class itself can read, as the class gives it.
+Private Function PrivateField(ByVal value As Object, ByVal name As String) As Variant
+	Dim fields As Object
+	Set fields = FieldsOf(value)
+	If fields Is Nothing Then Exit Function
+	If Not fields.Exists(name) Then Exit Function
+	If VarType(fields(name)) = vbString Then If Left$(fields(name), 1) = vbNullChar Then Exit Function
+	LetAny PrivateField, fields(name)
+End Function`,
+	),
 	GetMember: P(
 		['ArrayLength', 'DictGet', 'IsRecord', 'LetAny', 'ReadProperty', 'OwnName'],
 		`' value.name where the kind of the value is not known: Empty for a key that is not there.
@@ -287,3 +299,18 @@ Public Function CallMember(ByVal value As Variant, ByVal name As String, ParamAr
 End Function`,
 	),
 };
+
+/** `GetMember` where the keys of an object of a class are listed: its private fields are read too. */
+export function membersWithPrivate(): Record<'GetMember', SupportProcedure> {
+	const p = MEMBER_PROCEDURES['GetMember'] as SupportProcedure;
+	const read = '\t\t\tLetAny out, ReadProperty(value, OwnName(name))';
+	return {
+		GetMember: {
+			...p,
+			uses: [...p.uses, 'PrivateField'],
+			lines: p.lines.flatMap((l) =>
+				l === read ? [l, '\t\t\tIf IsEmpty(out) Then LetAny out, PrivateField(value, name)'] : [l],
+			),
+		},
+	};
+}

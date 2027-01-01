@@ -13,6 +13,7 @@ import { walkingOf } from './locked-loops';
 import { listsInOrder } from './object-statics';
 import type { TurnHooks } from '../loops';
 import { iteratedOf } from '../shapes';
+import { listable } from './shown-fields';
 import { stringOut } from '../syntax';
 import { arrayElement, isString, typeNamed, VARIANT, type VbaType } from '../types';
 
@@ -267,7 +268,7 @@ export class IterationWriter {
 			"for ... in over a value of unknown type walks TsSupport.KeysOf: a Dictionary's keys or an array's indexes",
 		);
 		return {
-			header: `For Each ${element} In ${this.support.call('KeysOf')}(${value})`,
+			header: `For Each ${element} In ${this.support.call('KeysOf')}(${listable(this.x.ctx, value)})`,
 			item: null,
 			kind: 'For',
 		};

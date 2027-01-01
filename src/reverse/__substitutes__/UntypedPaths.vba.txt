@@ -134,7 +134,7 @@ Private Function differences(ByVal a As Variant, ByVal b As Variant, Optional By
     End If
     If TsSupport.IsTruthy(value2) Then
         Dim keys As Object
-        Set keys = TsSupport.NewSet(TsSupport.ArrayConcat(TsSupport.KeysInOrder(a), TsSupport.KeysInOrder(b)))
+        Set keys = TsSupport.NewSet(TsSupport.ArrayConcat(TsSupport.KeysOf(a), TsSupport.KeysOf(b)))
         Dim items As Variant
         items = TsSupport.ArrayConcat(keys)
         Dim mapped As Variant
@@ -368,6 +368,25 @@ End Function
 
 ' Whether a value is a function value.
 Public Function IsFunction(ByVal value As Variant) As Boolean
+End Function
+
+' The keys for ... in walks: a Dictionary's keys, or an array's indexes as text.
+Public Function KeysOf(ByVal value As Variant) As Variant
+    Dim out As Variant, i As Long
+    If IsObject(value) Then
+        KeysOf = KeysInOrder(value)
+    ElseIf IsArray(value) Then
+        out = Array()
+        If ArrayLength(value) > 0 Then
+            ReDim out(0 To ArrayLength(value) - 1)
+            For i = 0 To UBound(out)
+                out(i) = CStr(i)
+            Next
+        End If
+        KeysOf = out
+    Else
+        KeysOf = Array()
+    End If
 End Function
 
 ' A Dictionary from an array of Array(key, value) pairs (new Map(entries)).

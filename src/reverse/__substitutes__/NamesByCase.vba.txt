@@ -48,7 +48,7 @@ Public Function read(ByVal json As String) As Double
     TsSupport.LetAny number, TsSupport.Add(TsSupport.ToNumber("5"), math)
     Dim stringValue As String
     stringValue = TsSupport.ObjectText(number)
-    read = TsSupport.ArrayLength(TsSupport.KeysInOrder(object)) + Len(stringValue)
+    read = TsSupport.ArrayLength(TsSupport.KeysOf(object)) + Len(stringValue)
 End Function
 Public Function when(ByVal dateValue As String) As Double
     Const Map1 = 1
@@ -271,6 +271,25 @@ End Function
 
 ' Whether a value is a function value.
 Public Function IsFunction(ByVal value As Variant) As Boolean
+End Function
+
+' The keys for ... in walks: a Dictionary's keys, or an array's indexes as text.
+Public Function KeysOf(ByVal value As Variant) As Variant
+    Dim out As Variant, i As Long
+    If IsObject(value) Then
+        KeysOf = KeysInOrder(value)
+    ElseIf IsArray(value) Then
+        out = Array()
+        If ArrayLength(value) > 0 Then
+            ReDim out(0 To ArrayLength(value) - 1)
+            For i = 0 To UBound(out)
+                out(i) = CStr(i)
+            Next
+        End If
+        KeysOf = out
+    Else
+        KeysOf = Array()
+    End If
 End Function
 
 ' A Dictionary's items as an array of Array(key, value) pairs (Object.entries(o), m.entries()).
