@@ -37,7 +37,9 @@ export function namedFunctions(files: readonly HandFile[], names: NameAllocator)
 			const isAlone = find(program, isMet).length === find(f, isMet).length;
 			const to = isAlone ? name : names.fresh(name);
 			for (const n of own) n.name = to;
-			replaceIn(around, f, { ...id(to), loc: f.loc ?? null } as B.Node);
+			// (The body of an arrow function is a statement of its own by now.)
+			const isBody = around.type === 'ArrowFunctionExpression' && around.body !== f;
+			replaceIn(isBody ? place.at : around, f, { ...id(to), loc: f.loc ?? null } as B.Node);
 			const made = { ...f, type: 'FunctionDeclaration', id: id(to) };
 			place.list.splice(place.list.indexOf(place.at), 0, made as unknown as B.Statement);
 		}

@@ -6,6 +6,11 @@ import type * as B from '@babel/types';
 type Any = B.Node & Record<string, unknown>;
 
 /** What a pass says of a node: `from` is the location of what it was made from. */
+export interface FunctionDetails {
+	readonly name: string;
+	readonly length: number;
+}
+
 export interface Made {
 	from?: B.SourceLocation | null | undefined;
 	/** The member a constant key names, if the object is one of a class (constant-keys.ts). */
@@ -32,10 +37,14 @@ export interface Made {
 	grows?: boolean;
 	/** A `typeof` in a program with symbols, which are texts. */
 	symbols?: boolean;
+	/** The classes that one extended, which it is written with the members of (inherit.ts). */
+	above?: readonly string[];
+	/** The name and the length of a function, where the program asks for one (function-details.ts). */
+	told?: FunctionDetails;
 }
 
 const SKIPPED: ReadonlySet<string> = new Set([
-	...['loc', 'from', 'extra', 'leadingComments', 'trailingComments', 'innerComments'],
+	...['loc', 'from', 'above', 'extra', 'leadingComments', 'trailingComments', 'innerComments'],
 ]);
 
 export const isNode = (n: unknown): n is Any =>

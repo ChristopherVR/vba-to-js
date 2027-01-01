@@ -25,7 +25,7 @@ export abstract class CallFlow extends LibraryFlow {
 		const given = callee.type === 'Identifier' ? this.cellOf(callee) : null;
 		const held = given?.node === null ? this.closures.get(given.step) : undefined;
 		if (!target && held) return this.enter(held, e.arguments, null, e as B.CallExpression, true);
-		const others = e.arguments.length ? model.implementers(callee) : [];
+		const others = model.implementers(callee);
 		if (others.length) {
 			const self = this.eval((callee as B.MemberExpression).object);
 			let out = NOTHING;

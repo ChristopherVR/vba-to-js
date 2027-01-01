@@ -185,8 +185,8 @@ export class Model {
 
 	/**
 	 * The methods that `shape.draw(log)` may run besides that of the class itself: where the type is
-	 * an interface or a base class, those of the classes that implement it. Only methods that are
-	 * given an array matter.
+	 * an interface or a base class, those of the classes that implement it. They may change the arrays
+	 * that they are given, and those that their object has.
 	 */
 	implementers(e: B.Node): readonly B.ClassMethod[] {
 		if (e.type !== 'MemberExpression' || e.computed || e.property.type !== 'Identifier') return [];
@@ -197,22 +197,14 @@ export class Model {
 			.flatMap((p) => find(p, (n): n is B.ClassDeclaration => n.type === 'ClassDeclaration'))
 			.filter((d) => {
 				const own = d.id && this.program.classes.get(lower(d.id.name));
-				return !!own && own !== cls && own.implements.some((i) => lower(i) === lower(cls.name));
+				const above = own ? [...own.implements, ...((d as Made).above ?? [])] : [];
+				return own !== cls && above.some((i) => lower(i) === lower(cls.name));
 			})
 			.flatMap((d) => d.body.body)
 			.filter(
 				(m): m is B.ClassMethod =>
 					m.type === 'ClassMethod' && m.kind === 'method' && (m.key as B.Identifier).name === name,
-			)
-			.filter((m) => m.params.some((p) => !!this.listOf(p)));
-	}
-
-	private listOf(p: B.Node): boolean {
-		const t = p.type === 'Identifier' && p.typeAnnotation?.type === 'TSTypeAnnotation';
-		const own = t
-			? this.program.typeOf((p.typeAnnotation as B.TSTypeAnnotation).typeAnnotation)
-			: null;
-		return !!own && (!!own.list || !!own.array);
+			);
 	}
 
 	getter(e: B.MemberExpression | B.OptionalMemberExpression): B.ClassMethod | null {

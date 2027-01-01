@@ -365,13 +365,13 @@ Public Function setValue(ByVal name As String, ByVal text As String) As Sheet
     Set setValue = Me
 End Function
 Public Function getValue(ByVal name As String) As Variant
-    Dim known As Variant
+    Dim known
     TsSupport.LetAny known, TsSupport.DictGet(cache, name)
     If Not IsEmpty(known) Then
         If TsSupport.IsInstance(known, "FormulaError") Then
             TsSupport.ThrowValue known
         End If
-        getValue = known
+        If IsObject(known) Then Set getValue = known Else getValue = known
         Exit Function
     End If
     If busy.Exists(name) Then

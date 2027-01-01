@@ -4,7 +4,9 @@ import type * as B from '@babel/types';
 import { plain } from '../array-changes';
 import type { Project } from './files';
 import { ImportHomes } from './import-homes';
+import { CHANGES, PURE_METHODS } from '../order/library-effects';
 import { fileOf } from './own-type-names';
+import { Receivers } from './receivers';
 import { find, isFunction } from './rewrite';
 import { Bindings, type Binding, type Use } from './steps/bindings';
 
@@ -30,15 +32,16 @@ export class NameIndex {
 	protected readonly loops = new Map<B.Node, B.Node>();
 
 	private readonly homes: ImportHomes;
+	private receivers: Receivers | null = null;
 
-	constructor(project: Project) {
-		this.files = project.files.map((f) => new Bindings(f.program));
+	constructor(private readonly whole: Project) {
+		this.files = whole.files.map((f) => new Bindings(f.program));
 		this.homes = new ImportHomes(
-			project.files.map((f) => f.program),
+			whole.files.map((f) => f.program),
 			this.files,
-			(source) => fileOf(project.files, source)?.program,
+			(source) => fileOf(whole.files, source)?.program,
 		);
-		for (const { program } of project.files)
+		for (const { program } of whole.files)
 			for (const n of find(program, (_): _ is B.Node => true)) this.read(n);
 		for (const all of this.files)
 			for (const b of all.all()) {
@@ -109,7 +112,24 @@ export class NameIndex {
 		}
 		const name = c.type === 'MemberExpression' ? nameOf(c.property, c.computed) : null;
 		const found = (name && this.methods.get(name)) || [];
-		return found.length === 1 ? (found[0] as B.Function) : null;
+		const [f] = found;
+		if (!f || found.length > 1 || c.type !== 'MemberExpression') return null;
+		return this.isOwn(c.object, name as string, f) ? f : null;
+	}
+
+	/**
+	 * Whether a method of a name is the program's own: `Math.max(...)` and `this.items.push(...)` are
+	 * the library's, though a class has a `max` or a `push` too.
+	 */
+	private isOwn(object: B.Node, name: string, f: B.Function): boolean {
+		const at = plain(object);
+		if (at.type === 'Identifier' && !this.files.some((all) => all.of(at))) return false;
+		if (!PURE_METHODS.has(name) && !CHANGES.test(name)) return true;
+		this.receivers ??= new Receivers(this.whole, true);
+		const of = this.receivers.of(at);
+		if (!of || of === 'other') return false;
+		const m = this.receivers.declaring(of, name)?.m;
+		return m === f || /^TS/.test(m?.type ?? '');
 	}
 
 	/** What `for (const x of xs)` goes through, by the declarator of `x`. */

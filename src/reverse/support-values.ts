@@ -247,6 +247,20 @@ Public Function NamedFunction(ByVal fn As Object, ByVal id As Long, ByVal name A
 	made.Add Array(name, fn)
 End Function`,
 	),
+	FunctionLength: P(
+		[],
+		`' How many arguments a function asks for: f.length.
+Public Function FunctionLength(ByVal fn As Object) As Long
+	FunctionLength = fn.Length
+End Function`,
+	),
+	FunctionName: P(
+		[],
+		`' The name of a function in the TypeScript: f.name.
+Public Function FunctionName(ByVal fn As Object) As String
+	FunctionName = fn.Name
+End Function`,
+	),
 	IsFunction: P(
 		[],
 		`' Whether a value is a function value.

@@ -3,7 +3,7 @@
 // is one array of what is left; and an array that the function changes is passed ByRef on the whole way.
 import type * as B from '@babel/types';
 import { changesOf } from './array-changes';
-import type { Made } from './desugar/rewrite';
+import type { FunctionDetails, Made } from './desugar/rewrite';
 import type { ModuleContext } from './context';
 import type { FunctionLike } from './function-shape';
 import { visitAll } from './function-shape';
@@ -19,6 +19,8 @@ export interface Parameters {
 	readonly maybe: readonly number[];
 	/** Those of them that are objects in VBA, which takes Nothing for one and not Empty. */
 	readonly objects?: readonly number[];
+	/** What the function says of itself, where the program asks. */
+	readonly told?: FunctionDetails | undefined;
 }
 
 /** Whether a function may change an array it gets, or gives the caller's variable another one. */
@@ -72,7 +74,7 @@ export function parametersOf(fn: Pick<FunctionLike, 'params' | 'body'>): Paramet
 			: [],
 	);
 	const rest = fn.params.at(-1)?.type === 'RestElement';
-	return { count: fn.params.length, rest, changed, maybe };
+	return { count: fn.params.length, rest, changed, maybe, told: (fn as Made).told };
 }
 
 /** Whether a function is called through a value, somewhere in the program. */

@@ -3,15 +3,14 @@
 // object that each call goes through.)
 import type * as B from '@babel/types';
 import { isStatementLike } from '../function-shape';
-import { block, giveBack, run } from './rewrite';
+import { type Made, block, giveBack, run } from './rewrite';
 import { declared, type Project } from './files';
 import { usesThis } from './replacement';
 
 type Held = B.ArrowFunctionExpression | B.FunctionExpression;
 
 const isVoid = (f: Held): boolean =>
-	f.returnType?.type === 'TSTypeAnnotation' &&
-	f.returnType.typeAnnotation.type === 'TSVoidKeyword';
+	f.returnType?.type === 'TSTypeAnnotation' && f.returnType.typeAnnotation.type === 'TSVoidKeyword';
 
 /** Whether a function says all that a declaration would: its variable's type names no parameter. */
 function isWhole(v: B.VariableDeclarator, f: Held): boolean {
@@ -44,6 +43,7 @@ function asFunction(v: B.VariableDeclarator, at: B.Node): B.FunctionDeclaration 
 		async: f.async,
 		generator: f.type === 'FunctionExpression' && !!f.generator,
 		loc: at.loc,
+		told: (f as Made).told,
 	} as unknown as B.FunctionDeclaration;
 }
 

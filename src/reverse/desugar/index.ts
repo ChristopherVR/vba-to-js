@@ -47,6 +47,8 @@ import { ErrorObjects } from './errors';
 import { fewerParameters } from './fewer-parameters';
 import { fetches } from './fetches';
 import { formatters } from './formatters';
+import { functionDetails } from './function-details';
+import { inheritedStatics } from './inherited-statics';
 import { functionConstants } from './function-constants';
 import { hiddenNames } from './hidden-names';
 import { importedConstants } from './imported-constants';
@@ -132,6 +134,8 @@ export function desugar(
 	selfNames(project);
 	errorDetails(project);
 	assignedFields(project);
+	functionDetails(project);
+	inheritedStatics(project);
 	missingArguments(project);
 	libraryAliases(project);
 	collectionResults(project);

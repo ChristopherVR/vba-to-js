@@ -226,5 +226,12 @@ export function placeType(project: Project, o: B.Node, around: Around): B.TSType
 	const own = said(project, o, around);
 	if (own) return own;
 	const t = given(project, o, around);
-	return t && methodNames(project, t) ? t : null;
+	return t && (methodNames(project, t) || isTable(through(project, t))) ? t : null;
+}
+
+/** `Record<string, Handler>` and `{ [name: string]: Handler }`: what is read by a name worked out. */
+function isTable(t: B.TSType | null): boolean {
+	if (t?.type === 'TSMappedType') return true;
+	if (t?.type === 'TSTypeLiteral') return t.members.some((m) => m.type === 'TSIndexSignature');
+	return typeName(t) === 'Record';
 }

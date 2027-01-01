@@ -17,6 +17,7 @@ import type { GeneratedClass } from './generated';
 import { COM_MEMBERS } from './legal-names';
 import { NameAllocator } from './names-alloc';
 import type { PlannedProcedure } from './output';
+import { stringOut } from './syntax';
 import type { Parameters } from './value-functions';
 import {
 	analyseCaptures,
@@ -154,6 +155,11 @@ export class LambdaSite {
 				(k) => `If IsMissing(${args[k]}) Then ${args[k]} = Empty`,
 			),
 		);
+		if (this.ctx.generated.support.asksFunctions)
+			out.push(
+				...this.details('Length', 'Long', (p) => `${p.told?.length ?? p.count}`),
+				...this.details('Name', 'String', (p) => stringOut(p.told?.name ?? '').text),
+			);
 		if (!this.ctx.generated.support.appliesAll) return out;
 		this.members.push({ name: 'ApplyAll', kind: 'Function', scope: 'Public' });
 		for (const name of ['LetAny', 'GivenItem', 'ArraySlice']) this.ctx.generated.support.call(name);
@@ -166,6 +172,22 @@ export class LambdaSite {
 			),
 		);
 		return out;
+	}
+
+	/** What each function says of itself. */
+	private details(name: string, type: string, of: (p: Parameters) => string): string[] {
+		const i = this.ctx.options.indent;
+		this.members.push({ name, kind: 'Property Get', scope: 'Public' });
+		return [
+			`Public Property Get ${name}() As ${type}`,
+			`${i}Select Case Id`,
+			...this.targets.flatMap(({ id, params }) => [
+				`${i.repeat(2)}Case ${id}`,
+				`${i.repeat(3)}${name} = ${of(params)}`,
+			]),
+			`${i}End Select`,
+			'End Property',
+		];
 	}
 
 	/**

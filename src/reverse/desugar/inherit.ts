@@ -5,7 +5,19 @@
 import type * as B from '@babel/types';
 import type { ClassPlace, Project } from './files';
 import { needs } from './needs';
-import { block, copyOf, find, id, keyName, member, rewrite, run, self, store } from './rewrite';
+import {
+	type Made,
+	block,
+	copyOf,
+	find,
+	id,
+	keyName,
+	member,
+	rewrite,
+	run,
+	self,
+	store,
+} from './rewrite';
 
 type Member = B.ClassBody['body'][number];
 
@@ -82,6 +94,7 @@ export class Inheritance {
 		c.node.body.body = [...kept.filter((m) => m.type === 'ClassProperty'), ...own];
 		c.node.body.body.push(...kept.filter((m) => m.type !== 'ClassProperty'));
 		c.node.superClass = null;
+		(c.node as Made).above = [base.name, ...((base.node as Made).above ?? [])];
 		c.node.implements = [...(base.node.implements ?? []), ...(c.node.implements ?? [])];
 	}
 

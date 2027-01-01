@@ -26,7 +26,6 @@
 ' warning substitute 21:4 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
 ' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init2
 ' warning substitute 26:6 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
-' warning substitute 34:27 Nothing says what this value is: its members are looked up by name when the program runs, as items of a Dictionary (an object literal) or members of an object of a class (reported at its first use in the module)
 ' warning substitute 35:25 throw is TsSupport.ThrowValue: an error (number vbObjectError + 513) whose Source is the class and whose Description is the message; catch gets the object itself (reported at its first use in the module)
 ' warning substitute 35:31 VBA's New takes no arguments: TsSupport.NewCycleError makes the CycleError and calls its Init
 ' warning substitute 35:46 An array literal with spread items is TsSupport.ArrayConcat of its parts
@@ -202,47 +201,47 @@ Private Function eval(ByVal k As String, ByVal done As Object, ByRef path As Var
     End If
     If env.done.Exists(k) Then
         Dim value2 As Variant
-        TsSupport.LetAny value2, TsSupport.GetMember(c, "value")
+        TsSupport.LetAny value2, c("value")
         If IsObject(value2) Then Set eval = value2 Else eval = value2
         Exit Function
     End If
     If TsSupport.ArrayIndexOf(path, k) >= 0 Then
         TsSupport.ThrowValue TsSupport.NewCycleError(TsSupport.ArrayConcat(path, Array(k)))
     End If
-    If Not TsSupport.StrStartsWith(TsSupport.GetMember(c, "raw"), "=") Then
+    If Not TsSupport.StrStartsWith(c("raw"), "=") Then
         Dim n As Variant
-        n = TsSupport.NumberOrNull(TsSupport.GetMember(c, "raw"))
+        n = TsSupport.NumberOrNull(c("raw"))
         Dim test As Boolean
         Dim choice As Variant
         test = False
-        If Not TsSupport.SameValue(TsSupport.GetMember(c, "raw"), "") Then
+        If c("raw") <> "" Then
             test = Not TsSupport.IsNotNumber(n)
         End If
         If test Then
             choice = n
         Else
-            TsSupport.LetAny choice, TsSupport.GetMember(c, "raw")
+            choice = c("raw")
         End If
-        TsSupport.SetMember c, "value", choice
+        If IsObject(choice) Then Set c("value") = choice Else c("value") = choice
         env.done(k) = Empty
         Dim value3 As Variant
-        TsSupport.LetAny value3, TsSupport.GetMember(c, "value")
+        TsSupport.LetAny value3, c("value")
         If IsObject(value3) Then Set eval = value3 Else eval = value3
         Exit Function
     End If
     env.next2 = TsSupport.ArrayConcat(path, Array(k))
     env.at = 1
-    Dim value4 As Variant
-    TsSupport.LetAny value4, TsSupport.GetMember(c, "raw")
-    If IsObject(value4) Then Set env.src = value4 Else env.src = value4
+    env.src = c("raw")
     Set env.num = TsSupport.MakeFunction(New SheetFn, 1, Nothing, Me)
     Set env.atom = TsSupport.MakeFunction(New SheetFn, 2, env, Me)
     Set env.term = TsSupport.MakeFunction(New SheetFn, 3, env, Me)
     Set env.sum = TsSupport.MakeFunction(New SheetFn, 4, env, Me)
-    TsSupport.SetMember c, "value", env.sum.Apply()
+    Dim value4 As Variant
+    TsSupport.LetAny value4, env.sum.Apply()
+    If IsObject(value4) Then Set c("value") = value4 Else c("value") = value4
     env.done(k) = Empty
     Dim value5 As Variant
-    TsSupport.LetAny value5, TsSupport.GetMember(c, "value")
+    TsSupport.LetAny value5, c("value")
     If IsObject(value5) Then Set eval = value5 Else eval = value5
 End Function
 Private Function range(ByVal a As String, ByVal b As String) As Variant
@@ -288,9 +287,9 @@ Friend Function TsLambdaevalnum(ByVal v As Variant) As Double
     TsLambdaevalnum = value2
 End Function
 
-Friend Function TsLambdaevalatom(ByVal env As SheetEnv) As Variant
+Friend Function TsLambdaevalatom(ByVal env As SheetEnv) As Double
     Dim m
-    m = TsSupport.RegExpExec(TsSupport.NewRegExp("^\s*(?:(\d+(?:\.\d+)?)|(SUM|MAX|MIN)\(([A-Z]\d+):([A-Z]\d+)\)|([A-Z]\d+)|(\())"), TsSupport.Slice(env.src, env.at))
+    m = TsSupport.RegExpExec(TsSupport.NewRegExp("^\s*(?:(\d+(?:\.\d+)?)|(SUM|MAX|MIN)\(([A-Z]\d+):([A-Z]\d+)\)|([A-Z]\d+)|(\())"), TsSupport.StrSlice(env.src, env.at))
     If Not TsSupport.IsTruthy(m) Then
         TsSupport.ThrowValue TsSupport.NewTsSyntaxError("at " & env.at)
     End If
@@ -336,72 +335,70 @@ Friend Function TsLambdaevalatom(ByVal env As SheetEnv) As Variant
             End If
             TsSupport.LetAny choice, choice2
         End If
-        If IsObject(choice) Then Set TsLambdaevalatom = choice Else TsLambdaevalatom = choice
+        TsLambdaevalatom = choice
         Exit Function
     End If
     If TsSupport.IsTruthy(m(5)) Then
-        Dim value2 As Variant
-        TsSupport.LetAny value2, env.num.Apply(eval(m(5), env.done, env.next2))
-        If IsObject(value2) Then Set TsLambdaevalatom = value2 Else TsLambdaevalatom = value2
+        TsLambdaevalatom = env.num.Apply(eval(m(5), env.done, env.next2))
         Exit Function
     End If
-    Dim v As Variant
+    Dim v
     TsSupport.LetAny v, env.sum.Apply()
     env.at = env.at + 1
     TsLambdaevalatom = v
 End Function
 
-Friend Function TsLambdaevalterm(ByVal env As SheetEnv) As Variant
-    Dim v As Variant
+Friend Function TsLambdaevalterm(ByVal env As SheetEnv) As Double
+    Dim v
     TsSupport.LetAny v, env.atom.Apply()
     Do
         Dim test As Boolean
         test = True
-        If Not TsSupport.SameValue(TsSupport.ItemOf(env.src, env.at), "*") Then
-            test = TsSupport.SameValue(TsSupport.ItemOf(env.src, env.at), "/")
+        If Not Mid$(env.src, env.at + 1, 1) = "*" Then
+            test = Mid$(env.src, env.at + 1, 1) = "/"
         End If
         If Not test Then Exit Do
         Dim old As Long
         old = env.at
         env.at = env.at + 1
-        Dim op
-        TsSupport.LetAny op, TsSupport.ItemOf(env.src, old)
-        Dim r As Variant
+        Dim op As String
+        op = Mid$(env.src, old + 1, 1)
+        Dim r
         TsSupport.LetAny r, env.atom.Apply()
         If op = "/" And TsSupport.SameValue(r, 0) Then
             TsSupport.ThrowValue TsSupport.NewTsRangeError("div 0")
         End If
         Dim choice As Variant
         If op = "*" Then
-            choice = TsSupport.Calculate(v, "*", r)
+            TsSupport.LetAny choice, v * r
         Else
-            choice = TsSupport.Calculate(v, "/", r)
+            TsSupport.LetAny choice, v / r
         End If
-        v = choice
+        TsSupport.LetAny v, choice
     Loop
     TsLambdaevalterm = v
 End Function
 
-Friend Function TsLambdaevalsum(ByVal env As SheetEnv) As Variant
-    Dim v As Variant
+Friend Function TsLambdaevalsum(ByVal env As SheetEnv) As Double
+    Dim v
     TsSupport.LetAny v, env.term.Apply()
     Do
         Dim test As Boolean
         test = True
-        If Not TsSupport.SameValue(TsSupport.ItemOf(env.src, env.at), "+") Then
-            test = TsSupport.SameValue(TsSupport.ItemOf(env.src, env.at), "-")
+        If Not Mid$(env.src, env.at + 1, 1) = "+" Then
+            test = Mid$(env.src, env.at + 1, 1) = "-"
         End If
         If Not test Then Exit Do
         Dim old As Long
         Dim choice As Variant
         old = env.at
         env.at = env.at + 1
-        If TsSupport.SameValue(TsSupport.ItemOf(env.src, old), "+") Then
+        If Mid$(env.src, old + 1, 1) = "+" Then
             TsSupport.LetAny choice, env.term.Apply()
         Else
             TsSupport.LetAny choice, -env.term.Apply()
         End If
-        v = TsSupport.Calculate(v, "+", choice)
+        v = TsSupport.Add(v, choice)
     Loop
     TsLambdaevalsum = v
 End Function
@@ -586,79 +583,6 @@ Attribute VB_Name = "TsSupport"
 ' Procedures the reverse translator's substitutes call (vba-to-js).
 Option Explicit
 
-' a / b, a * b and so on in code that asks whether the result is a number: Null stands for NaN
-' and the largest number for Infinity.
-Public Function Calculate(ByVal a As Variant, ByVal operation As String, ByVal b As Variant) As Variant
-    Const Largest As Double = 1.79769313486231E+308
-    Dim x As Double, y As Double, sign As Double, endless As Boolean
-    If operation = "+" And (VarType(a) = vbString Or VarType(b) = vbString) Then
-        Calculate = Add(a, b)
-        Exit Function
-    End If
-    Calculate = Null
-    If IsNotNumber(a) Or IsNotNumber(b) Then Exit Function
-    x = CDbl(a)
-    y = CDbl(b)
-    If VarType(a) = vbBoolean Then x = Abs(x)
-    If VarType(b) = vbBoolean Then y = Abs(y)
-    If operation = "-" Then
-        y = -y
-        operation = "+"
-    End If
-    endless = Abs(x) >= Largest Or Abs(y) >= Largest
-    sign = Sgn(x) * Sgn(y)
-    On Error GoTo TooLarge
-    Select Case operation
-    Case "+"
-        sign = Sgn(x)
-        If Not endless Then
-            Calculate = x + y
-        ElseIf Abs(x) < Largest Then
-            Calculate = y
-        ElseIf Abs(y) < Largest Or x = y Then
-            Calculate = x
-        End If
-    Case "*"
-        If Not endless Then
-            Calculate = x * y
-        ElseIf sign <> 0 Then
-            Calculate = sign * Largest
-        End If
-    Case "/"
-        If y = 0 Then
-            If x <> 0 Then Calculate = Sgn(x) * Largest
-        ElseIf Not endless Then
-            Calculate = x / y
-        ElseIf Abs(x) < Largest Then
-            Calculate = 0#
-        ElseIf Abs(y) < Largest Then
-            Calculate = sign * Largest
-        End If
-    Case "%"
-        If y <> 0 And Abs(x) < Largest Then
-            If endless Then Calculate = x Else Calculate = JsRemainder(x, y)
-        End If
-    Case "**"
-        sign = 1
-        If x < 0 And y / 2 <> Int(y / 2) Then sign = -1
-        If y = 0 Then
-            Calculate = 1#
-        ElseIf x = 0 Then
-            If y < 0 Then Calculate = Largest Else Calculate = 0#
-        ElseIf x > 0 Or y = Int(y) Then
-            If Not (endless And Abs(x) = 1) Then Calculate = x ^ y
-        End If
-    End Select
-    Exit Function
-TooLarge:
-    If Err.Number <> 6 Then Err.Raise Err.Number
-    Calculate = sign * Largest
-End Function
-
-Public Function JsRemainder(ByVal a As Double, ByVal b As Double) As Double
-    JsRemainder = a - Fix(a / b) * b
-End Function
-
 ' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
 Public Function IsNullish(ByVal value As Variant) As Boolean
     If IsObject(value) Then
@@ -801,103 +725,6 @@ Public Function Entries(ByVal d As Object) As Variant
     Entries = out
 End Function
 
-' Whether an object keeps its members as items: a Dictionary, or a proxy of one.
-Public Function IsRecord(ByVal value As Object) As Boolean
-    IsRecord = TypeName(value) = "Dictionary" Or TypeName(value) Like "TsProxy*"
-End Function
-
-' The name that a member of a class has in VBA, where Visual Basic refuses the one of TypeScript.
-Private Function OwnName(ByVal name As String) As String
-    Select Case name
-        Case "set": OwnName = "setValue"
-        Case "get": OwnName = "getValue"
-        Case Else: OwnName = name
-    End Select
-End Function
-
-' A member of an object of a class: Empty where the class has none of that name.
-Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Variant
-    Dim number As Long
-    Dim source As String
-    Dim text As String
-    On Error Resume Next
-    Select Case name
-        Case "value": LetAny ReadProperty, value.value
-        Case "raw": LetAny ReadProperty, value.raw
-        Case Else
-            LetAny ReadProperty, CallByName(value, OwnName(name), VbGet)
-    End Select
-    number = Err.Number
-    source = Err.Source
-    text = Err.Description
-    On Error GoTo 0
-    If number <> 0 And number <> 438 Then Err.Raise number, source, text
-End Function
-
-' value.name where the kind of the value is not known: Empty for a key that is not there.
-Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Variant
-    Dim out As Variant
-    If IsObject(value) Then
-        If value Is Nothing Then Err.Raise 91
-        If IsRecord(value) Then
-            If name = "size" And Not value.Exists(name) Then out = value.Count Else LetAny out, DictGet(value, name)
-        Else
-            LetAny out, ReadProperty(value, name)
-        End If
-    ElseIf IsEmpty(value) Or IsNull(value) Then
-        Err.Raise 91
-    ElseIf name = "length" Then
-        If IsArray(value) Then out = ArrayLength(value) Else If VarType(value) = vbString Then out = Len(value)
-    ElseIf Len(name) > 0 And Not name Like "*[!0-9]*" Then
-        If IsArray(value) Then
-            If CDbl(name) < ArrayLength(value) Then LetAny out, value(LBound(value) + name)
-        ElseIf VarType(value) = vbString Then
-            If CDbl(name) < Len(value) Then out = Mid$(value, name + 1, 1)
-        End If
-    End If
-    If IsObject(out) Then Set GetMember = out Else GetMember = out
-End Function
-
-' value.name = item where the kind of the value is not known.
-Public Sub SetMember(ByRef value As Variant, ByVal name As Variant, ByVal item As Variant)
-    If IsArray(value) Then
-        If name = "length" Then ArrayResize value, item Else ArrayPut value, name, item
-        Exit Sub
-    End If
-    If Not IsObject(value) Then Err.Raise 424
-    If value Is Nothing Then Err.Raise 91
-    If Not IsRecord(value) Then
-        Select Case name
-            Case "value": If IsObject(item) Then Set value.value = item Else value.value = item
-            Case Else
-                If IsObject(item) Then CallByName value, OwnName(name), VbSet, item Else CallByName value, OwnName(name), VbLet, item
-        End Select
-    ElseIf IsObject(item) Then
-        Set value(name) = item
-    Else
-        value(name) = item
-    End If
-End Sub
-
-' An item of an array, an object or a text (u[i]) where the kind of the value is not known.
-Public Function ItemOf(ByVal value As Variant, ByVal key As Variant) As Variant
-    Dim out As Variant
-    If TypeName(value) = "Dictionary" Then
-        If value.Exists(key) Then
-            LetAny out, value(key)
-        ElseIf value.Exists(ToText(key)) Then
-            LetAny out, value(ToText(key))
-        End If
-    ElseIf IsObject(value) Then
-        LetAny out, GetMember(value, ToText(key))
-    ElseIf VarType(value) = vbString Then
-        If key >= 0 Then out = StrAt(value, key)
-    Else
-        LetAny out, ArrayItem(value, key)
-    End If
-    If IsObject(out) Then Set ItemOf = out Else ItemOf = out
-End Function
-
 ' The number of items of an array (0 for one without bounds yet).
 Public Function ArrayLength(ByRef arr As Variant) As Long
     If Not IsArray(arr) Then Exit Function
@@ -954,19 +781,6 @@ Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
     ArrayConcat = out
 End Function
 
-' A copy of part of an array (xs.slice(start, end)); a negative position counts from the end.
-Public Function ArraySlice(ByRef arr As Variant, Optional ByVal startAt As Variant, Optional ByVal endAt As Variant) As Variant
-    Dim out As Variant, n As Long, s As Long, e As Long, i As Long
-    out = Array()
-    n = ArrayLength(arr)
-    s = Position(startAt, n, 0)
-    e = Position(endAt, n, n)
-    For i = s To e - 1
-        ArrayPush out, arr(LBound(arr) + i)
-    Next
-    ArraySlice = out
-End Function
-
 ' The position of the first match at or after fromIndex, or -1.
 Public Function ArrayIndexOf(ByRef arr As Variant, ByVal value As Variant, Optional ByVal fromIndex As Variant) As Long
     Dim i As Long, size As Long
@@ -979,40 +793,6 @@ Public Function ArrayIndexOf(ByRef arr As Variant, ByVal value As Variant, Optio
             Exit Function
         End If
     Next
-End Function
-
-' The item at an index (xs[i]); Empty when the array has no such item.
-Public Function ArrayItem(ByRef arr As Variant, ByVal index As Variant) As Variant
-    Dim i As Long
-    i = ElementIndex(index, ArrayLength(arr), False)
-    If i < 0 Then Exit Function
-    If IsObject(arr(LBound(arr) + i)) Then Set ArrayItem = arr(LBound(arr) + i) Else ArrayItem = arr(LBound(arr) + i)
-End Function
-
-' Stores an item (xs[i] = value), making the array longer when it has no such item yet.
-Public Sub ArrayPut(ByRef arr As Variant, ByVal index As Long, ByVal value As Variant)
-    If index >= ArrayLength(arr) Then ArrayResize arr, index + 1
-    If IsObject(value) Then Set arr(LBound(arr) + index) = value Else arr(LBound(arr) + index) = value
-End Sub
-
-' Gives an array n items (xs.length = n): the last ones go, or Empty ones are added.
-Public Sub ArrayResize(ByRef arr As Variant, ByVal n As Long)
-    If n = 0 Then
-        arr = Array()
-    ElseIf ArrayLength(arr) = 0 Then
-        ReDim arr(0 To n - 1)
-    Else
-        ReDim Preserve arr(LBound(arr) To LBound(arr) + n - 1)
-    End If
-End Sub
-
-' A finite zero-based element position, or -1 when outside the string or array.
-Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal fromEnd As Boolean) As Long
-    Dim position As Double
-    If Not IsMissing(index) And Not IsEmpty(index) And Not IsNull(index) Then position = Fix(CDbl(index))
-    If fromEnd And position < 0 Then position = size + position
-    ElementIndex = -1
-    If position >= 0 And position < size Then ElementIndex = position
 End Function
 
 ' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
@@ -1093,13 +873,6 @@ Public Function MinOf(ParamArray values() As Variant) As Variant
     If Not started Then MinOf = 1.79769313486231E+308
 End Function
 
-' One UTF-16 code unit at a position (s.at(i)); Empty when out of range.
-Public Function StrAt(ByVal s As String, Optional ByVal index As Variant) As Variant
-    Dim i As Long
-    i = ElementIndex(index, Len(s), True)
-    If i >= 0 Then StrAt = Mid$(s, i + 1, 1)
-End Function
-
 ' Truncate each finite number and keep its unsigned 16 bits without narrowing first; an array or
 ' a Set stands for its items.
 Public Function StrFromCharCodes(ParamArray units() As Variant) As String
@@ -1136,11 +909,6 @@ Public Function StrStartsWith(ByVal s As String, ByVal t As String, Optional ByV
     If position > 0 Then offset = Fix(position)
     If Len(t) > Len(s) - offset Then Exit Function
     StrStartsWith = StrComp(Mid$(s, offset + 1, Len(t)), t, vbBinaryCompare) = 0
-End Function
-
-' Part of an array or a string (x.slice(start, end)).
-Public Function Slice(ByRef x As Variant, Optional ByVal startAt As Variant, Optional ByVal endAt As Variant) As Variant
-    If IsArray(x) Then Slice = ArraySlice(x, startAt, endAt) Else Slice = StrSlice(x, startAt, endAt)
 End Function
 
 ' A regular expression (/pattern/flags), as a VBScript.RegExp.

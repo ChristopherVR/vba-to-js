@@ -2,8 +2,10 @@
 // `xs.flatMap(f)` is a call of ArrayFlat with `xs.map(f)`, `Object.hasOwn(o, k)` is
 // `o.hasOwnProperty(k)`. A name that the program gives a member of its own is left alone.
 import type * as B from '@babel/types';
+import { plain } from '../array-changes';
 import type { Project } from './files';
 import { fileNamesOf } from './globals';
+import { Receivers } from './receivers';
 import { call, find, id, member, rewrite } from './rewrite';
 import { keyword, listOf, support } from './support-call';
 
@@ -95,6 +97,9 @@ function constant(name: string): B.Node | undefined {
 
 export function libraryMethods(project: Project): void {
 	const own = membersOf(project);
+	let receivers: Receivers | null = null;
+	const isMaybeOwn = (e: B.Node): boolean =>
+		(receivers ??= new Receivers(project, true)).of(plain(e)) !== 'other';
 	for (const file of project.files) {
 		const names = fileNamesOf(file);
 		const isGlobal = (n: B.Node, name: string): boolean =>
@@ -119,7 +124,7 @@ export function libraryMethods(project: Project): void {
 				const made = of(STATICS, `${c.object.name}.${name}`)?.(n.arguments);
 				if (made) return made;
 			}
-			if (own.has(name)) return;
+			if (own.has(name) && isMaybeOwn(c.object)) return;
 			return of(METHODS, name)?.(c.object as B.Expression, n.arguments) ?? undefined;
 		});
 	}

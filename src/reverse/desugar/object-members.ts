@@ -14,6 +14,7 @@ import {
 	rewrite,
 	member,
 	self,
+	type Made,
 } from './rewrite';
 
 export const usesThis = (m: B.Node): boolean =>
@@ -177,6 +178,7 @@ export const held = (m: B.ObjectMethod): B.ObjectProperty =>
 			async: m.async,
 			returnType: m.returnType,
 			loc: m.loc,
+			told: (m as Made).told,
 		},
 	}) as unknown as B.ObjectProperty;
 

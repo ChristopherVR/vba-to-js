@@ -184,6 +184,11 @@ export class SupportLibrary {
 		return this.used.has('FunctionFields');
 	}
 
+	/** Whether the program asks a function for its name, or how many arguments it takes. */
+	get asksFunctions(): boolean {
+		return this.used.has('FunctionName') || this.used.has('FunctionLength');
+	}
+
 	private use(procedure: string): void {
 		if (this.used.has(procedure)) return;
 		const p = this.replaced[procedure] ?? PROCEDURES[procedure];
