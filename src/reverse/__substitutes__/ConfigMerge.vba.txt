@@ -11,7 +11,6 @@
 ' warning substitute 20:10 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
 ' warning substitute 20:37 every is a loop over the array, with the callback written in place
 ' warning substitute 20:53 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
-' warning substitute 20:53 k in o is Dictionary.Exists
 ' warning substitute 25:2 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 25:2 reduce is a loop over the array, with the callback written in place
 ' warning substitute 28:15 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
@@ -145,7 +144,7 @@ Private Function equal(ByVal a As Variant, ByVal b As Variant) As Boolean
                 TsSupport.LetAny k, ka(i3)
                 Dim test4 As Boolean
                 test4 = False
-                If b.Exists(k) Then
+                If TsSupport.HasMember(b, k) Then
                     test4 = equal(TsSupport.ItemOf(a, k), TsSupport.ItemOf(b, k))
                 End If
                 result2 = test4
@@ -758,6 +757,17 @@ End Function
 Private Function ShowFields(ByVal value As Object, ByRef label As String) As Object
 End Function
 
+' Whether an object has a member of this name, or an array an item at this position (key in value).
+Public Function HasMember(ByVal value As Variant, ByVal key As String) As Boolean
+    If IsArray(value) Then
+        If key = "length" Then HasMember = True
+        If Len(key) > 0 And Not key Like "*[!0-9]*" Then HasMember = CDbl(key) < ArrayLength(value)
+        Exit Function
+    End If
+    If Not IsObject(value) Then Err.Raise 13
+    If IsRecord(value) Then HasMember = value.Exists(key)
+End Function
+
 ' Whether a key is the text of a whole number, as an array's index is.
 Private Function IsWholeKey(ByVal key As Variant) As Boolean
     If VarType(key) <> vbString Then Exit Function
@@ -856,6 +866,12 @@ Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Vari
         Err.Raise 91
     ElseIf name = "length" Then
         If IsArray(value) Then out = ArrayLength(value) Else If VarType(value) = vbString Then out = Len(value)
+    ElseIf Len(name) > 0 And Not name Like "*[!0-9]*" Then
+        If IsArray(value) Then
+            If CDbl(name) < ArrayLength(value) Then LetAny out, value(LBound(value) + name)
+        ElseIf VarType(value) = vbString Then
+            If CDbl(name) < Len(value) Then out = Mid$(value, name + 1, 1)
+        End If
     End If
     If IsObject(out) Then Set GetMember = out Else GetMember = out
 End Function
@@ -966,11 +982,13 @@ Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal f
 End Function
 
 ' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
-' a string, a boolean only to a boolean.
+' a string, a boolean only to a boolean, null (Null or Nothing) only to null.
 Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
-    If IsObject(a) Or IsObject(b) Then
+    If IsNullValue(a) Or IsNullValue(b) Then
+        SameValue = IsNullValue(a) And IsNullValue(b)
+    ElseIf IsObject(a) Or IsObject(b) Then
         If IsObject(a) And IsObject(b) Then SameValue = a Is b
-    ElseIf IsArray(a) Or IsArray(b) Or IsNull(a) Or IsNull(b) Then
+    ElseIf IsArray(a) Or IsArray(b) Then
         SameValue = False
     ElseIf (VarType(a) = vbString) = (VarType(b) = vbString) And (VarType(a) = vbBoolean) = (VarType(b) = vbBoolean) And IsEmpty(a) = IsEmpty(b) Then
         SameValue = (a = b)

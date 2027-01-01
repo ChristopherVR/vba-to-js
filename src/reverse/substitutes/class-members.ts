@@ -79,14 +79,23 @@ export function hasMember(x: ExpressionWriter, key: string, of: B.Expression): O
 			const named = stringOut(vbaIdentifier(name)).text;
 			return [`\t\tCase ${named}: HasMember = InStr(${list}, "," & key & ",") > 0`];
 		});
-		return P(
-			['IsRecord'],
-			`' Whether an object has a member of this name (key in value).
-Public Function HasMember(ByVal value As Object, ByVal key As String) As Boolean
-	Select Case TypeName(value)
+		const inObject = cases.length
+			? `	Select Case TypeName(value)
 ${cases.join('\n')}
 		Case Else: If IsRecord(value) Then HasMember = value.Exists(key)
-	End Select
+	End Select`
+			: '	If IsRecord(value) Then HasMember = value.Exists(key)';
+		return P(
+			['IsRecord', 'ArrayLength'],
+			`' Whether an object has a member of this name, or an array an item at this position (key in value).
+Public Function HasMember(ByVal value As Variant, ByVal key As String) As Boolean
+	If IsArray(value) Then
+		If key = "length" Then HasMember = True
+		If Len(key) > 0 And Not key Like "*[!0-9]*" Then HasMember = CDbl(key) < ArrayLength(value)
+		Exit Function
+	End If
+	If Not IsObject(value) Then Err.Raise 13
+${inObject}
 End Function`,
 		);
 	});

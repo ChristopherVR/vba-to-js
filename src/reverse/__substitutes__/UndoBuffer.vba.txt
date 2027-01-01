@@ -1003,12 +1003,12 @@ Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback
     End If
 End Function
 
-' The smallest of the values (Math.min), looking inside arrays. Of none it is the largest number,
+' The smallest of the values (Math.min), looking inside arrays and Sets. Of none it is the largest number,
 ' for Infinity; with a Null among them it is Null, for NaN.
 Public Function MinOf(ParamArray values() As Variant) As Variant
     Dim v As Variant, item As Variant, started As Boolean
     For Each v In values
-        If IsArray(v) Then
+        If IsArray(v) Or IsObject(v) Then
             For Each item In v
                 If IsNull(item) Then MinOf = Null: Exit Function
                 If Not started Or item < MinOf Then MinOf = item: started = True

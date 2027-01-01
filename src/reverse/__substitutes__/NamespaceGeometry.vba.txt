@@ -229,15 +229,20 @@ Attribute VB_Name = "TsSupport"
 Option Explicit
 Private shownDepth As Long
 
-' Scale before squaring so intermediate powers stay in range for finite doubles.
+' Scale before squaring so intermediate powers stay in range for finite doubles. One array stands
+' for its items.
 Public Function JsHypot(ParamArray values() As Variant) As Double
-    Dim entry As Variant, largest As Double, magnitude As Double, ratio As Double, total As Double
-    For Each entry In values
+    Dim entry As Variant, all As Variant, largest As Double, magnitude As Double, ratio As Double, total As Double
+    all = values
+    If UBound(values) = 0 Then
+        If IsArray(values(0)) Then all = values(0)
+    End If
+    For Each entry In all
         magnitude = Abs(CDbl(entry))
         If magnitude > largest Then largest = magnitude
     Next
     If largest = 0 Then Exit Function
-    For Each entry In values
+    For Each entry In all
         ratio = CDbl(entry) / largest
         total = total + ratio * ratio
     Next
@@ -246,6 +251,11 @@ End Function
 
 Public Function JsRemainder(ByVal a As Double, ByVal b As Double) As Double
     JsRemainder = a - Fix(a / b) * b
+End Function
+
+' Whether a value is TypeScript's null: Null or Nothing. Empty is undefined.
+Public Function IsNullValue(ByVal value As Variant) As Boolean
+    If IsObject(value) Then IsNullValue = value Is Nothing Else IsNullValue = IsNull(value)
 End Function
 
 ' Stores a value of any kind: with Set when it is an object.
@@ -620,11 +630,13 @@ Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) A
 End Function
 
 ' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
-' a string, a boolean only to a boolean.
+' a string, a boolean only to a boolean, null (Null or Nothing) only to null.
 Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
-    If IsObject(a) Or IsObject(b) Then
+    If IsNullValue(a) Or IsNullValue(b) Then
+        SameValue = IsNullValue(a) And IsNullValue(b)
+    ElseIf IsObject(a) Or IsObject(b) Then
         If IsObject(a) And IsObject(b) Then SameValue = a Is b
-    ElseIf IsArray(a) Or IsArray(b) Or IsNull(a) Or IsNull(b) Then
+    ElseIf IsArray(a) Or IsArray(b) Then
         SameValue = False
     ElseIf (VarType(a) = vbString) = (VarType(b) = vbString) And (VarType(a) = vbBoolean) = (VarType(b) = vbBoolean) And IsEmpty(a) = IsEmpty(b) Then
         SameValue = (a = b)

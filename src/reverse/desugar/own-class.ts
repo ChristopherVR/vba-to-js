@@ -2,6 +2,7 @@
 // with the constructors of those it extends, so in each copy both are that very class, and what the
 // code asks of them (`new.target === Shape`, `this.constructor.name`) is known here.
 import type * as B from '@babel/types';
+import type { ClassOrigin } from './class-origin';
 import type { ClassPlace, Project } from './files';
 import { bindsThis, block, find, id, isFunction, rewrite } from './rewrite';
 
@@ -46,13 +47,16 @@ function settleOnce(body: B.Node): void {
 }
 
 export class OwnClass {
-	private readonly names: ReadonlySet<string>;
+	/** The classes by name, each with its name in TypeScript. */
+	private readonly names: ReadonlyMap<string, string>;
 
 	constructor(
 		private readonly project: Project,
 		private readonly classes: readonly ClassPlace[],
 	) {
-		this.names = new Set(classes.map((c) => c.name));
+		this.names = new Map(
+			classes.map((c) => [c.name, (c.node.body as ClassOrigin).named ?? c.name]),
+		);
 	}
 
 	apply(): void {
@@ -110,7 +114,7 @@ export class OwnClass {
 			const of = bare(n.object);
 			if (of.type !== 'Identifier' || !this.names.has(of.name) || local.has(of.name)) return;
 			if (n.property.type !== 'Identifier' || n.property.name !== 'name') return;
-			return { type: 'StringLiteral', value: of.name } as B.StringLiteral;
+			return { type: 'StringLiteral', value: this.names.get(of.name) } as B.StringLiteral;
 		});
 	}
 }

@@ -55,7 +55,7 @@ export class SpreadWriter {
 			this.x.ctx.substitute(a, 'A spread of an array literal is its items as arguments');
 			return arg.elements.map((i) => (i ? this.x.text(i as B.Expression) : ''));
 		}
-		if (this.paramArray(a)) return [this.x.text(arg)];
+		if (this.paramArray(a)) return [this.x.sub.regexps.items(arg) ?? this.items(arg)];
 		this.x.ctx.unsupported(
 			a,
 			'A spread of an array whose length is only known when it runs cannot be VBA arguments: pass the array itself, or name its items',
@@ -69,5 +69,10 @@ export class SpreadWriter {
 	}
 
 	/** Spread arguments a substitute passes as the array itself. */
-	readonly flattening = new WeakSet<B.Node>();
+	private readonly flattening = new WeakSet<B.Node>();
+
+	/** Notes that what these arguments go to looks inside arrays, so a spread one is passed whole. */
+	flatten(args: readonly B.Node[]): void {
+		for (const a of args) if (a.type === 'SpreadElement') this.flattening.add(a);
+	}
 }

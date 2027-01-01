@@ -44,6 +44,7 @@ import { ownNames } from './own-names';
 import { promises } from './promises';
 import { optionalMembers } from './optional-members';
 import { optionalParameters } from './optional-parameters';
+import { plainCatches, plainHeads } from './plain-heads';
 import { privateNames, sharedMembers } from './private-names';
 import { firstItems } from './first-item';
 import { lastItems } from './last-items';
@@ -92,6 +93,7 @@ export function desugar(
 	if (!files.length)
 		return { bases: new Map(), collections: new Map(), errorClass: null, regexps: {} };
 	const project = new Project(files, names);
+	plainHeads(project);
 	accessorTypes(project);
 	stringTags(project);
 	modulePatterns(project);
@@ -140,6 +142,7 @@ export function desugar(
 	accessorObjects(project);
 	interfaceBases(project);
 	localClasses(project);
+	plainCatches(project);
 	const errors = new ErrorObjects(project);
 	const errorClass = errors.apply();
 	if (errorClass) caught(project, errorClass);

@@ -723,11 +723,13 @@ Public Function CaseValue(ByVal value As Variant) As Variant
 End Function
 
 ' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
-' a string, a boolean only to a boolean.
+' a string, a boolean only to a boolean, null (Null or Nothing) only to null.
 Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
-    If IsObject(a) Or IsObject(b) Then
+    If IsNullValue(a) Or IsNullValue(b) Then
+        SameValue = IsNullValue(a) And IsNullValue(b)
+    ElseIf IsObject(a) Or IsObject(b) Then
         If IsObject(a) And IsObject(b) Then SameValue = a Is b
-    ElseIf IsArray(a) Or IsArray(b) Or IsNull(a) Or IsNull(b) Then
+    ElseIf IsArray(a) Or IsArray(b) Then
         SameValue = False
     ElseIf (VarType(a) = vbString) = (VarType(b) = vbString) And (VarType(a) = vbBoolean) = (VarType(b) = vbBoolean) And IsEmpty(a) = IsEmpty(b) Then
         SameValue = (a = b)

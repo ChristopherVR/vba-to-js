@@ -7,6 +7,19 @@ import { find, id, isFunction, rewrite, variable } from './rewrite';
 
 const PARTS: ReadonlySet<string> = new Set(['message', 'name', 'stack', 'cause']);
 
+/** `{ message } = e` of a declaration. */
+const isPatternOf =
+	(name: string) =>
+	(n: B.Node): n is B.VariableDeclarator =>
+		n.type === 'VariableDeclarator' && n.id.type !== 'Identifier' && nameOf(n.init) === name;
+
+/** Whether a pattern only takes parts that every error has. */
+const isOfError = (p: B.Node): boolean =>
+	p.type === 'ObjectPattern' &&
+	p.properties.every(
+		(m) => m.type === 'ObjectProperty' && !m.computed && PARTS.has(nameOf(m.key) ?? ''),
+	);
+
 const nameOf = (n: B.Node | null | undefined): string | null =>
 	n?.type === 'Identifier' ? n.name : null;
 
@@ -50,25 +63,22 @@ export function caught(project: Project, error: string): void {
 		narrow(program, classes);
 		rewrite(program, (n) => {
 			if (n.type !== 'CatchClause' || !n.param) return;
+			// (plainCatches() left only names.)
 			const name = nameOf(n.param);
-			if (name) asClass(n.body.body, name, error, (part) => PARTS.has(part));
-			// `catch ({ message })`, and an error a function keeps: a variable of its own.
-			if (name && !find(n.body, isFunction).some((f) => mentions(f, name))) {
+			if (!name) return;
+			asClass(n.body.body, name, error, (part) => PARTS.has(part));
+			// `catch ({ message })` is a variable of its own by now: `const { message } = e`.
+			for (const d of find(n.body, isPatternOf(name)))
+				if (isOfError(d.id)) d.init = seenAs(id(name), error);
+			// An error that a function keeps: a variable of its own.
+			if (!find(n.body, isFunction).some((f) => mentions(f, name))) {
 				if (n.param.type === 'Identifier')
 					delete (n.param as { typeAnnotation?: unknown }).typeAnnotation;
 				return;
 			}
-			const raw = project.names.fresh(name ?? 'caught');
-			const held = name
-				? variable('let', name, id(raw))
-				: ({
-						...variable('const', raw, seenAs(id(raw), error)),
-						declarations: [
-							{ type: 'VariableDeclarator', id: n.param, init: seenAs(id(raw), error) },
-						],
-					} as unknown as B.VariableDeclaration);
+			const raw = project.names.fresh(name);
 			n.param = id(raw);
-			n.body.body.unshift(held);
+			n.body.body.unshift(variable('let', name, id(raw)));
 		});
 	}
 }

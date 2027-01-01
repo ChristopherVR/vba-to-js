@@ -349,8 +349,14 @@ Public Function FieldsOf(ByVal value As Object) As Object
     If IsRecord(value) Then Set FieldsOf = value Else Set FieldsOf = ShowFields(value, label)
 End Function
 
-' Whether an object has a member of this name (key in value).
-Public Function HasMember(ByVal value As Object, ByVal key As String) As Boolean
+' Whether an object has a member of this name, or an array an item at this position (key in value).
+Public Function HasMember(ByVal value As Variant, ByVal key As String) As Boolean
+    If IsArray(value) Then
+        If key = "length" Then HasMember = True
+        If Len(key) > 0 And Not key Like "*[!0-9]*" Then HasMember = CDbl(key) < ArrayLength(value)
+        Exit Function
+    End If
+    If Not IsObject(value) Then Err.Raise 13
     Select Case TypeName(value)
         Case "P": HasMember = InStr(",x,y,z,m,", "," & key & ",") > 0
         Case Else: If IsRecord(value) Then HasMember = value.Exists(key)

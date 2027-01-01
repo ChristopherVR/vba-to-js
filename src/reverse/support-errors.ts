@@ -4,6 +4,28 @@
 // ordinary error that comes later is not mistaken for it.
 import { P, type SupportProcedure } from './support-procedure';
 
+/** `ClassNameOf`, with the cases of the classes that have another name in VBA. */
+export const classNameOf = (cases: readonly string[] = []): SupportProcedure =>
+	P(
+		[],
+		`' The name of the class of a value (x.constructor.name).
+Public Function ClassNameOf(ByVal value As Variant) As String
+	ClassNameOf = TypeName(value)
+	If IsArray(value) Then
+		ClassNameOf = "Array"
+		Exit Function
+	End If
+	Select Case ClassNameOf
+		Case "Dictionary"
+			ClassNameOf = "Object"
+		Case "Double", "Long", "Integer", "Single", "Currency"
+			ClassNameOf = "Number"
+		Case "TsError", "TsTypeError", "TsRangeError", "TsSyntaxError", "TsReferenceError", "TsEvalError", "TsURIError"
+			ClassNameOf = Mid$(ClassNameOf, 3)${cases.map((c) => `\n${c}`).join('')}
+	End Select
+End Function`,
+	);
+
 export const ERROR_PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
 	ThrowValue: P(
 		['ErrorHeld', 'ErrorText'],
@@ -84,25 +106,7 @@ Public Function MemberOf(ByVal value As Variant, ByVal name As String) As Varian
 	If IsObject(found) Then Set MemberOf = found Else MemberOf = found
 End Function`,
 	),
-	ClassNameOf: P(
-		[],
-		`' The name of the class of a value (x.constructor.name).
-Public Function ClassNameOf(ByVal value As Variant) As String
-	ClassNameOf = TypeName(value)
-	If IsArray(value) Then
-		ClassNameOf = "Array"
-		Exit Function
-	End If
-	Select Case ClassNameOf
-		Case "Dictionary"
-			ClassNameOf = "Object"
-		Case "Double", "Long", "Integer", "Single", "Currency"
-			ClassNameOf = "Number"
-		Case "TsError", "TsTypeError", "TsRangeError", "TsSyntaxError", "TsReferenceError", "TsEvalError", "TsURIError"
-			ClassNameOf = Mid$(ClassNameOf, 3)
-	End Select
-End Function`,
-	),
+	ClassNameOf: classNameOf(),
 	ObjectText: P(
 		['ToText'],
 		`' A value as text, where an object may have a toString of its own.

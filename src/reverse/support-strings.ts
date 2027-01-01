@@ -130,10 +130,16 @@ End Function`,
 	),
 	StrFromCodePoints: P(
 		[],
-		`' Build a UTF-16 string from individual code points, rejecting invalid numbers.
+		`' Build a UTF-16 string from individual code points or arrays of them, rejecting invalid numbers.
 Public Function StrFromCodePoints(ParamArray points() As Variant) As String
-	Dim part As Variant, point As Double, code As Long, text As String
+	Dim part As Variant, item As Variant, point As Double, code As Long, text As String
 	For Each part In points
+		If IsArray(part) Or IsObject(part) Then
+			For Each item In part
+				text = text & StrFromCodePoints(item)
+			Next
+			GoTo NextPart
+		End If
 		If IsEmpty(part) Then Err.Raise 5
 		point = CDbl(part)
 		If point < 0 Or point > 1114111 Then Err.Raise 5
@@ -145,18 +151,26 @@ Public Function StrFromCodePoints(ParamArray points() As Variant) As String
 			code = code - 65536
 			text = text & ChrW(55296 + code \\ 1024) & ChrW(56320 + code Mod 1024)
 		End If
+NextPart:
 	Next
 	StrFromCodePoints = text
 End Function`,
 	),
 	StrFromCharCodes: P(
 		[],
-		`' Truncate each finite number and keep its unsigned 16 bits without narrowing first.
+		`' Truncate each finite number and keep its unsigned 16 bits without narrowing first; an array or
+' a Set stands for its items.
 Public Function StrFromCharCodes(ParamArray units() As Variant) As String
-	Dim part As Variant, whole As Double, text As String
+	Dim part As Variant, item As Variant, whole As Double, text As String
 	For Each part In units
-		whole = Fix(CDbl(part))
-		text = text & ChrW(whole - 65536# * Int(whole / 65536#))
+		If IsArray(part) Or IsObject(part) Then
+			For Each item In part
+				text = text & StrFromCharCodes(item)
+			Next
+		Else
+			whole = Fix(CDbl(part))
+			text = text & ChrW(whole - 65536# * Int(whole / 65536#))
+		End If
 	Next
 	StrFromCharCodes = text
 End Function`,

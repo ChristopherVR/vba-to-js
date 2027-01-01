@@ -7,6 +7,7 @@ import { isActing } from '../acting-types';
 import { isVbaKeyword } from '../../bridge/vba-names';
 import type { NameAllocator } from '../names-alloc';
 import { spanOf } from '../source';
+import type { ClassOrigin } from './class-origin';
 import { declared, moduleName, type HandFile } from './files';
 import { find, rewrite } from './rewrite';
 
@@ -166,6 +167,8 @@ const isNamed = (d: B.Node, name: string): boolean => isType(d) && d.id?.name ==
 function rename(program: B.Program, names: ReadonlyMap<string, string>): void {
 	if (!names.size) return;
 	rewrite(program, (n, parent, key) => {
+		if (n.type === 'ClassDeclaration' && n.id && names.has(n.id.name))
+			(n.body as ClassOrigin).named = n.id.name;
 		if (n.type === 'ExportNamedDeclaration' && n.source) return false;
 		if (n.type === 'ObjectProperty' && n.shorthand && n.value.type === 'Identifier')
 			n.shorthand = !names.has(n.value.name);

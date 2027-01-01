@@ -69,7 +69,7 @@ End Function`,
 	HasMember: P(
 		[],
 		`' Whether an object has a member of this name (key in value).
-Public Function HasMember(ByVal value As Object, ByVal key As String) As Boolean
+Public Function HasMember(ByVal value As Variant, ByVal key As String) As Boolean
 End Function`,
 	),
 	IsWholeKey: P(

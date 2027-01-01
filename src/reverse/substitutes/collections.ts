@@ -163,7 +163,10 @@ export class CollectionWriter {
 		const isRecord = this.dictOf(e.right) === 'record';
 		const key = isRecord ? this.json.nameOf(e.left) : this.x.text(e.left as B.Expression);
 		const isOpen = this.x.ctx.handwritten && !this.dictOf(e.right);
-		if (isOpen && this.x.ctx.program.classes.size > 0) return hasMember(this.x, key, e.right);
+		const mayBeList =
+			isOpen && (this.x.types.isUnknown(e.right) || this.x.kindOf(e.right)?.list !== undefined);
+		if (mayBeList || (isOpen && this.x.ctx.program.classes.size > 0))
+			return hasMember(this.x, key, e.right);
 		this.x.ctx.substitute(e, 'k in o is Dictionary.Exists');
 		return atom(`${wrap(this.x.write(e.right), PREC.atom)}.Exists(${key})`);
 	}

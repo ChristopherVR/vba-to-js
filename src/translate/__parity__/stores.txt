@@ -4067,3 +4067,74 @@ True 10 Error
  13  0 
  13  0 
  13  0 
+=== with_calls_on_subject
+--- M standard
+Option Explicit
+Private Type R
+    O As K
+    N As Long
+End Type
+Private held As K
+Function Make(ByVal n As Long) As K
+    Set Make = New K
+    Make.N = n
+End Function
+Sub Main()
+    Dim r As R, a(1) As K, c As New Collection, i As Long, v As Variant, o As Object
+    With New K
+        .N = 2: .Go Make(5): .Go .Me_: Debug.Print .Twice(Make(1)); .N
+        With .Me_
+            .Go Make(7): .Next_.Go Make(8): Debug.Print .N
+        End With
+        c.Add .Me_
+    End With
+    Set r.O = Make(3)
+    With r.O
+        .Go Make(4): Debug.Print .N;
+    End With
+    With r
+        .O.Go Make(1): .N = .O.N: Debug.Print .N;
+    End With
+    Set a(1) = Make(6): i = 1
+    With a(i)
+        i = 0: .Go Make(1): .N = .N + 1: Debug.Print .N;
+    End With
+    With c(1)
+        .Go Make(2): Debug.Print .N;
+    End With
+    Set o = a(1)
+    With o
+        .Go Make(2): Debug.Print .N;
+    End With
+    Set v = a(1)
+    With v
+        .Go Make(2): .N = .Twice(Make(1)): Debug.Print .N;
+    End With
+    With held
+        On Error Resume Next
+        .Go Make(1): Debug.Print Err.Number
+    End With
+End Sub
+--- K class
+Option Explicit
+Public N As Long
+Public Sub Go(ByVal o As K)
+    N = N + o.N
+End Sub
+Public Function Twice(ByVal o As K) As Long
+    With o
+        .Go Me
+        Twice = 2 * .N
+    End With
+End Function
+Public Property Get Me_() As K
+    Set Me_ = Me
+End Property
+Public Property Get Next_() As K
+    Set Next_ = New K
+    Next_.N = N + 1
+End Property
+--- prints
+ 30  14 
+ 21 
+ 7  8  8  23  10  26  91 

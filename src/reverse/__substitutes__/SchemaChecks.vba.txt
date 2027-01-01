@@ -1098,6 +1098,12 @@ Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Vari
         Err.Raise 91
     ElseIf name = "length" Then
         If IsArray(value) Then out = ArrayLength(value) Else If VarType(value) = vbString Then out = Len(value)
+    ElseIf Len(name) > 0 And Not name Like "*[!0-9]*" Then
+        If IsArray(value) Then
+            If CDbl(name) < ArrayLength(value) Then LetAny out, value(LBound(value) + name)
+        ElseIf VarType(value) = vbString Then
+            If CDbl(name) < Len(value) Then out = Mid$(value, name + 1, 1)
+        End If
     End If
     If IsObject(out) Then Set GetMember = out Else GetMember = out
 End Function

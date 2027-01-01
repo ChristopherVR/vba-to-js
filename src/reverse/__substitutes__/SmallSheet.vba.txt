@@ -617,11 +617,13 @@ Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) A
 End Function
 
 ' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
-' a string, a boolean only to a boolean.
+' a string, a boolean only to a boolean, null (Null or Nothing) only to null.
 Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
-    If IsObject(a) Or IsObject(b) Then
+    If IsNullValue(a) Or IsNullValue(b) Then
+        SameValue = IsNullValue(a) And IsNullValue(b)
+    ElseIf IsObject(a) Or IsObject(b) Then
         If IsObject(a) And IsObject(b) Then SameValue = a Is b
-    ElseIf IsArray(a) Or IsArray(b) Or IsNull(a) Or IsNull(b) Then
+    ElseIf IsArray(a) Or IsArray(b) Then
         SameValue = False
     ElseIf (VarType(a) = vbString) = (VarType(b) = vbString) And (VarType(a) = vbBoolean) = (VarType(b) = vbBoolean) And IsEmpty(a) = IsEmpty(b) Then
         SameValue = (a = b)
@@ -646,12 +648,12 @@ Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback
     End If
 End Function
 
-' The largest of the values (Math.max), looking inside arrays. Of none it is the smallest number,
+' The largest of the values (Math.max), looking inside arrays and Sets. Of none it is the smallest number,
 ' for -Infinity; with a Null among them it is Null, for NaN.
 Public Function MaxOf(ParamArray values() As Variant) As Variant
     Dim v As Variant, item As Variant, started As Boolean
     For Each v In values
-        If IsArray(v) Then
+        If IsArray(v) Or IsObject(v) Then
             For Each item In v
                 If IsNull(item) Then MaxOf = Null: Exit Function
                 If Not started Or item > MaxOf Then MaxOf = item: started = True
@@ -665,12 +667,12 @@ Public Function MaxOf(ParamArray values() As Variant) As Variant
     If Not started Then MaxOf = -1.79769313486231E+308
 End Function
 
-' The smallest of the values (Math.min), looking inside arrays. Of none it is the largest number,
+' The smallest of the values (Math.min), looking inside arrays and Sets. Of none it is the largest number,
 ' for Infinity; with a Null among them it is Null, for NaN.
 Public Function MinOf(ParamArray values() As Variant) As Variant
     Dim v As Variant, item As Variant, started As Boolean
     For Each v In values
-        If IsArray(v) Then
+        If IsArray(v) Or IsObject(v) Then
             For Each item In v
                 If IsNull(item) Then MinOf = Null: Exit Function
                 If Not started Or item < MinOf Then MinOf = item: started = True
@@ -684,12 +686,19 @@ Public Function MinOf(ParamArray values() As Variant) As Variant
     If Not started Then MinOf = 1.79769313486231E+308
 End Function
 
-' Truncate each finite number and keep its unsigned 16 bits without narrowing first.
+' Truncate each finite number and keep its unsigned 16 bits without narrowing first; an array or
+' a Set stands for its items.
 Public Function StrFromCharCodes(ParamArray units() As Variant) As String
-    Dim part As Variant, whole As Double, text As String
+    Dim part As Variant, item As Variant, whole As Double, text As String
     For Each part In units
-        whole = Fix(CDbl(part))
-        text = text & ChrW(whole - 65536# * Int(whole / 65536#))
+        If IsArray(part) Or IsObject(part) Then
+            For Each item In part
+                text = text & StrFromCharCodes(item)
+            Next
+        Else
+            whole = Fix(CDbl(part))
+            text = text & ChrW(whole - 65536# * Int(whole / 65536#))
+        End If
     Next
     StrFromCharCodes = text
 End Function

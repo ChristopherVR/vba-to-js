@@ -1098,6 +1098,12 @@ Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Vari
         Err.Raise 91
     ElseIf name = "length" Then
         If IsArray(value) Then out = ArrayLength(value) Else If VarType(value) = vbString Then out = Len(value)
+    ElseIf Len(name) > 0 And Not name Like "*[!0-9]*" Then
+        If IsArray(value) Then
+            If CDbl(name) < ArrayLength(value) Then LetAny out, value(LBound(value) + name)
+        ElseIf VarType(value) = vbString Then
+            If CDbl(name) < Len(value) Then out = Mid$(value, name + 1, 1)
+        End If
     End If
     If IsObject(out) Then Set GetMember = out Else GetMember = out
 End Function
@@ -1251,12 +1257,12 @@ Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback
     End If
 End Function
 
-' The largest of the values (Math.max), looking inside arrays. Of none it is the smallest number,
+' The largest of the values (Math.max), looking inside arrays and Sets. Of none it is the smallest number,
 ' for -Infinity; with a Null among them it is Null, for NaN.
 Public Function MaxOf(ParamArray values() As Variant) As Variant
     Dim v As Variant, item As Variant, started As Boolean
     For Each v In values
-        If IsArray(v) Then
+        If IsArray(v) Or IsObject(v) Then
             For Each item In v
                 If IsNull(item) Then MaxOf = Null: Exit Function
                 If Not started Or item > MaxOf Then MaxOf = item: started = True
@@ -1270,12 +1276,12 @@ Public Function MaxOf(ParamArray values() As Variant) As Variant
     If Not started Then MaxOf = -1.79769313486231E+308
 End Function
 
-' The smallest of the values (Math.min), looking inside arrays. Of none it is the largest number,
+' The smallest of the values (Math.min), looking inside arrays and Sets. Of none it is the largest number,
 ' for Infinity; with a Null among them it is Null, for NaN.
 Public Function MinOf(ParamArray values() As Variant) As Variant
     Dim v As Variant, item As Variant, started As Boolean
     For Each v In values
-        If IsArray(v) Then
+        If IsArray(v) Or IsObject(v) Then
             For Each item In v
                 If IsNull(item) Then MinOf = Null: Exit Function
                 If Not started Or item < MinOf Then MinOf = item: started = True

@@ -236,9 +236,10 @@ export class StringMethods {
 				: name === 'fromCodePoint'
 					? 'StrFromCodePoints'
 					: null;
-		return helper
-			? atom(`${this.support.call(helper)}(${this.x.calls.args(args, undefined, true)})`)
-			: null;
+		if (!helper) return null;
+		// Both look inside arrays, so a spread array is passed whole.
+		this.x.sub.spread.flatten(args);
+		return atom(`${this.support.call(helper)}(${this.x.calls.args(args, undefined, true)})`);
 	}
 
 	/** Whether a quoted VBA string literal is the empty string. */

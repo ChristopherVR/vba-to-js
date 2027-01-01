@@ -1,6 +1,9 @@
 // The class of an object: `x.constructor === Shape` and `x.constructor.name` are its TypeName.
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
+import type { ClassOrigin } from '../desugar/class-origin';
+import { vbaIdentifier } from '../own-names';
+import { classNameOf } from '../support-errors';
 import { bare } from './bare';
 import { atom, PREC, stringOut, type Out } from '../syntax';
 
@@ -15,6 +18,21 @@ function ownerOf(n: B.Node): B.Expression | null {
 	return isIt && e.object.type !== 'Super' ? e.object : null;
 }
 
+/** Makes `ClassNameOf` give the TypeScript names of the classes that have another in VBA. */
+function nameRenamed(x: ExpressionWriter): void {
+	const { program, generated } = x.ctx;
+	const cases = program.files.flatMap(({ name }) => {
+		const named = (program.classDeclaration(name)?.body as ClassOrigin | undefined)?.named;
+		if (named === undefined) return [];
+		return [
+			`\t\tCase ${stringOut(vbaIdentifier(name)).text}`,
+			`\t\t\tClassNameOf = ${stringOut(named).text}`,
+		];
+	});
+	if (!cases.length) return;
+	generated.support.provide('ClassNameOf', () => classNameOf(cases));
+}
+
 /** `x.constructor.name`. */
 export function className(
 	x: ExpressionWriter,
@@ -25,7 +43,9 @@ export function className(
 	const owner = ownerOf(e.object);
 	if (!owner) return null;
 	x.ctx.substitute(e, 'The name of the class of an object is its TypeName, as TypeScript names it');
-	return atom(`${x.ctx.generated.support.call('ClassNameOf')}(${x.text(owner)})`);
+	const { support } = x.ctx.generated;
+	nameRenamed(x);
+	return atom(`${support.call('ClassNameOf')}(${x.text(owner)})`);
 }
 
 /** `x.constructor === Shape`. */

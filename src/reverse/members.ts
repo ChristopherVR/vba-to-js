@@ -39,23 +39,7 @@ export class MemberWriter {
 				? this.ctx.interfaceMember(e.property.name, e.object.type === 'ThisExpression')
 				: this.x.text(e.property);
 		const o = e.object;
-		if (
-			o.type === 'MemberExpression' &&
-			!o.computed &&
-			o.object.type === 'Identifier' &&
-			o.property.type === 'Identifier' &&
-			o.property.name === 'value' &&
-			this.proc.withs.at(-1) === o.object.name + '.value'
-		)
-			return atom(`.${vbaMember(prop)}`);
-		// `vbRequireObject(item).Drop()`: the block's subject, tested for Nothing.
-		if (
-			o.type === 'CallExpression' &&
-			o.callee.type === 'Identifier' &&
-			this.ctx.helpers.get(o.callee.name) === 'vbRequireObject' &&
-			o.arguments[0]?.type === 'Identifier' &&
-			o.arguments[0].name === this.proc.withs.at(-1)
-		)
+		if (o.type !== 'Identifier' && this.x.calls.isWithSubject(o))
 			return atom(`.${vbaMember(prop)}`);
 		if (o.type === 'Identifier') {
 			const v = this.proc.lookup(o.name);

@@ -79,6 +79,9 @@ const TRANSPARENT = new Set([
 	'roundSingle',
 ]);
 
+/** Helpers that give an object back once it is known not to be Nothing. */
+const TESTS = new Set(['vbReceiver', 'vbRequireObject']);
+
 export class CallWriter {
 	constructor(private readonly x: ExpressionWriter) {}
 
@@ -556,9 +559,11 @@ export class CallWriter {
 	}
 
 	/** The temporary of the innermost With block: `x`, or the cell `x.value` of a record's. */
-	private isWithSubject(e: B.Node | undefined): boolean {
+	isWithSubject(e: B.Node | undefined): boolean {
 		const subject = this.x.proc.withs.at(-1);
-		if (e?.type === 'CallExpression' && this.helperName(e.callee) === 'vbReceiver')
+		if (subject === undefined) return false;
+		// `vbRequireObject(item).Drop()`, `vbReceiver(item).Drop()`: the subject, tested for Nothing.
+		if (e?.type === 'CallExpression' && TESTS.has(this.helperName(e.callee) ?? ''))
 			return this.isWithSubject(e.arguments[0]);
 		if (e?.type === 'Identifier') return e.name === subject;
 		return (

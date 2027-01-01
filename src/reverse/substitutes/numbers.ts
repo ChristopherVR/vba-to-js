@@ -155,8 +155,7 @@ export class NumberFunctions {
 			case 'max':
 			case 'min': {
 				// MaxOf and MinOf look inside arrays, so a spread array is passed whole.
-				for (const x of args as B.Node[])
-					if (x.type === 'SpreadElement') this.x.sub.spread.flattening.add(x);
+				this.x.sub.spread.flatten(args);
 				const list = this.x.calls.args(args);
 				return atom(`${this.support.call(name === 'max' ? 'MaxOf' : 'MinOf')}(${list})`);
 			}
@@ -167,13 +166,20 @@ export class NumberFunctions {
 					e,
 					'Math.hypot uses a generated VBA helper for finite numeric operands and results',
 				);
-				return atom(`${this.support.call('JsHypot')}(${this.x.calls.args(args)})`);
+				return atom(`${this.support.call('JsHypot')}(${this.hypotArgs(args)})`);
 			default:
 				return this.x.unsupported(
 					e,
 					`Math.${name} has no VBA function: write it with the functions VBA has (Atn, Log, Exp, Sqr)`,
 				);
 		}
+	}
+
+	/** The numbers, or one array of them where some are spread. */
+	private hypotArgs(args: readonly B.Node[]): string {
+		if (!args.some((a) => a.type === 'SpreadElement')) return this.x.calls.args(args);
+		const all = { type: 'ArrayExpression', elements: [...args] } as B.ArrayExpression;
+		return this.x.sub.spread.array(all).text;
 	}
 
 	number(name: string, args: readonly B.Expression[]): Out | null {

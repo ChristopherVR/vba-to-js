@@ -446,6 +446,7 @@ Private Function ShowFields(ByVal value As Object, ByRef label As String) As Obj
     label = TypeName(value)
     Select Case label
         Case "CircleClass"
+            label = "Circle"
             Set ShowFields = NewObject("r", value.r, "kind", value.kind)
         Case "Box"
             Set ShowFields = NewObject("w", value.w, "h", value.h, "kind", value.kind)

@@ -104,15 +104,20 @@ End Function`,
 	),
 	JsHypot: P(
 		[],
-		`' Scale before squaring so intermediate powers stay in range for finite doubles.
+		`' Scale before squaring so intermediate powers stay in range for finite doubles. One array stands
+' for its items.
 Public Function JsHypot(ParamArray values() As Variant) As Double
-	Dim entry As Variant, largest As Double, magnitude As Double, ratio As Double, total As Double
-	For Each entry In values
+	Dim entry As Variant, all As Variant, largest As Double, magnitude As Double, ratio As Double, total As Double
+	all = values
+	If UBound(values) = 0 Then
+		If IsArray(values(0)) Then all = values(0)
+	End If
+	For Each entry In all
 		magnitude = Abs(CDbl(entry))
 		If magnitude > largest Then largest = magnitude
 	Next
 	If largest = 0 Then Exit Function
-	For Each entry In values
+	For Each entry In all
 		ratio = CDbl(entry) / largest
 		total = total + ratio * ratio
 	Next

@@ -74,6 +74,10 @@ const isHidden = (c: Shown): boolean =>
 const isStep = (c: Shown): boolean =>
 	!c.origin.ofProgram && c.fields.map((f) => f.name).join() === 'value,done';
 
+/** The name in TypeScript of a class that has another in VBA. */
+const labelled = ({ origin }: Shown): string[] =>
+	origin.named === undefined ? [] : [`\t\t\tlabel = ${stringOut(origin.named).text}`];
+
 function showFields(classes: readonly Shown[], hidden: string): SupportProcedure {
 	const made: string[] = [];
 	const errors: string[] = [];
@@ -90,7 +94,7 @@ function showFields(classes: readonly Shown[], hidden: string): SupportProcedure
 		}
 		return [
 			`\t\tCase ${name}`,
-			...(isObject ? ['\t\t\tlabel = "Object"'] : []),
+			...(isObject ? ['\t\t\tlabel = "Object"'] : labelled(c)),
 			isHidden(c)
 				? `\t\t\tSet ShowFields = value.${hidden}()`
 				: `\t\t\tSet ShowFields = NewObject(${pairs(c, (f) => `value.${vbaMember(f)}`, '\t\t\t\t')})`,

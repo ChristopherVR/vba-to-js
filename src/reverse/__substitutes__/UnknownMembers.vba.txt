@@ -500,8 +500,14 @@ Private Function ShowFields(ByVal value As Object, ByRef label As String) As Obj
     End Select
 End Function
 
-' Whether an object has a member of this name (key in value).
-Public Function HasMember(ByVal value As Object, ByVal key As String) As Boolean
+' Whether an object has a member of this name, or an array an item at this position (key in value).
+Public Function HasMember(ByVal value As Variant, ByVal key As String) As Boolean
+    If IsArray(value) Then
+        If key = "length" Then HasMember = True
+        If Len(key) > 0 And Not key Like "*[!0-9]*" Then HasMember = CDbl(key) < ArrayLength(value)
+        Exit Function
+    End If
+    If Not IsObject(value) Then Err.Raise 13
     Select Case TypeName(value)
         Case "Pt": HasMember = InStr(",x,kids,dbl,add,", "," & key & ",") > 0
         Case Else: If IsRecord(value) Then HasMember = value.Exists(key)
@@ -560,6 +566,12 @@ Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Vari
         Err.Raise 91
     ElseIf name = "length" Then
         If IsArray(value) Then out = ArrayLength(value) Else If VarType(value) = vbString Then out = Len(value)
+    ElseIf Len(name) > 0 And Not name Like "*[!0-9]*" Then
+        If IsArray(value) Then
+            If CDbl(name) < ArrayLength(value) Then LetAny out, value(LBound(value) + name)
+        ElseIf VarType(value) = vbString Then
+            If CDbl(name) < Len(value) Then out = Mid$(value, name + 1, 1)
+        End If
     End If
     If IsObject(out) Then Set GetMember = out Else GetMember = out
 End Function

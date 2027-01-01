@@ -17,6 +17,8 @@ export type ClassOrigin = B.ClassBody & {
 	ofProgram?: true;
 	ofError?: true;
 	ofLiteral?: readonly LiteralPart[];
+	/** The name it had, where VBA cannot have a class of that name (own-type-names.ts). */
+	named?: string;
 };
 
 const LIBRARY_ERROR = /^(?:Type|Range|Syntax|Reference|Eval|URI|Aggregate)?Error$/;

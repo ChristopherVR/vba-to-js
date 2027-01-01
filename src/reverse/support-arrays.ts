@@ -319,13 +319,15 @@ Public Function CaseValue(ByVal value As Variant) As Variant
 End Function`,
 	),
 	SameValue: P(
-		[],
+		['IsNullValue'],
 		`' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
-' a string, a boolean only to a boolean.
+' a string, a boolean only to a boolean, null (Null or Nothing) only to null.
 Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
-	If IsObject(a) Or IsObject(b) Then
+	If IsNullValue(a) Or IsNullValue(b) Then
+		SameValue = IsNullValue(a) And IsNullValue(b)
+	ElseIf IsObject(a) Or IsObject(b) Then
 		If IsObject(a) And IsObject(b) Then SameValue = a Is b
-	ElseIf IsArray(a) Or IsArray(b) Or IsNull(a) Or IsNull(b) Then
+	ElseIf IsArray(a) Or IsArray(b) Then
 		SameValue = False
 	ElseIf (VarType(a) = vbString) = (VarType(b) = vbString) And (VarType(a) = vbBoolean) = (VarType(b) = vbBoolean) And IsEmpty(a) = IsEmpty(b) Then
 		SameValue = (a = b)
@@ -367,12 +369,12 @@ End Function`,
 	),
 	MaxOf: P(
 		[],
-		`' The largest of the values (Math.max), looking inside arrays. Of none it is the smallest number,
+		`' The largest of the values (Math.max), looking inside arrays and Sets. Of none it is the smallest number,
 ' for -Infinity; with a Null among them it is Null, for NaN.
 Public Function MaxOf(ParamArray values() As Variant) As Variant
 	Dim v As Variant, item As Variant, started As Boolean
 	For Each v In values
-		If IsArray(v) Then
+		If IsArray(v) Or IsObject(v) Then
 			For Each item In v
 				If IsNull(item) Then MaxOf = Null: Exit Function
 				If Not started Or item > MaxOf Then MaxOf = item: started = True
@@ -388,12 +390,12 @@ End Function`,
 	),
 	MinOf: P(
 		[],
-		`' The smallest of the values (Math.min), looking inside arrays. Of none it is the largest number,
+		`' The smallest of the values (Math.min), looking inside arrays and Sets. Of none it is the largest number,
 ' for Infinity; with a Null among them it is Null, for NaN.
 Public Function MinOf(ParamArray values() As Variant) As Variant
 	Dim v As Variant, item As Variant, started As Boolean
 	For Each v In values
-		If IsArray(v) Then
+		If IsArray(v) Or IsObject(v) Then
 			For Each item In v
 				If IsNull(item) Then MinOf = Null: Exit Function
 				If Not started Or item < MinOf Then MinOf = item: started = True

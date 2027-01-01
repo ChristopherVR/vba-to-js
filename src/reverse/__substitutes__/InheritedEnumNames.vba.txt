@@ -532,6 +532,7 @@ Private Function ShowFields(ByVal value As Object, ByRef label As String) As Obj
         Case "Shape"
             Set ShowFields = value.ShownFields()
         Case "CircleClass"
+            label = "Circle"
             Set ShowFields = value.ShownFields()
         Case "Ring"
             Set ShowFields = value.ShownFields()
