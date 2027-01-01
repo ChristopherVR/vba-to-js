@@ -3,8 +3,9 @@
 // `TsSupport.AssignObject`, and the Dictionary itself (it cannot be frozen).
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
-import { assignFields, fieldsAsRecord, ownerOf } from './class-members';
+import { assignFields, copied, fieldsAsRecord, ownerOf } from './class-members';
 import { isOpenRecord } from '../key-order';
+import { typeOfMarks } from '../support-values';
 import { listable } from './shown-fields';
 import { atom, PREC, wrap, type Out } from '../syntax';
 import type { VbaType } from '../types';
@@ -35,7 +36,10 @@ export function objectStatic(
 	if (name === 'create' && first.type === 'NullLiteral' && args.length === 1)
 		return atom(x.ctx.generated.support.call('NewObject') + '()');
 	if (ownerOf(x, first) && /^(?:keys|values|entries)$/.test(name)) {
-		const fields = fieldsAsRecord(x, first, name === 'keys');
+		const withFunctions = name !== 'keys' && !fieldsAsRecord(x, first);
+		const fields = fieldsAsRecord(x, first, name === 'keys' || withFunctions);
+		// (A method of an object literal is listed as what console.log says of it.)
+		if (withFunctions && fields) x.ctx.generated.support.replace(typeOfMarks());
 		if (fields && name === 'entries')
 			return atom(`${x.ctx.generated.support.call('Entries')}(${fields})`);
 		if (fields) return atom(`${fields}.${name === 'keys' ? 'Keys' : 'Items'}`);
@@ -77,7 +81,7 @@ export function objectStatic(
 		case 'assign': {
 			x.ctx.substitute(e, 'Object.assign copies the items of each Dictionary into the first');
 			const target = of();
-			const rest = args.slice(1).map((a) => fieldsAsRecord(x, a) ?? x.text(a));
+			const rest = args.slice(1).map((a) => copied(x, a));
 			return atom(
 				`${x.ctx.generated.support.call('AssignObject')}(${[target, ...rest].join(', ')})`,
 			);

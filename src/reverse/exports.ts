@@ -3,6 +3,7 @@
 // `export =` and re-exports (`export { a } from './x'`, `export * from './x'`) are written so in the
 // syntax tree before anything reads it.
 import type * as B from '@babel/types';
+import { patternNames } from './desugar/steps/bindings';
 import { exported, rewrite } from './desugar/rewrite';
 import { declared, type HandFile } from './desugar/files';
 import { namespaceUses } from './desugar/namespace-uses';
@@ -72,7 +73,8 @@ export class PlainExports {
 		const { file, module } = f;
 		const isClass = classes.has(module.toLowerCase());
 		if (isClass && isClassAlone(file)) return;
-		const isHidden = hiding.has(module.toLowerCase()) && this.isNamedByOthers(f);
+		const isHidden =
+			(hiding.has(module.toLowerCase()) && this.isNamedByOthers(f)) || this.isHiddenByUser(f);
 		const isTaken = isClass || isHidden;
 		if (moduleNameProblem(module) === null && !isTaken) return;
 		const letters = module
@@ -84,7 +86,7 @@ export class PlainExports {
 		const name = this.names.fresh(isUsable ? letters : `${letters || 'File'}Module`);
 		file.fileName = `${name}.ts`;
 		const message = isTaken
-			? `${isClass ? 'A class' : 'A member, a parameter or a local'} has the name ${module}: the module of ${module}.ts is ${name}`
+			? `${isClass ? 'A class' : 'A member, a parameter or a variable'} has the name ${module}: the module of ${module}.ts is ${name}`
 			: `VBA has no module name ${JSON.stringify(module)}: it is ${name}`;
 		file.bag.warning('substitute', message, START);
 	}
@@ -100,6 +102,24 @@ export class PlainExports {
 					(s) => s.type === 'ImportDeclaration' && this.find(s.source.value) === f,
 				),
 		);
+	}
+
+	/** Whether a file that imports the module has a variable or function of that name itself. */
+	private isHiddenByUser(f: FileExports): boolean {
+		const names = (s: B.Statement): (string | undefined)[] => {
+			const d = declared(s);
+			if (d.type === 'FunctionDeclaration') return [d.id?.name];
+			if (d.type !== 'VariableDeclaration') return [];
+			return d.declarations.flatMap((v) => patternNames(v.id).map((n) => n.name));
+		};
+		return this.files.some(({ file: { program } }) => {
+			if (program === f.file.program) return false;
+			const uses = program.body.some(
+				(s) => s.type === 'ImportDeclaration' && this.find(s.source.value) === f,
+			);
+			const own = f.module.toLowerCase();
+			return uses && program.body.some((s) => names(s).some((n) => n?.toLowerCase() === own));
+		});
 	}
 
 	/** `export default` and `export =`, as a declaration with a name. */

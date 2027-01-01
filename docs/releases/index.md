@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.270](./0.1.270) | 2027-01-02 | Copies and lists of objects that have methods, variables named like an imported file   |
 | [0.1.269](./0.1.269) | 2027-01-02 | Number kinds in Variant items, characters before a text, lists in optional fields      |
 | [0.1.268](./0.1.268) | 2027-01-02 | Cases of two kinds, changed constants, functions made in callbacks, optional results   |
 | [0.1.267](./0.1.267) | 2027-01-02 | Strict type checks of values that calls change, AggregateError, more optional chains   |

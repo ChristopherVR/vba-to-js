@@ -87,6 +87,7 @@ import { swaps } from './swaps';
 import { tupleSpreads } from './tuple-spreads';
 import { typedArrays } from './typed-arrays';
 import { typeParameters } from './type-parameters';
+import { objectCopies } from './object-copies';
 import { libraryTypes } from './type-names';
 import { emptyResults, voidValues } from './void-values';
 import type { NameAllocator } from '../names-alloc';
@@ -142,6 +143,7 @@ export function desugar(
 	collectionResults(project);
 	optionalClassMethods(project);
 	ownThen(project);
+	objectCopies(project);
 	moduleObjects(project);
 	methodValues(project, looseThis(project));
 	// (A method that is bound at the top of a file is made by a function of its own.)

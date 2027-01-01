@@ -33,6 +33,18 @@ export function fieldsAsRecord(x: ExpressionWriter, e: B.Expression, names = fal
 	return `${x.ctx.generated.support.call('FieldsOf')}(${x.text(e)})`;
 }
 
+/** The properties of an object that is copied into another, as VBA text. */
+export function copied(x: ExpressionWriter, e: B.Expression): string {
+	const fields = fieldsAsRecord(x, e);
+	if (fields !== null) return fields;
+	if (x.ctx.handwritten && ownerOf(x, e))
+		x.ctx.unsupported(
+			e,
+			'This copy of an object with methods has no VBA form (VBA has to know every property): name the properties in place of the spread, or write a class with a method that makes the copy',
+		);
+	return x.text(e);
+}
+
 /** `Object.assign(o, ...sources)` into an object of a class, whose members are stored by name. */
 export function assignFields(
 	x: ExpressionWriter,

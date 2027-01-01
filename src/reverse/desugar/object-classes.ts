@@ -26,6 +26,7 @@ import {
 	usesThis,
 } from './object-members';
 import { placeType } from './object-places';
+import { nameOf } from './name-index';
 import { place, SharedVariables, sharesArray } from './shared-variables';
 
 type Uses = ReadonlyMap<string, { readonly binding: Binding; readonly uses: Set<B.Identifier> }>;
@@ -39,6 +40,16 @@ interface Literal {
 /** Whether an object literal has code of its own: a method or an accessor. */
 const acts = (o: B.ObjectExpression): boolean =>
 	o.properties.some((p) => p.type === 'ObjectMethod' && !p.computed);
+
+/** What `Object.entries(o)`, `Object.values(o)`, `Object.assign({}, o)` and `{ ...o }` go through. */
+function listed(n: B.Node): readonly B.Node[] | null {
+	if (n.type === 'ObjectExpression')
+		return n.properties.flatMap((p) => (p.type === 'SpreadElement' ? [p.argument] : []));
+	if (n.type !== 'CallExpression' || n.callee.type !== 'MemberExpression') return null;
+	if (nameOf(n.callee.object) !== 'Object') return null;
+	const name = nameOf(n.callee.property) ?? '';
+	return /^(?:entries|values|assign)$/.test(name) ? n.arguments : null;
+}
 
 /** A method that says no `this`, which is a function wherever it stands. */
 const isLoose = (m: B.ObjectMethod): boolean => m.kind === 'method' && !m.generator && !usesThis(m);
@@ -173,13 +184,17 @@ export class ObjectClasses {
 		);
 	}
 
-	/** Whether the file reads the members of the literal's variable by a name worked out. */
+	/**
+	 * Whether the file reads the members of the literal's variable by a name worked out, or lists or
+	 * copies them.
+	 */
 	private isTable(around: readonly B.Node[]): boolean {
 		const parent = around.at(-1);
 		const name = parent?.type === 'VariableDeclarator' ? (parent.id as B.Identifier).name : null;
 		let isRead = false;
 		if (name)
 			rewrite(this.file.program, (n, by, key) => {
+				if (listed(n)?.some((e) => e.type === 'Identifier' && e.name === name)) isRead = true;
 				if (n.type !== 'MemberExpression' && n.type !== 'OptionalMemberExpression') return;
 				if (!n.computed || n.object.type !== 'Identifier' || n.object.name !== name) return;
 				if (n.property.type === 'StringLiteral') return;

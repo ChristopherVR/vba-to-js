@@ -450,3 +450,18 @@ export function textsOfObjects(): Record<'ToText' | 'JoinText', SupportProcedure
 	};
 	return { ToText: made('ToText'), JoinText: made('JoinText') };
 }
+
+/** `typeof` for a program that lists the methods of an object, which are marked texts there. */
+export function typeOfMarks(): Record<'TypeOfValue', SupportProcedure> {
+	const p = VALUE_PROCEDURES['TypeOfValue'] as SupportProcedure;
+	return {
+		TypeOfValue: {
+			...p,
+			lines: p.lines.flatMap((l) =>
+				l === '\t\t\t\tTypeOfValue = "string"'
+					? [l, '\t\t\t\tIf value Like vbNullChar & "[[]Function*" Then TypeOfValue = "function"']
+					: [l],
+			),
+		},
+	};
+}

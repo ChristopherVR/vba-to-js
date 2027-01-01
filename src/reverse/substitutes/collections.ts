@@ -10,7 +10,7 @@ import { vbaIdentifier } from '../own-names';
 import { parameterisedConstructor } from '../function-shape';
 import type { ExpressionWriter } from '../expressions';
 import { JsonPlaces } from './json-places';
-import { fieldsAsRecord, hasMember, ownerOf } from './class-members';
+import { copied, hasMember, ownerOf } from './class-members';
 import { objectStatic } from './object-statics';
 import { atom, PREC, stringOut, wrap, type Out } from '../syntax';
 import { maybe, tupleType, valuesOf } from '../shapes';
@@ -52,7 +52,7 @@ export class CollectionWriter {
 			if (p.type === 'SpreadElement') {
 				if (args.length > 0) parts.push(made());
 				args = [];
-				parts.push(fieldsAsRecord(this.x, p.argument) ?? this.x.text(p.argument));
+				parts.push(copied(this.x, p.argument));
 				continue;
 			}
 			if (p.type === 'ObjectMethod') {
