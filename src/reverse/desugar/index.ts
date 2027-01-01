@@ -213,6 +213,8 @@ export function desugar(
 	if (list) collections.set(list.toLowerCase(), { kind: 'Array', field: FIELD });
 	const bases = basesOf(classes);
 	for (const c of classes) privateNames(project, c);
+	// (A static method is a function of the module, which sees no Private member.)
+	for (const c of classes) sharedMembers(c);
 	const statics = new Statics(project);
 	statics.move(classes);
 	fewerParameters(project, classes);

@@ -6,6 +6,7 @@ import type * as B from '@babel/types';
 import { vbaIdentifier } from './own-names';
 import { declarationOf } from './file-header';
 import type { ModuleContext, ProcedureKind } from './context';
+import { givesObject } from './loose-results';
 import { annotated } from './params';
 import { VARIANT, type VbaType } from './types';
 
@@ -94,7 +95,7 @@ export class InterfaceMembers {
 		const call = (given: readonly InterfaceParameter[]): string => {
 			const args = given.map((p) => p.name).join(', ');
 			if (!result) return `Me.${own}${args && ` ${args}`}`;
-			return this.give(name, `Me.${own}(${args})`, result);
+			return this.give(name, own, `Me.${own}(${args})`, result);
 		};
 		// What was left out stays so: a parameter `path As String = "$"` takes no missing argument.
 		const body: string[] = [];
@@ -120,7 +121,7 @@ export class InterfaceMembers {
 		// (A list is stored without Set, an object with it: the class has a procedure for one of them.)
 		const store = (text: string, other?: 'let' | 'set'): string[] =>
 			fixed || (other && member?.setter === other && !member.takesAny) ? ['Err.Raise 383'] : [text];
-		this.procedure('Property Get', name, `() As ${t.name}`, [this.give(name, own, t)]);
+		this.procedure('Property Get', name, `() As ${t.name}`, [this.give(name, key, own, t)]);
 		const isObject = !!t.object && !t.array;
 		if (!isObject) this.procedure('Property Let', name, given, store(`${own} = value`, 'set'));
 		if (isObject || t.name === 'Variant')
@@ -136,8 +137,13 @@ export class InterfaceMembers {
 	}
 
 	/** The result of a procedure, stored with Set when it is an object. */
-	private give(name: string, value: string, t: VbaType): string {
-		if (t.object && !t.array) return `Set ${name} = ${value}`;
+	private give(name: string, own: string, value: string, t: VbaType): string {
+		if (t.object && !t.array) {
+			// (`return this.rows.find(...)` without a type gives a Variant, Empty for nothing.)
+			const isSure = givesObject(this.ctx.info.cls?.members.get(own.toLowerCase()));
+			const object = isSure ? value : `${this.ctx.generated.support.call('ObjectOf')}(${value})`;
+			return `Set ${name} = ${object}`;
+		}
 		if (t.name !== 'Variant') return `${name} = ${value}`;
 		return `${this.ctx.generated.support.call('LetAny')} ${name}, ${value}`;
 	}

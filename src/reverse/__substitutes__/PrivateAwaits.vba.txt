@@ -103,7 +103,7 @@ Public Sub main()
     TsSupport.PromiseAwait TsSupport.PromiseJoin(Array(j.report, sleep(1)), "all")
     TsSupport.JobsRun
 End Sub
-Public Function driveSteps(ByVal promise As Variant, ByVal steps As Object, ByVal value As Variant, ByVal failed As Boolean) As Variant
+Public Function driveSteps(ByVal promise As Variant, ByVal steps As Object, ByVal sent As Variant, ByVal failed As Boolean) As Variant
     If Not initialised Then Initialise
     Dim env As PrivateAwaitsEnv3
     Set env = New PrivateAwaitsEnv3
@@ -111,9 +111,9 @@ Public Function driveSteps(ByVal promise As Variant, ByVal steps As Object, ByVa
     Set env.steps = steps
     Dim choice As Variant
     If failed Then
-        TsSupport.LetAny choice, env.steps.takeThrow(value)
+        TsSupport.LetAny choice, env.steps.takeThrow(sent)
     Else
-        TsSupport.LetAny choice, env.steps.takeNext(value)
+        TsSupport.LetAny choice, env.steps.takeNext(sent)
     End If
     Dim step
     TsSupport.LetAny step, choice

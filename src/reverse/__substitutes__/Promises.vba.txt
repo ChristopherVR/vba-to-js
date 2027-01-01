@@ -158,7 +158,7 @@ Tried:
     For i = LBound(settled) To UBound(settled)
         Dim s As Object
         Set s = settled(i)
-        TsSupport.LetAny result, s("status")
+        result = s("status")
         If IsObject(result) Then Set mapped(i - LBound(settled)) = result Else mapped(i - LBound(settled)) = result
     Next
     Debug.Print TsSupport.JoinText(mapped, " ")

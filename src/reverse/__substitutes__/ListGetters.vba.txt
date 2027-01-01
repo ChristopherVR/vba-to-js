@@ -72,13 +72,13 @@ Public Sub lists()
     Dim value2 As Variant
     value2 = Empty
     Dim part As Object
-    Set part = c.find(3)
+    Set part = TsSupport.ObjectOf(c.find(3))
     If Not TsSupport.IsNullish(part) Then
         value2 = part("price")
     End If
     value3 = Empty
     Dim part2 As Object
-    Set part2 = c.find(4)
+    Set part2 = TsSupport.ObjectOf(c.find(4))
     If Not TsSupport.IsNullish(part2) Then
         value3 = part2("price")
     End If
@@ -268,7 +268,7 @@ Private Property Set HasRows_rows(ByRef value As Variant)
     Err.Raise 383
 End Property
 Private Function HasRows_find(ByVal price As Double) As Object
-    Set HasRows_find = Me.find(price)
+    Set HasRows_find = TsSupport.ObjectOf(Me.find(price))
 End Function
 
 Friend Function TsLambdatotalLambda(ByVal s As Variant, ByVal arg As Variant) As Variant
@@ -374,7 +374,7 @@ Private Property Set HasRows_rows(ByRef value As Variant)
     Err.Raise 383
 End Property
 Private Function HasRows_find(ByVal price As Double) As Object
-    Set HasRows_find = Me.find(price)
+    Set HasRows_find = TsSupport.ObjectOf(Me.find(price))
 End Function
 
 Friend Function TsLambdatotalLambda2(ByVal s As Variant, ByVal arg As Variant) As Variant

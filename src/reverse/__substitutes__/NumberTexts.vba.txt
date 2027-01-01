@@ -240,7 +240,7 @@ Public Sub main()
     For Each n In Array(0, 13, 42, 100, 219, 1001, 25013, 3000007, -8)
         Debug.Print CStr(n) & " " & spell(n)
     Next
-    Debug.Print TsSupport.ShowText(toBase(255, 2, 10)) & " " & TsSupport.ShowText(toBase(48879, 16)) & " " & TsSupport.ShowText(toBase(35, 36)) & " " & CStr(TsSupport.ParseInt("ff", 16) + TsSupport.ParseInt("101", 2))
+    Debug.Print TsSupport.ToText(toBase(255, 2, 10)) & " " & TsSupport.ToText(toBase(48879, 16)) & " " & TsSupport.ToText(toBase(35, 36)) & " " & CStr(TsSupport.ParseInt("ff", 16) + TsSupport.ParseInt("101", 2))
     Debug.Print base64(bytes("Hello, World!")) & " " & base64(bytes("ab")) & " " & base64(bytes("abc"))
     Debug.Print TsSupport.IntToRadix(crc32(bytes("123456789")), 16) & " " & CStr(crc32(Array()))
     Dim items2 As Variant

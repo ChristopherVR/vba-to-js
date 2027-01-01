@@ -1,7 +1,7 @@
 // Notes the changes of arrays: who has not seen each one, and what gives a variable another array.
 import type * as B from '@babel/types';
-import { isFunction, type Made } from '../desugar/rewrite';
-import { patternNames } from '../desugar/steps/bindings';
+import { find, isFunction, type Made } from '../desugar/rewrite';
+import { patternNames, type Binding } from '../desugar/steps/bindings';
 import { ROOT, plain, type Change } from './events';
 import { family, keyOf, NOTHING, overlaps, type Holder, type Value } from './heap';
 import { PlaceReader } from './places';
@@ -35,8 +35,9 @@ export abstract class ChangeTracker extends PlaceReader {
 				this.write(h, value ?? NOTHING, !!own && this.s.isSame(own, h));
 			}
 			// `cur[k] = v` of a `{ [k: string]: unknown }` changes an object, whatever its fields hold.
-			const isObject = /^(?:record|object)$/.test(this.model.kind(part.object) ?? '');
-			if (isObject) return;
+			const kind = this.model.kind(part.object) ?? '';
+			if (/^(?:record|object)$/.test(kind)) return;
+			if (kind === 'unknown' && this.byName(at)) return;
 			changed = new Set(
 				[...changed].filter(
 					(n) => this.isArray(n) || (this.kinds.get(n) === 'unknown' && this.byIndex(at)),
@@ -76,6 +77,30 @@ export abstract class ChangeTracker extends PlaceReader {
 			change.isVaried = true;
 			change.instead = null;
 		}
+	}
+
+	/** `at[last] = v` with a text, of a value that may be an object: no item of an array. */
+	protected byName(e: B.Node): boolean {
+		if (e.type !== 'MemberExpression' || !e.computed) return false;
+		const { property: key } = e;
+		// (`for (const i in xs)` gives texts as well.)
+		const isKey = (b: Binding | undefined): boolean =>
+			!b || (b.uses.every((u) => u.parent.type !== 'ForInStatement') && !this.inHeader(b));
+		if (key.type === 'Identifier' && !isKey(this.model.binding(key))) return false;
+		return this.model.types.of(key)?.name === 'String';
+	}
+
+	/** Whether a variable is that of a `for (... in ...)` loop. */
+	private inHeader({ node }: Binding): boolean {
+		return (
+			find(
+				this.root,
+				(n): n is B.ForInStatement =>
+					n.type === 'ForInStatement' &&
+					n.left.type === 'VariableDeclaration' &&
+					n.left.declarations.some((d) => d === node),
+			).length > 0
+		);
 	}
 
 	protected byIndex(e: B.Node): boolean {

@@ -43,6 +43,8 @@ const annotationOf = (n: B.Node): B.TSType | null => {
 };
 
 /** The methods of a text that give one. */
+const ONLY_TEXTS =
+	/^(?:split|toUpperCase|toLowerCase|trim|trimStart|trimEnd|padStart|padEnd|charAt|substring|substr)$/;
 const TEXT =
 	/^(?:trim(?:Start|End)?|to(?:Locale)?(?:Upper|Lower)Case|pad(?:Start|End)|slice|substring|substr|replace(?:All)?|repeat|concat|normalize|charAt|toString)$/;
 
@@ -268,7 +270,7 @@ export class StaticTypes {
 				(fn ? isFunction(fn) && this.result(fn) : iteratedOf(this.of(first))) || VARIANT,
 			);
 		}
-		const object = this.of(callee.object);
+		const object = this.of(callee.object) ?? (this.isOfText(name) ? typeNamed('String') : null);
 		if (!object) return null;
 		if (object.name === 'String' && !object.array && !object.list) {
 			if (name === 'split') return listType(typeNamed('String'));
@@ -301,6 +303,12 @@ export class StaticTypes {
 			return name === 'set' || name === 'add' ? object : null;
 		const own = this.member(callee);
 		return own?.callable ? (own.returns?.() ?? null) : own;
+	}
+
+	/** Whether only a text has a method of this name: `path.split('.')` of who knows what. */
+	private isOfText(name: string): boolean {
+		if (!ONLY_TEXTS.test(name)) return false;
+		return ![...this.program.classes.values()].some((c) => c.members.has(lower(name)));
 	}
 
 	/** `/x/g`, or a variable that holds it: `match` gives every text it finds. */

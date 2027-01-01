@@ -99,8 +99,8 @@ export class StepDriver {
 			this.name = this.project.names.fresh('driveSteps');
 			this.project.drivesSteps = true;
 			const [f] = code(
-				`function $drive(promise: any, steps: Generator<any, any, any>, value: any, failed: boolean): any {
-					const step = failed ? steps.throw(value) : steps.next(value);
+				`function $drive(promise: any, steps: Generator<any, any, any>, sent: any, failed: boolean): any {
+					const step = failed ? steps.throw(sent) : steps.next(sent);
 					if (step.done) return step.value;
 					return $goOn;
 				}`,

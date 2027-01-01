@@ -12,6 +12,7 @@ import { vbaIdentifier } from './own-names';
 import { CallWriter } from './calls';
 import type { ProcedureContext } from './context';
 import { TypeInference } from './inference';
+import { mayGiveEmpty } from './loose-results';
 import { MemberWriter } from './members';
 import { OperatorWriter } from './operators';
 import { OperandOrder } from './order';
@@ -352,7 +353,8 @@ export class ExpressionWriter {
 	 */
 	private setValue(target: string, value: B.Node, text: string): string {
 		const at = bare(value);
-		if (this.ctx.handwritten && at.type === 'Identifier' && at.name === 'undefined') return 'Nothing';
+		if (this.ctx.handwritten && at.type === 'Identifier' && at.name === 'undefined')
+			return 'Nothing';
 		const isItem = at.type === 'MemberExpression' && at.computed && text.endsWith(')');
 		if (this.ctx.handwritten && isItem && /^\w+\./.test(target) && !target.endsWith(')'))
 			if (!this.kindOf(at.object)?.dict && !/^\w*Support\./.test(text))
@@ -401,7 +403,11 @@ export class ExpressionWriter {
 		// (A call of which nothing is known.)
 		const isUnknown =
 			this.ctx.handwritten && isCall && !of && /^\w*Support\.(?!New)/.test(out.text);
-		if (!isHeld && !isOpen && !isFound && !isUnknown && !(isObject && this.mayMiss(e))) return out;
+		// (A class may give less than its interface says.)
+		const isLess =
+			this.ctx.handwritten && mayGiveEmpty(this.ctx.program, (o) => this.classOf(o), at);
+		const isSure = !isHeld && !isOpen && !isFound && !isUnknown && !isLess;
+		if (isSure && !(isObject && this.mayMiss(e))) return out;
 		return atom(`${this.ctx.generated.support.call('ObjectOf')}(${out.text})`);
 	}
 

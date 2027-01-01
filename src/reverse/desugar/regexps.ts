@@ -96,6 +96,9 @@ function formsOf(project: Project, least: RegexpForms): RegexpForms {
 			if (typeof p !== 'string' && p.beyond) own = true;
 		}
 	}
+	// (`new RegExp('^' + path.replace(/:(\w+)/g, '(?<$1>[^/]+)'))`: no VBScript.RegExp takes that.)
+	const isBuilt = made.some((m) => (writtenPattern(m)?.pattern ?? null) === null);
+	if (isBuilt && programs.some(writesGroups)) own = true;
 	places = programs.some(printsMatch);
 	for (const p of programs)
 		rewrite(p, (n) => {
@@ -115,6 +118,17 @@ function formsOf(project: Project, least: RegexpForms): RegexpForms {
 		});
 	return { used: true, own: own || (steps && programs.some((p) => movesOn(p, programs))), places };
 }
+
+/** Whether a text of the program has a piece of a pattern that only the own engine takes. */
+function writesGroups(program: B.Program): boolean {
+	const isPiece = (n: B.Node): n is B.Node => {
+		if (n.type === 'StringLiteral') return BEYOND.test(n.value);
+		return n.type === 'TemplateElement' && BEYOND.test(n.value.cooked ?? n.value.raw);
+	};
+	return find(program, isPiece).length > 0;
+}
+
+const BEYOND = /\(\?<|\\k<|\\p\{/i;
 
 /** `console.log(m)` of what `exec` found, which prints where it is too. */
 function printsMatch(program: B.Program): boolean {

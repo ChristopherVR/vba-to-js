@@ -20,7 +20,7 @@ export const TIMERS: ReadonlySet<string> = new Set([
 ]);
 
 const JOINS = new Set(['all', 'race', 'any', 'allSettled']);
-const SETTLED = 'PromiseSettledResult';
+const ANY = keyword('Any');
 
 /** A node with the type its promise gives, for the passes over it that follow. */
 type Promising = B.Node & { promises?: B.TSType | null };
@@ -339,8 +339,12 @@ function promiseOf(gives: B.TSType): B.TSType {
 }
 
 /** The entry of allSettled's array: an object. */
-const settled = (): B.TSType =>
-	({ type: 'TSTypeLiteral', members: [], name: SETTLED }) as unknown as B.TSType;
+const settled = (): B.TSType => {
+	const has = (name: string, type: B.TSType): B.Node =>
+		({ type: 'TSPropertySignature', key: id(name), typeAnnotation: typed(type) }) as B.Node;
+	const members = [has('status', keyword('String')), has('value', ANY), has('reason', ANY)];
+	return { type: 'TSTypeLiteral', members } as B.TSTypeLiteral;
+};
 
 function literalType(e: B.Node | undefined): B.TSType | null {
 	const name = {

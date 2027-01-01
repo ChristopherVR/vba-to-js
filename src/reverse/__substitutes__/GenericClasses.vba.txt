@@ -221,7 +221,7 @@ End Function
 Public Sub part5()
     Dim b As Box
     Set b = TsSupport.NewBox(TsSupport.NewSpot(1, 2))
-    Debug.Print TsSupport.ObjectText(b.value.add(b.value)) & " " & TsSupport.ShowText(b.map(TsSupport.MakeFunction(New GenericClassesFn, 9, Nothing)).value) & " " & TsSupport.ToText(TsSupport.SameValue(b.value, b.value))
+    Debug.Print TsSupport.ObjectText(b.value.add(TsSupport.ObjectOf(b.value))) & " " & TsSupport.ShowText(b.map(TsSupport.MakeFunction(New GenericClassesFn, 9, Nothing)).value) & " " & TsSupport.ToText(TsSupport.SameValue(b.value, b.value))
     Set b.value = TsSupport.NewSpot(5, 5)
     Debug.Print CStr(b.value.x)
     Dim n As Box
@@ -1012,6 +1012,11 @@ Private Function OwnName(ByVal name As String) As String
         Case "next": OwnName = "nextValue"
         Case Else: OwnName = name
     End Select
+End Function
+
+' An object as a variable for objects takes it: Nothing for undefined or null.
+Public Function ObjectOf(ByVal value As Variant) As Object
+    If IsObject(value) Then Set ObjectOf = value
 End Function
 
 ' A member of an object of a class: Empty where the class has none of that name.
