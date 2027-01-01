@@ -4,7 +4,6 @@
 ' warning substitute 13:15 map is a loop over the array, with the callback written in place
 ' warning substitute 14:9 map is a loop over the array, with the callback written in place
 ' warning substitute 15:32 map is a loop over the array, with the callback written in place
-' warning substitute 15:32 map is a loop over the array, with the callback written in place
 ' warning substitute 20:9 Number(x) is TsSupport.ToNumber(x), which fails on text that is not a number (TypeScript: NaN)
 ' warning substitute 21:11 parseFloat is TsSupport.ParseFloat: text that is not a number gives 0 (TypeScript: NaN)
 ' warning substitute 16:10 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
@@ -75,7 +74,7 @@ Attribute VB_Name = "TableQueries"
 ' Tables: grouping, joining, pivots, and formatting.
 Private Function parse(ByVal csv As String) As Variant
     Dim items As Variant
-    items = Split(TsSupport.StrTrim(csv, True, True), vbLf)
+    items = TsSupport.StrSplit(TsSupport.StrTrim(csv, True, True), vbLf)
     Dim mapped As Variant
     Dim result As Variant
     Dim i2 As Long
@@ -84,7 +83,7 @@ Private Function parse(ByVal csv As String) As Variant
         Dim l As String
         l = items(i2)
         Dim items2 As Variant
-        items2 = Split(l, ",")
+        items2 = TsSupport.StrSplit(l, ",")
         Dim mapped2 As Variant
         Dim result2 As String
         Dim i3 As Long
@@ -109,9 +108,6 @@ Private Function parse(ByVal csv As String) As Variant
     For i4 = LBound(lines) To UBound(lines)
         Dim cells As Variant
         TsSupport.LetAny cells, lines(i4)
-        Dim mapped5 As Variant
-        Dim result5 As Variant
-        Dim i6 As Long
         Dim mapped4 As Variant
         Dim result4 As Variant
         Dim i5 As Long
@@ -124,15 +120,8 @@ Private Function parse(ByVal csv As String) As Variant
             result4 = Array(h, TsSupport.ItemOf(cells, i))
             mapped4(i5 - LBound(head)) = result4
         Next
-        mapped5 = TsSupport.NewArray(TsSupport.ArrayLength(head))
-        For i6 = LBound(head) To UBound(head)
-            TsSupport.LetAny h, head(i6)
-            i = i6 - LBound(head)
-            result5 = Array(h, TsSupport.ItemOf(cells, i))
-            mapped5(i6 - LBound(head)) = result5
-        Next
         Dim o As Object
-        Set o = TsSupport.FromEntries(mapped5)
+        Set o = TsSupport.FromEntries(mapped4)
         Set result3 = TsSupport.NewObject("region", o("region"), "product", o("product"), "month", TsSupport.ToNumber(o("month")), "qty", TsSupport.ToNumber(o("qty")), "price", TsSupport.ParseFloat(o("price")))
         If IsObject(result3) Then Set mapped3(i4 - LBound(lines)) = result3 Else mapped3(i4 - LBound(lines)) = result3
     Next
@@ -1401,6 +1390,33 @@ Public Function StrPad(ByVal s As String, ByVal atStart As Boolean, Optional ByV
     needed = CLng(length) - Len(s)
     pad = StrRepeat(filler, needed \ width) & Left$(filler, needed Mod width)
     If atStart Then StrPad = pad & s Else StrPad = s & pad
+End Function
+
+' A string split at a separator (s.split(sep)); an empty separator gives each character,
+' and an empty string one item, where Split gives none.
+Public Function StrSplit(ByVal s As String, Optional ByVal sep As Variant, Optional ByVal limit As Variant) As Variant
+    Dim out As Variant, i As Long
+    If IsMissing(sep) Then
+        out = Array(s)
+    ElseIf Len(sep) = 0 Then
+        out = Array()
+        If Len(s) > 0 Then
+            ReDim out(0 To Len(s) - 1)
+            For i = 1 To Len(s)
+                out(i - 1) = Mid$(s, i, 1)
+            Next
+        End If
+    ElseIf Len(s) = 0 Then
+        out = Array("")
+    Else
+        out = Split(s, sep)
+    End If
+    If Not IsMissing(limit) Then
+        If UBound(out) - LBound(out) + 1 > limit Then
+            If limit <= 0 Then out = Array() Else ReDim Preserve out(LBound(out) To LBound(out) + limit - 1)
+        End If
+    End If
+    StrSplit = out
 End Function
 
 ' JSON.stringify(value, null, indent): Empty when the value has no JSON (undefined).

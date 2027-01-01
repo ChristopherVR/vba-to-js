@@ -215,20 +215,22 @@ End Sub
 
 Public Sub TsLambdamainLambda2(ByVal world As Variant)
     Dim items As Variant
-    items = TsSupport.ValuesOf(world.part("pos"))
+    TsSupport.LetAny items, world.part("pos")
     Dim items2 As Variant
-    items2 = TsSupport.PlacesOf(world.part("pos"))
+    items2 = TsSupport.ValuesOf(items)
+    Dim items3 As Variant
+    items3 = TsSupport.PlacesOf(items)
     Dim i2 As Long
-    For i2 = LBound(items) To UBound(items)
+    For i2 = LBound(items2) To UBound(items2)
         Dim p As Variant
-        TsSupport.LetAny p, items(i2)
+        TsSupport.LetAny p, items2(i2)
         Dim i As Variant
-        TsSupport.LetAny i, items2(i2)
+        TsSupport.LetAny i, items3(i2)
         If TsSupport.GetMember(p, "x") < 0 Then
-            Dim items3 As Variant
-            items3 = world.dead
-            TsSupport.ArrayPush items3, i
-            world.dead = items3
+            Dim items4 As Variant
+            items4 = world.dead
+            TsSupport.ArrayPush items4, i
+            world.dead = items4
         End If
     Next
 End Sub

@@ -20,6 +20,12 @@ function isSimple(n: B.Node): boolean {
 	return isSimple(e.object) && (!e.computed || isSimple(e.property));
 }
 
+const isOptional = (x: B.Node): boolean =>
+	x.type === 'TSOptionalType' || (x.type === 'TSNamedTupleMember' && !!x.optional);
+
+const mayLack = (p: B.Node | undefined): boolean =>
+	p?.type === 'AssignmentPattern' || (p?.type === 'Identifier' && !!p.optional);
+
 const annotated = (n: B.Node): B.TSType | null => {
 	const { typeAnnotation: a } = n as { typeAnnotation?: B.Node | null };
 	return a?.type === 'TSTypeAnnotation' ? a.typeAnnotation : null;
@@ -65,17 +71,28 @@ class TupleSpreads extends NameIndex {
 		if (from.type === 'ArrayExpression') return null;
 		const count = this.taken(e, at, from);
 		if (count === null) return null;
+		const type = this.typeOf(from);
+		const item = (x: B.Expression, i: number): B.Expression =>
+			type?.type === 'TSTupleType' && type.elementTypes[i] && isOptional(type.elementTypes[i])
+				? ({
+						type: 'LogicalExpression',
+						operator: '??',
+						left: x,
+						right: id('undefined'),
+					} as B.LogicalExpression)
+				: x;
 		const items = (list: B.Expression): B.Expression[] =>
-			Array.from(
-				{ length: count },
-				(_, i) =>
-					({
+			Array.from({ length: count }, (_, i) =>
+				item(
+					{
 						type: 'MemberExpression',
 						object: copyOf(list),
 						property: { type: 'NumericLiteral', value: i },
 						computed: true,
 						loc: from.loc,
-					}) as B.MemberExpression,
+					} as B.MemberExpression,
+					i,
+				),
 			);
 		if (isSimple(from)) {
 			e.arguments.splice(at, 1, ...items(from));
@@ -85,7 +102,6 @@ class TupleSpreads extends NameIndex {
 		if (!others.every(isSimple) || find(e, (n) => n.type === 'AwaitExpression').length) return null;
 		const list = id(this.project.names.fresh('given'));
 		const args = e.arguments.flatMap((a, i) => (i === at ? items(list) : a));
-		const type = this.typeOf(from);
 		const param = {
 			...list,
 			...(type && { typeAnnotation: { type: 'TSTypeAnnotation', typeAnnotation: copyOf(type) } }),
@@ -111,17 +127,18 @@ class TupleSpreads extends NameIndex {
 		if (!f && !(e.type === 'CallExpression' && isValue)) return null;
 		if (f?.params.slice(0, at + 1).some((p) => p.type === 'RestElement')) return null;
 		const type = this.typeOf(from);
-		if (type?.type === 'TSTupleType') return this.lengthOf(type);
+		if (type?.type === 'TSTupleType') return this.lengthOf(type, f?.params.slice(at));
 		if (type || !f || at < e.arguments.length - 1) return null;
 		return f.params.some((p) => p.type !== 'Identifier' || p.optional)
 			? null
 			: f.params.length - at;
 	}
 
-	private lengthOf(t: B.TSTupleType): number | null {
-		const isOpen = t.elementTypes.some((x) => {
-			const m = x as B.Node as B.TSNamedTupleMember;
-			return /^TS(?:Rest|Optional)Type$/.test(m.type) || !!m.optional;
+	/** (An item that may be left out is undefined then, which a parameter with a default takes.) */
+	private lengthOf(t: B.TSTupleType, params: readonly B.Node[] = []): number | null {
+		const isOpen = t.elementTypes.some((x, i) => {
+			if (isOptional(x)) return !mayLack(params[i]);
+			return x.type === 'TSRestType';
 		});
 		return isOpen ? null : t.elementTypes.length;
 	}

@@ -170,7 +170,8 @@ export class LibraryWriter {
 		// ones, else decided when it runs.
 		if (ARRAY_ONLY.has(name)) return this.arrays.call(e, name, o);
 		if (STRING_ONLY.has(name)) return this.strings.call(e, name, this.x.write(o));
-		if (NUMBER_ONLY.has(name) && !this.x.ctx.program.keys.isKey(name))
+		const isRadix = name === 'toString' && args.length === 1;
+		if ((NUMBER_ONLY.has(name) || isRadix) && !this.x.ctx.program.keys.isKey(name))
 			return this.numbers.method(name, o, args);
 		if (name === 'lastIndexOf') {
 			if (e.arguments.length > 2 || e.arguments.some((arg) => arg.type === 'SpreadElement'))
@@ -186,7 +187,7 @@ export class LibraryWriter {
 	/** A method that strings and arrays share, on a value of unknown type. */
 	private ambiguous(name: string, o: B.Expression, args: readonly B.Expression[]): Out | null {
 		if (name === 'toString' && !args.length) return this.text(o);
-		const proc = AMBIGUOUS.get(name);
+		const proc = name === 'at' && args.length === 1 ? this.x.ctx.program.keys.atReader : AMBIGUOUS.get(name);
 		if (!proc) return null;
 		const list = [this.x.text(o), ...args.map((a) => this.x.text(a))].join(', ');
 		const out = atom(`${this.support.call(proc)}(${list})`);
@@ -245,11 +246,11 @@ export class LibraryWriter {
 			if (
 				name === 'fromEntries' ||
 				name === 'create' ||
-				name === 'assign' ||
-				name === 'freeze' ||
-				name === 'seal'
+				name === 'assign'
 			)
 				return dictType('record');
+			if (name === 'freeze' || name === 'seal')
+				return (e.arguments[0] && this.x.kindOf(e.arguments[0])) ?? dictType('record');
 			if (name === 'keys' || name === 'values' || name === 'entries') return listType();
 			return null;
 		}

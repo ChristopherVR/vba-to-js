@@ -162,7 +162,7 @@ Private Function sum(ByVal f As String, ByRef path As Variant) As Double
     Dim result2 As Variant
     Dim i2 As Long
     Dim items As Variant
-    items = Split(f, "+")
+    items = TsSupport.StrSplit(f, "+")
     Dim mapped As Variant
     Dim result As String
     Dim i As Long
@@ -182,7 +182,7 @@ Private Function sum(ByVal f As String, ByRef path As Variant) As Double
         Dim result4 As Variant
         Dim i4 As Long
         Dim items2 As Variant
-        items2 = Split(t2, "*")
+        items2 = TsSupport.StrSplit(t2, "*")
         Dim mapped2 As Variant
         Dim result3 As Double
         Dim i3 As Long
@@ -530,6 +530,33 @@ Public Function IsTrimCodeUnit(ByVal unit As String) As Boolean
         Case 9 To 13, 32, 160, 5760, 8192 To 8202, 8232, 8233, 8239, 8287, 12288, 65279
             IsTrimCodeUnit = True
     End Select
+End Function
+
+' A string split at a separator (s.split(sep)); an empty separator gives each character,
+' and an empty string one item, where Split gives none.
+Public Function StrSplit(ByVal s As String, Optional ByVal sep As Variant, Optional ByVal limit As Variant) As Variant
+    Dim out As Variant, i As Long
+    If IsMissing(sep) Then
+        out = Array(s)
+    ElseIf Len(sep) = 0 Then
+        out = Array()
+        If Len(s) > 0 Then
+            ReDim out(0 To Len(s) - 1)
+            For i = 1 To Len(s)
+                out(i - 1) = Mid$(s, i, 1)
+            Next
+        End If
+    ElseIf Len(s) = 0 Then
+        out = Array("")
+    Else
+        out = Split(s, sep)
+    End If
+    If Not IsMissing(limit) Then
+        If UBound(out) - LBound(out) + 1 > limit Then
+            If limit <= 0 Then out = Array() Else ReDim Preserve out(LBound(out) To LBound(out) + limit - 1)
+        End If
+    End If
+    StrSplit = out
 End Function
 
 ' A regular expression (/pattern/flags), as a VBScript.RegExp.

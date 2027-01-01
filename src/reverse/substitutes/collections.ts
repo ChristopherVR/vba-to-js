@@ -296,6 +296,7 @@ export class CollectionWriter {
 				return atom(`${this.x.text(c.object)}.Exists(${a(0)})`);
 			return null;
 		}
+		if (/^(?:set|add|clear)$/.test(name)) return this.changed(e, c);
 		const d = wrap(this.x.write(c.object), PREC.atom);
 		switch (name) {
 			case 'get':
@@ -310,16 +311,28 @@ export class CollectionWriter {
 				return atom(kind === 'set' ? `${d}.Keys` : `${d}.Items`);
 			case 'entries':
 				return atom(`${this.support.call('Entries')}(${d})`);
-			case 'set':
-			case 'add':
-			case 'clear':
-				this.x.before(() => {
-					for (const l of this.callStatement(e) ?? []) this.x.st.emit(l);
-				});
-				return atom(d);
 			default:
 				return null;
 		}
+	}
+
+	/** `m.set(k, v)` as a value: the Map, which is read from a variable, since it is named twice. */
+	private changed(e: B.CallExpression, c: B.MemberExpression): Out {
+		let d = this.x.text(c.object);
+		let object = c.object as B.Expression;
+		this.x.before(() => {
+			const type = this.x.kindOf(object);
+			if (!this.x.isVariable(object, d)) {
+				const held = this.x.temp('held', type);
+				this.x.st.emit(`Set ${held} = ${d}`);
+				d = held;
+			}
+			// (`m.set(1, 2).set(3, 4)`: what the first of them needs is written by now.)
+			object = this.x.alias(d, type);
+			const made = { ...e, callee: { ...c, object } } as B.CallExpression;
+			for (const l of this.callStatement(made) ?? []) this.x.st.emit(l);
+		});
+		return atom(d);
 	}
 
 	callStatement(e: B.CallExpression): string[] | null {

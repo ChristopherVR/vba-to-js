@@ -72,13 +72,9 @@ export class UnknownMembers {
 		if (callee.type !== 'MemberExpression' || callee.computed) return null;
 		if (args.length > ARGUMENTS || args.some((a) => a.type === 'SpreadElement')) return null;
 		const at = this.lookup(callee);
-		if (
-			at &&
-			(callee.property as B.Identifier).name === 'at' &&
-			!this.x.ctx.program.keys.isKey('at')
-		) {
+		if (at && (callee.property as B.Identifier).name === 'at' && args.length < 2) {
 			const value = atom(
-				`${this.support.call('ItemAt')}(${this.x.text(at.object)}, ${this.x.calls.args(args, undefined, true) || '0'})`,
+				`${this.support.call(this.x.ctx.program.keys.atReader)}(${this.x.text(at.object)}, ${this.x.calls.args(args, undefined, true) || '0'})`,
 			);
 			return { value, statement: `Call ${value.text}` };
 		}

@@ -16,28 +16,7 @@
 ' warning substitute 67:14 map is a loop over the array, with the callback written in place
 ' warning substitute 67:42 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 70:27 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 70:27 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 70:27 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 70:27 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 70:27 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 70:27 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 70:27 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 70:27 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 70:27 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 70:27 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 70:27 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 70:27 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 70:27 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 70:27 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 70:27 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 70:27 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 70:27 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 70:27 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 70:27 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 70:27 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 69:3 map is a loop over the array, with the callback written in place
-' warning substitute 70:27 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 70:27 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 74:14 map is a loop over the array, with the callback written in place
 ' warning substitute 74:42 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 75:47 map is a loop over the array, with the callback written in place

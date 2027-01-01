@@ -36,9 +36,9 @@
 ' warning substitute 21:4 throw is TsSupport.ThrowValue: an error (number vbObjectError + 513) whose Source is the class and whose Description is the message; catch gets the object itself (reported at its first use in the module)
 ' warning substitute 21:10 VBA's New takes no arguments: TsSupport.NewTsReferenceError makes the TsReferenceError and calls its Init3
 ' warning substitute 23:10 VBA's New takes no arguments: TsSupport.NewTsRangeError makes the TsRangeError and calls its Init4
+' warning substitute 26:18 Object.freeze is left out: a Dictionary cannot be frozen
 ' warning substitute 26:38 An increment used as a value is written as a statement before this one
 ' warning substitute 26:32 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 26:18 Object.freeze is left out: a Dictionary cannot be frozen
 ' warning substitute 38:10 map is a loop over the array, with the callback written in place
 ' warning substitute 38:10 filter is a loop over the array, with the callback written in place
 ' warning substitute 39:12 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object

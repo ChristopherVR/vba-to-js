@@ -17,8 +17,8 @@
 ' warning substitute 57:56 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
 ' warning substitute 58:15 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 59:20 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 60:31 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 60:17 Object.assign copies the items of each Dictionary into the first
+' warning substitute 60:31 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 60:38 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 50:10 A destructured parameter is one argument whose parts are copied to locals at the start
 ' warning substitute 7:3 A parameter property is a field, set by the constructor

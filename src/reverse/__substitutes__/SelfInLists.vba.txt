@@ -15,8 +15,8 @@
 ' warning substitute 13:10 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 27:10 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
 ' warning substitute 27:38 A Set is a Scripting.Dictionary whose keys are its values (Windows only)
-' warning substitute 30:24 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 30:10 Object.assign copies the items of each Dictionary into the first
+' warning substitute 30:24 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 30:28 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 33:11 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 33:22 The right side of || runs only when needed, as in TypeScript, through an If (VBA's Or evaluates both)

@@ -24,8 +24,6 @@
 ' warning substitute 124:3 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
 ' warning substitute 127:3 map is a loop over the array, with the callback written in place
 ' warning substitute 127:40 filter is a loop over the array, with the callback written in place
-' warning substitute 127:3 map is a loop over the array, with the callback written in place
-' warning substitute 127:40 filter is a loop over the array, with the callback written in place
 ' warning substitute 107:13 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 108:12 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 1:1 A VBA class is a module of its own: CommandClass is written as a class module beside this one
@@ -145,7 +143,6 @@ Tried:
         TsSupport.LetAny value2, subject
     End If
     Debug.Print TsSupport.ShowText(kept) & " " & TsSupport.ShowText(value) & " " & TsSupport.ShowText(value2)
-    Dim items4 As Variant
     Dim items2 As Variant
     items2 = TsSupport.ItemsInOrder(StatusMembers)
     Dim mapped As Variant
@@ -170,29 +167,8 @@ Tried:
         result = Array(s, TsSupport.ArrayLength(kept2))
         mapped(i - LBound(items2)) = result
     Next
-    items4 = TsSupport.ItemsInOrder(StatusMembers)
-    Dim mapped2 As Variant
-    Dim result3 As Variant
-    Dim i3 As Long
-    mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(items4))
-    For i3 = LBound(items4) To UBound(items4)
-        TsSupport.LetAny s, items4(i3)
-        Dim items5 As Variant
-        items5 = env.b.tasks
-        Dim kept3 As Variant
-        Dim result4 As Boolean
-        Dim i4 As Long
-        kept3 = Array()
-        For i4 = LBound(items5) To UBound(items5)
-            Set t = items5(i4)
-            result4 = TsSupport.SameValue(t("status"), s)
-            If result4 Then TsSupport.ArrayPush kept3, items5(i4)
-        Next
-        result3 = Array(s, TsSupport.ArrayLength(kept3))
-        mapped2(i3 - LBound(items4)) = result3
-    Next
     Dim counts As Object
-    Set counts = TsSupport.FromEntries(mapped2)
+    Set counts = TsSupport.FromEntries(mapped)
     Debug.Print TsSupport.ShowText(counts)
 End Sub
 

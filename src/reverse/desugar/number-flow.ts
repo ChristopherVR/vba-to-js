@@ -53,6 +53,28 @@ export class NumberFlow extends NameIndex {
 			: null;
 	}
 
+	/** Whether an expression is what a pattern finds in a text: all of it, and then its groups. */
+	isMatch(node: B.Node, depth = 0): boolean {
+		const e = plain(node);
+		if (e.type === 'LogicalExpression') return this.isMatch(e.left, depth);
+		if (e.type === 'Identifier') {
+			const b = depth < 3 ? this.binding(e) : null;
+			const init = b?.node.type === 'VariableDeclarator' ? b.node.init : null;
+			return !!init && this.isMatch(init, depth + 1);
+		}
+		if (e.type !== 'CallExpression' && e.type !== 'OptionalCallExpression') return false;
+		const name = this.methodOf(e as B.CallExpression);
+		return name === 'exec' || (name === 'match' && !this.isEvery(e.arguments[0]));
+	}
+
+	/** Whether a pattern finds every match, which has no groups: `/x/g`. */
+	private isEvery(node: B.Node | undefined): boolean {
+		const e = node && plain(node);
+		const b = e?.type === 'Identifier' ? this.binding(e) : null;
+		const at = b?.node.type === 'VariableDeclarator' && b.node.init ? plain(b.node.init) : e;
+		return at?.type === 'RegExpLiteral' && at.flags.includes('g');
+	}
+
 	/** The items of an array, as a node of their own. */
 	private itemsOf(array: B.Node): B.Node {
 		const at = plain(array);

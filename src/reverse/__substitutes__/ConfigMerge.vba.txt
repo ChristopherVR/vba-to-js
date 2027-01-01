@@ -164,7 +164,7 @@ Private Function getValue(ByVal o As Variant, ByVal path As String, Optional ByV
     Dim items As Variant
     Dim subject As Variant
     Dim value2 As Variant
-    items = Split(path, ".")
+    items = TsSupport.StrSplit(path, ".")
     Dim result As Variant
     Dim i2 As Long
     TsSupport.LetAny result, o
@@ -197,7 +197,7 @@ Private Function getValue(ByVal o As Variant, ByVal path As String, Optional ByV
 End Function
 Private Sub setValue(ByVal o As Object, ByVal path As String, ByVal value As Variant)
     Dim keys
-    keys = Split(path, ".")
+    keys = TsSupport.StrSplit(path, ".")
     Dim last As Variant
     last = TsSupport.ArrayPop(keys)
     Dim cur As Object
@@ -1037,6 +1037,33 @@ Public Function StrAt(ByVal s As String, Optional ByVal index As Variant) As Var
     Dim i As Long
     i = ElementIndex(index, Len(s), True)
     If i >= 0 Then StrAt = Mid$(s, i + 1, 1)
+End Function
+
+' A string split at a separator (s.split(sep)); an empty separator gives each character,
+' and an empty string one item, where Split gives none.
+Public Function StrSplit(ByVal s As String, Optional ByVal sep As Variant, Optional ByVal limit As Variant) As Variant
+    Dim out As Variant, i As Long
+    If IsMissing(sep) Then
+        out = Array(s)
+    ElseIf Len(sep) = 0 Then
+        out = Array()
+        If Len(s) > 0 Then
+            ReDim out(0 To Len(s) - 1)
+            For i = 1 To Len(s)
+                out(i - 1) = Mid$(s, i, 1)
+            Next
+        End If
+    ElseIf Len(s) = 0 Then
+        out = Array("")
+    Else
+        out = Split(s, sep)
+    End If
+    If Not IsMissing(limit) Then
+        If UBound(out) - LBound(out) + 1 > limit Then
+            If limit <= 0 Then out = Array() Else ReDim Preserve out(LBound(out) To LBound(out) + limit - 1)
+        End If
+    End If
+    StrSplit = out
 End Function
 
 ' JSON.stringify(value, null, indent): Empty when the value has no JSON (undefined).

@@ -188,6 +188,13 @@ Public Function ItemAt(ByVal value As Variant, ByVal index As Variant) As Varian
 	End If
 End Function`,
 	),
+	AtOf: P(
+		['CallMember', 'ItemAt', 'LetAny'],
+		`' u.at(i) in a program with a method of that name: an object is asked for it.
+Public Function AtOf(ByVal value As Variant, ByVal index As Variant) As Variant
+	If IsObject(value) Then LetAny AtOf, CallMember(value, "at", index) Else LetAny AtOf, ItemAt(value, index)
+End Function`,
+	),
 	ItemOf: P(
 		['ArrayItem', 'GetMember', 'LetAny', 'StrAt', 'ToText'],
 		`' An item of an array, an object or a text (u[i]) where the kind of the value is not known.

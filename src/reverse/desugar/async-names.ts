@@ -4,6 +4,7 @@ import type * as B from '@babel/types';
 import { declared, moduleName, type HandFile, type Project } from './files';
 import { find, isFunction, isNode, keyName } from './rewrite';
 import { ownAwaits } from './suspend-shape';
+import { patternNames } from './steps/bindings';
 
 /** A top-level function, or a method by its name. */
 export interface Routine {
@@ -216,7 +217,7 @@ const locate = (n: B.Node) => {
 export function locals(f: B.Function): string[] {
 	const out: string[] = [];
 	const names = (p: B.Node | null | undefined): void => {
-		for (const i of find(p, (n): n is B.Identifier => n.type === 'Identifier')) out.push(i.name);
+		for (const i of patternNames(p)) out.push(i.name);
 	};
 	for (const p of f.params) names(p);
 	find(

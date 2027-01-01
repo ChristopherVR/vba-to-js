@@ -343,7 +343,8 @@ End Function`,
 	),
 	StrSplit: P(
 		[],
-		`' A string split at a separator (s.split(sep)); an empty separator gives each character.
+		`' A string split at a separator (s.split(sep)); an empty separator gives each character,
+' and an empty string one item, where Split gives none.
 Public Function StrSplit(ByVal s As String, Optional ByVal sep As Variant, Optional ByVal limit As Variant) As Variant
 	Dim out As Variant, i As Long
 	If IsMissing(sep) Then
@@ -356,6 +357,8 @@ Public Function StrSplit(ByVal s As String, Optional ByVal sep As Variant, Optio
 				out(i - 1) = Mid$(s, i, 1)
 			Next
 		End If
+	ElseIf Len(s) = 0 Then
+		out = Array("")
 	Else
 		out = Split(s, sep)
 	End If

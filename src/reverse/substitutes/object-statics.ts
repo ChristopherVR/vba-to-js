@@ -49,7 +49,8 @@ export function objectStatic(
 			e,
 			'Object.assign to a function has no VBA form (a function has no properties of its own): keep them in a class or in variables',
 		);
-	const o = wrap(x.write(first), PREC.atom);
+	// (Written where it is used: what an argument needs ahead of the statement comes once.)
+	const of = (): string => wrap(x.write(first), PREC.atom);
 	const kind = x.kindOf(first);
 	const isOrdered = listsInOrder(x, kind);
 	const { support } = x.ctx.generated;
@@ -61,24 +62,25 @@ export function objectStatic(
 		);
 	switch (name) {
 		case 'keys':
-			return atom(isOrdered ? `${support.call('KeysInOrder')}(${o})` : `${o}.Keys`);
+			return atom(isOrdered ? `${support.call('KeysInOrder')}(${of()})` : `${of()}.Keys`);
 		case 'values':
-			return atom(isOrdered ? `${support.call('ItemsInOrder')}(${o})` : `${o}.Items`);
+			return atom(isOrdered ? `${support.call('ItemsInOrder')}(${of()})` : `${of()}.Items`);
 		case 'entries':
-			return atom(`${support.call(isOrdered ? 'EntriesInOrder' : 'Entries')}(${o})`);
+			return atom(`${support.call(isOrdered ? 'EntriesInOrder' : 'Entries')}(${of()})`);
 		case 'fromEntries':
 			return atom(
 				`${x.ctx.generated.support.call('FromEntries')}(${x.text(x.sub.inside.walked(first))})`,
 			);
 		case 'assign': {
 			x.ctx.substitute(e, 'Object.assign copies the items of each Dictionary into the first');
+			const target = of();
 			const rest = args.slice(1).map((a) => fieldsAsRecord(x, a) ?? x.text(a));
-			return atom(`${x.ctx.generated.support.call('AssignObject')}(${[o, ...rest].join(', ')})`);
+			return atom(`${x.ctx.generated.support.call('AssignObject')}(${[target, ...rest].join(', ')})`);
 		}
 		case 'freeze':
 		case 'seal':
 			x.ctx.substitute(e, `Object.${name} is left out: a Dictionary cannot be frozen`);
-			return atom(o);
+			return atom(of());
 		default:
 			return null;
 	}

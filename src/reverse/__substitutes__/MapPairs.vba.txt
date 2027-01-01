@@ -138,7 +138,7 @@ Attribute VB_Exposed = False
 Private words As Object
 Public Function add(ByVal text As String, ByVal line As Double) As Index
     Dim w As Variant
-    For Each w In Split(text, " ")
+    For Each w In TsSupport.StrSplit(text, " ")
         Dim at As Variant
         TsSupport.LetAny at, TsSupport.DictGet(words, w)
         If TsSupport.IsTruthy(at) Then
@@ -828,6 +828,33 @@ Public Function StrAt(ByVal s As String, Optional ByVal index As Variant) As Var
     Dim i As Long
     i = ElementIndex(index, Len(s), True)
     If i >= 0 Then StrAt = Mid$(s, i + 1, 1)
+End Function
+
+' A string split at a separator (s.split(sep)); an empty separator gives each character,
+' and an empty string one item, where Split gives none.
+Public Function StrSplit(ByVal s As String, Optional ByVal sep As Variant, Optional ByVal limit As Variant) As Variant
+    Dim out As Variant, i As Long
+    If IsMissing(sep) Then
+        out = Array(s)
+    ElseIf Len(sep) = 0 Then
+        out = Array()
+        If Len(s) > 0 Then
+            ReDim out(0 To Len(s) - 1)
+            For i = 1 To Len(s)
+                out(i - 1) = Mid$(s, i, 1)
+            Next
+        End If
+    ElseIf Len(s) = 0 Then
+        out = Array("")
+    Else
+        out = Split(s, sep)
+    End If
+    If Not IsMissing(limit) Then
+        If UBound(out) - LBound(out) + 1 > limit Then
+            If limit <= 0 Then out = Array() Else ReDim Preserve out(LBound(out) To LBound(out) + limit - 1)
+        End If
+    End If
+    StrSplit = out
 End Function
 
 ' The milliseconds from 1970 to a date (d.getTime()); Null for an invalid one.

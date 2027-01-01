@@ -81,6 +81,8 @@ export class CallArguments {
 				return true;
 			case 'ConditionalExpression':
 				return this.can(e.consequent) || this.can(e.alternate);
+			case 'LogicalExpression':
+				return this.can(e.right) || (e.operator === '&&' && this.can(e.left));
 			case 'MemberExpression':
 				return e.property.type === 'Identifier' && !e.computed && this.maybe.has(e.property.name);
 			case 'CallExpression':

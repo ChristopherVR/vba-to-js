@@ -61,6 +61,12 @@ export class KeyNames {
 		return this.keys.has(name) || (this.open && !LIBRARY.has(name));
 	}
 
+	/** The procedure of TsSupport that reads `u.at(i)`: an object may have an `at` of its own. */
+	get atReader(): 'AtOf' | 'ItemAt' {
+		const hasOwn = this.isKey('at') || [...this.classes.values()].some((c) => c.members.has('at'));
+		return hasOwn ? 'AtOf' : 'ItemAt';
+	}
+
 	/** Whether a member of that name may be an item of a Dictionary. */
 	mayBeKey(name: string): boolean {
 		if (this.isKey(name)) return true;

@@ -40,8 +40,8 @@
 ' warning substitute 29:87 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
 ' warning substitute 30:43 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 30:60 Destructuring is a temporary and one assignment per part
-' warning substitute 31:28 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 31:14 Object.assign copies the items of each Dictionary into the first
+' warning substitute 31:28 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 31:40 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 31:32 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 31:64 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)

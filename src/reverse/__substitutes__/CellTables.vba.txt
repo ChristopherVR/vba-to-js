@@ -13,8 +13,6 @@
 ' warning substitute 18:9 map is a loop over the array, with the callback written in place
 ' warning substitute 18:45 map is a loop over the array, with the callback written in place
 ' warning substitute 18:75 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
-' warning substitute 18:45 map is a loop over the array, with the callback written in place
-' warning substitute 18:75 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 28:3 A call spreads an array into this rest parameter, which VBA cannot do: it is one array argument, and each call passes its items as an array
 ' warning substitute 29:2 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
 ' warning substitute 1:1 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
@@ -92,7 +90,7 @@ Public Function read(ByVal text As String) As Variant
         Dim l As String
         l = items(i2)
         Dim items2 As Variant
-        items2 = Split(l, ",")
+        items2 = TsSupport.StrSplit(l, ",")
         Dim mapped2 As Variant
         Dim result2 As String
         Dim i3 As Long
@@ -117,9 +115,6 @@ Public Function read(ByVal text As String) As Variant
     For i4 = LBound(lines) To UBound(lines)
         Dim l2 As Variant
         TsSupport.LetAny l2, lines(i4)
-        Dim mapped5 As Variant
-        Dim result5 As Variant
-        Dim i6 As Long
         Dim mapped4 As Variant
         Dim result4 As Variant
         Dim i5 As Long
@@ -140,22 +135,7 @@ Public Function read(ByVal text As String) As Variant
             result4 = Array(h, parse(value))
             mapped4(i5 - LBound(head)) = result4
         Next
-        mapped5 = TsSupport.NewArray(TsSupport.ArrayLength(head))
-        For i6 = LBound(head) To UBound(head)
-            TsSupport.LetAny h, head(i6)
-            i = i6 - LBound(head)
-            Dim subject2 As Variant
-            Dim value2 As Variant
-            TsSupport.LetAny subject2, TsSupport.ItemOf(l2, i)
-            If TsSupport.IsNullish(subject2) Then
-                value2 = ""
-            Else
-                TsSupport.LetAny value2, subject2
-            End If
-            result5 = Array(h, parse(value2))
-            mapped5(i6 - LBound(head)) = result5
-        Next
-        Set result3 = TsSupport.FromEntries(mapped5)
+        Set result3 = TsSupport.FromEntries(mapped4)
         Set mapped3(i4 - LBound(lines)) = result3
     Next
     read = mapped3
@@ -1211,6 +1191,33 @@ Public Function StrPad(ByVal s As String, ByVal atStart As Boolean, Optional ByV
     needed = CLng(length) - Len(s)
     pad = StrRepeat(filler, needed \ width) & Left$(filler, needed Mod width)
     If atStart Then StrPad = pad & s Else StrPad = s & pad
+End Function
+
+' A string split at a separator (s.split(sep)); an empty separator gives each character,
+' and an empty string one item, where Split gives none.
+Public Function StrSplit(ByVal s As String, Optional ByVal sep As Variant, Optional ByVal limit As Variant) As Variant
+    Dim out As Variant, i As Long
+    If IsMissing(sep) Then
+        out = Array(s)
+    ElseIf Len(sep) = 0 Then
+        out = Array()
+        If Len(s) > 0 Then
+            ReDim out(0 To Len(s) - 1)
+            For i = 1 To Len(s)
+                out(i - 1) = Mid$(s, i, 1)
+            Next
+        End If
+    ElseIf Len(s) = 0 Then
+        out = Array("")
+    Else
+        out = Split(s, sep)
+    End If
+    If Not IsMissing(limit) Then
+        If UBound(out) - LBound(out) + 1 > limit Then
+            If limit <= 0 Then out = Array() Else ReDim Preserve out(LBound(out) To LBound(out) + limit - 1)
+        End If
+    End If
+    StrSplit = out
 End Function
 
 ' A regular expression (/pattern/flags), as a VBScript.RegExp.

@@ -34,9 +34,9 @@ Public Function graph(ByVal edges As String) As Object
     Dim list As Object
     Set list = TsSupport.MakeFunction(New GraphOrdersFn, 1, Nothing)
     Dim e As Variant
-    For Each e In Split(edges, " ")
+    For Each e In TsSupport.StrSplit(edges, " ")
         Dim parts As Variant
-        parts = Split(e, ">")
+        parts = TsSupport.StrSplit(e, ">")
         Dim a As Variant
         a = parts(0)
         Dim b As Variant
@@ -762,6 +762,33 @@ Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
     ElseIf (VarType(a) = vbString) = (VarType(b) = vbString) And (VarType(a) = vbBoolean) = (VarType(b) = vbBoolean) And IsEmpty(a) = IsEmpty(b) Then
         SameValue = (a = b)
     End If
+End Function
+
+' A string split at a separator (s.split(sep)); an empty separator gives each character,
+' and an empty string one item, where Split gives none.
+Public Function StrSplit(ByVal s As String, Optional ByVal sep As Variant, Optional ByVal limit As Variant) As Variant
+    Dim out As Variant, i As Long
+    If IsMissing(sep) Then
+        out = Array(s)
+    ElseIf Len(sep) = 0 Then
+        out = Array()
+        If Len(s) > 0 Then
+            ReDim out(0 To Len(s) - 1)
+            For i = 1 To Len(s)
+                out(i - 1) = Mid$(s, i, 1)
+            Next
+        End If
+    ElseIf Len(s) = 0 Then
+        out = Array("")
+    Else
+        out = Split(s, sep)
+    End If
+    If Not IsMissing(limit) Then
+        If UBound(out) - LBound(out) + 1 > limit Then
+            If limit <= 0 Then out = Array() Else ReDim Preserve out(LBound(out) To LBound(out) + limit - 1)
+        End If
+    End If
+    StrSplit = out
 End Function
 
 ' JSON.stringify(value, null, indent): Empty when the value has no JSON (undefined).

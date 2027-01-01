@@ -5,12 +5,23 @@
 // is not known is read with `TsSupport.Prop`, which reads a Dictionary's item or an object's
 // property by name. Everything is written before the statement, in order.
 import type * as B from '@babel/types';
+import { plain } from '../array-changes';
 import type { ExpressionWriter } from '../expressions';
 import { stringOut } from '../syntax';
 import { iteratedOf } from '../shapes';
 import { isString, listType, typeNamed, VARIANT, type VbaType } from '../vba-types';
 
 const ident = (name: string): B.Identifier => ({ type: 'Identifier', name }) as B.Identifier;
+
+/** `found?.map(Number) ?? []`, where there may be no item for a part. */
+const mayBeEmpty = (n: B.Node): boolean => {
+	const e = plain(n);
+	return (
+		e.type === 'LogicalExpression' &&
+		e.operator !== '&&' &&
+		plain(e.right).type === 'ArrayExpression'
+	);
+};
 
 export class DestructureWriter {
 	constructor(private readonly x: ExpressionWriter) {}
@@ -55,6 +66,9 @@ export class DestructureWriter {
 		return [];
 	}
 
+	/** Whether the value held last may have no items, and nothing tells what it is. */
+	private isOpen = false;
+
 	/** A value read more than once: a variable as it is, else a temporary holding it. */
 	private hold(
 		e: B.Expression,
@@ -64,6 +78,7 @@ export class DestructureWriter {
 		if (isArray) e = this.x.sub.inside.inside(e);
 		const type = this.x.kindOf(e);
 		const text = this.x.text(e);
+		this.isOpen = isArray && !type && mayBeEmpty(e);
 		if (!always && this.x.isVariable(e, text)) return { text, type };
 		const t = this.x.temp('parts', type?.object && !type.list && !type.array ? type : null);
 		this.st.emit(this.x.store(t, e, text, type));
@@ -90,6 +105,8 @@ export class DestructureWriter {
 			}
 		}
 		const holder = this.x.alias(source, type);
+		const { isOpen } = this;
+		this.isOpen = false;
 		if (pattern.type === 'ArrayPattern') {
 			pattern.elements.forEach((el, i) => {
 				if (!el) return;
@@ -107,6 +124,7 @@ export class DestructureWriter {
 					computed: true,
 					// `const [name, value] = line.split('=')`: there may be no second part.
 					loose: !!type?.list && !type.shape?.field(String(i)),
+					read: isOpen,
 				} as B.Node as B.MemberExpression;
 				this.part(el, read, declared);
 			});

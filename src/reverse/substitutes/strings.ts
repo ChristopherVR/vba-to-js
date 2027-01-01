@@ -3,6 +3,7 @@
 // (`s.indexOf(t)` is `InStr(1, s, t, vbBinaryCompare) - 1`). Comparisons are binary (case
 // sensitive), as in TypeScript.
 import type * as B from '@babel/types';
+import { plain } from '../array-changes';
 import { find } from '../desugar/rewrite';
 import type { ExpressionWriter } from '../expressions';
 import { isNoText } from '../loose-items';
@@ -76,6 +77,26 @@ export class StringMethods {
 		if (!this.x.ctx.handwritten || t?.missing || !(t?.plain || isString(t))) return null;
 		if (t?.list || t?.array) return null;
 		return this.index(this.x.write(left.object), left.property as B.Expression);
+	}
+
+	/** Whether a text surely has characters: VBA's Split gives no item for the empty text. */
+	private hasText(n: B.Node, depth = 0): boolean {
+		const e = plain(n);
+		switch (e.type) {
+			case 'StringLiteral':
+				return e.value !== '';
+			case 'TemplateLiteral':
+				return e.quasis.some((q) => q.value.raw !== '');
+			case 'BinaryExpression':
+				return e.operator === '+' && (this.hasText(e.left) || this.hasText(e.right));
+			case 'Identifier': {
+				const b = depth < 3 ? this.x.ctx.program.statics.binding(e) : undefined;
+				const init = b?.node.type === 'VariableDeclarator' ? b.node.init : null;
+				return !!init && !b?.uses.some((u) => u.write) && this.hasText(init, depth + 1);
+			}
+			default:
+				return false;
+		}
 	}
 
 	/** An index as VBA's position: `i + 1`, folded for a literal. */
@@ -168,7 +189,12 @@ export class StringMethods {
 				);
 			case 'split': {
 				const sep = args[0];
-				if (sep?.type === 'StringLiteral' && sep.value !== '' && !has(1))
+				if (
+					sep?.type === 'StringLiteral' &&
+					sep.value !== '' &&
+					!has(1) &&
+					(!this.x.ctx.handwritten || this.hasText((e.callee as B.MemberExpression).object))
+				)
 					return atom(`Split(${str}, ${a(0)})`);
 				return atom(
 					`${this.support.call('StrSplit')}(${[str, ...args.map((_, i) => a(i))].join(', ')})`,

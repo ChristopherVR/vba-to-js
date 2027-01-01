@@ -125,9 +125,9 @@ export function desugar(
 	enumObjects(project);
 	enumNames(project);
 	globals(project);
+	libraryValues(project);
 	sameValues(project);
 	notNumbers(project);
-	libraryValues(project);
 	libraryMethods(project);
 	dateMethods(project);
 	filledPlaces(project);

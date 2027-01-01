@@ -2,6 +2,7 @@
 // (desugar/formatters.ts). With a constant locale and constant options the text does not depend on
 // the machine; without a locale it follows the settings of Windows, as TypeScript follows its own.
 import type * as B from '@babel/types';
+import { plain } from '../array-changes';
 import type { Formatting } from '../desugar/formatters';
 import type { ExpressionWriter } from '../expressions';
 import { atom, stringOut, type Out } from '../syntax';
@@ -11,7 +12,8 @@ import { isNumber } from './numbers';
 
 const METHODS = /^toLocale(?:Date|Time)?String$/;
 /** Options that only the text of a number has. */
-const DIGITS = /^(?:m(?:in|ax)imum(?:Integer|Fraction|Significant)Digits|style|useGrouping|currency)$/;
+const DIGITS =
+	/^(?:m(?:in|ax)imum(?:Integer|Fraction|Significant)Digits|style|useGrouping|currency)$/;
 const REFUSED =
 	'needs a constant locale and constant options that say the same for every value (no unit, currency name, compact or scientific notation, other digits, time zone or era): build the text with Format';
 
@@ -73,6 +75,13 @@ export class LocaleTexts {
 		if (type && isNumber(type.name)) return method === 'toLocaleString' ? 'number' : null;
 		if (type?.object) return null;
 		if (method !== 'toLocaleString') return 'date';
+		let said: B.Node = (e.callee as B.MemberExpression).object;
+		while (said.type === 'ParenthesizedExpression') said = said.expression;
+		if (said.type === 'TSAsExpression' && said.typeAnnotation.type === 'TSNumberKeyword')
+			return 'number';
+		// (`xs[0]!` of a list of numbers.)
+		const item = this.x.ctx.program.statics.of(plain(said));
+		if (item && !item.list && !item.array && !item.object && isNumber(item.name)) return 'number';
 		// `string | number`, told apart by a `typeof`: only a number has digits to choose.
 		const value = (e.callee as B.MemberExpression).object;
 		const isDigits = (n: B.Node): boolean =>

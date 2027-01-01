@@ -67,7 +67,6 @@
 ' warning substitute 117:14 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
 ' warning substitute 118:12 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 118:12 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
-' warning substitute 118:12 Nothing says what this value is: its members are looked up by name when the program runs, as items of a Dictionary (an object literal) or members of an object of a class (reported at its first use in the module)
 ' warning substitute 122:3 filter is a loop over the array, with the callback written in place
 ' warning substitute 123:3 map is a loop over the array, with the callback written in place
 ' warning substitute 123:19 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
@@ -422,7 +421,7 @@ Public Sub values()
     Debug.Print TsSupport.ShowText(TsSupport.OrUndefined(a.nextValue)) & " " & TsSupport.ShowText(a.prev) & " " & TsSupport.ToText(value) & " " & TsSupport.ShowText(TsSupport.OrUndefined(a.parent)) & " " & TsSupport.ShowText(b)
     Debug.Print TsSupport.ShowText(TsSupport.OrUndefined(find(1))) & " " & TsSupport.ShowText(TsSupport.OrUndefined(find(2))) & " " & TsSupport.ShowText(Array(TsSupport.OrUndefined(find(2)), TsSupport.OrUndefined(find(1)))) & " " & TsSupport.ShowText(TsSupport.NewObject("u", TsSupport.OrUndefined(find(2)))) & " " & TsSupport.JsonText(TsSupport.NewObject("u", TsSupport.OrUndefined(find(2)), "v", a.prev)) & " " & CStr(TsSupport.ToText(TsSupport.OrUndefined(find(3))))
     Dim subject3 As Variant
-    Dim value4 As Variant
+    Dim value4 As Object
     Dim subject2 As Object
     Dim value3 As Object
     Dim subject As Object
@@ -443,7 +442,7 @@ Public Sub values()
     If TsSupport.IsNullish(subject3) Then
         Set value4 = Nothing
     Else
-        TsSupport.LetAny value4, subject3
+        Set value4 = TsSupport.ObjectOf(subject3)
     End If
     Debug.Print nameOf(find(2)) & " " & nameOf(find(1)) & " " & TsSupport.ShowText(value2) & " " & value3("name") & " " & TsSupport.ShowText(value4) & " " & TsSupport.ShowText(a.first(Array()))
     Dim r As Object
@@ -479,17 +478,17 @@ Public Sub values()
     Dim part4 As Variant
     TsSupport.LetAny part4, TsSupport.DictGet(byId, 1)
     If Not TsSupport.IsNullish(part4) Then
-        TsSupport.LetAny value8, TsSupport.GetMember(part4, "name")
+        value8 = part4("name")
     End If
-    TsSupport.LetAny subject4, value8
+    subject4 = value8
     If TsSupport.IsNullish(subject4) Then
         value7 = 0
     Else
-        TsSupport.LetAny value7, subject4
+        value7 = subject4
     End If
     Dim n
     TsSupport.LetAny n, value7
-    Debug.Print TsSupport.ShowText(n)
+    Debug.Print TsSupport.ToText(n)
     Dim pair
     pair = Array(TsSupport.OrUndefined(find(1)), TsSupport.OrUndefined(find(9)))
     Dim mapped As Variant
@@ -990,14 +989,6 @@ Public Function IsRecord(ByVal value As Object) As Boolean
     IsRecord = TypeName(value) = "Dictionary" Or TypeName(value) Like "TsProxy*"
 End Function
 
-' The name that a member of a class has in VBA, where Visual Basic refuses the one of TypeScript.
-Private Function OwnName(ByVal name As String) As String
-    Select Case name
-        Case "next": OwnName = "nextValue"
-        Case Else: OwnName = name
-    End Select
-End Function
-
 ' An object as a variable for objects takes it: Nothing for undefined or null.
 Public Function ObjectOf(ByVal value As Variant) As Object
     If IsObject(value) Then Set ObjectOf = value
@@ -1010,48 +1001,6 @@ Public Function OrUndefined(ByVal value As Variant) As Variant
     ElseIf Not value Is Nothing Then
         Set OrUndefined = value
     End If
-End Function
-
-' A member of an object of a class: Empty where the class has none of that name.
-Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Variant
-    Dim number As Long
-    Dim source As String
-    Dim text As String
-    On Error Resume Next
-    Select Case name
-        Case "name": LetAny ReadProperty, value.name
-        Case Else
-            LetAny ReadProperty, CallByName(value, name, VbGet)
-    End Select
-    number = Err.Number
-    source = Err.Source
-    text = Err.Description
-    On Error GoTo 0
-    If number <> 0 And number <> 438 Then Err.Raise number, source, text
-End Function
-
-' value.name where the kind of the value is not known: Empty for a key that is not there.
-Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Variant
-    Dim out As Variant
-    If IsObject(value) Then
-        If value Is Nothing Then Err.Raise 91
-        If IsRecord(value) Then
-            If name = "size" And Not value.Exists(name) Then out = value.Count Else LetAny out, DictGet(value, name)
-        Else
-            LetAny out, ReadProperty(value, OwnName(name))
-        End If
-    ElseIf IsEmpty(value) Or IsNull(value) Then
-        Err.Raise 91
-    ElseIf name = "length" Then
-        If IsArray(value) Then out = ArrayLength(value) Else If VarType(value) = vbString Then out = Len(value)
-    ElseIf Len(name) > 0 And Not name Like "*[!0-9]*" Then
-        If IsArray(value) Then
-            If CDbl(name) < ArrayLength(value) Then LetAny out, value(LBound(value) + name)
-        ElseIf VarType(value) = vbString Then
-            If CDbl(name) < Len(value) Then out = Mid$(value, name + 1, 1)
-        End If
-    End If
-    If IsObject(out) Then Set GetMember = out Else GetMember = out
 End Function
 
 ' The number of items of an array (0 for one without bounds yet).

@@ -259,7 +259,7 @@ End Function
 Private Function range(ByVal r As String) As Variant
     If Not SheetParser.initialised Then SheetParser.Initialise
     Dim parts As Variant
-    parts = Split(r, ":")
+    parts = TsSupport.StrSplit(r, ":")
     Dim a As Variant
     a = parts(0)
     Dim b As Variant
@@ -963,6 +963,33 @@ Public Function StrIndexOf(ByVal s As String, ByVal t As String, Optional ByVal 
     Else
         StrIndexOf = InStr(offset + 1, s, t, vbBinaryCompare) - 1
     End If
+End Function
+
+' A string split at a separator (s.split(sep)); an empty separator gives each character,
+' and an empty string one item, where Split gives none.
+Public Function StrSplit(ByVal s As String, Optional ByVal sep As Variant, Optional ByVal limit As Variant) As Variant
+    Dim out As Variant, i As Long
+    If IsMissing(sep) Then
+        out = Array(s)
+    ElseIf Len(sep) = 0 Then
+        out = Array()
+        If Len(s) > 0 Then
+            ReDim out(0 To Len(s) - 1)
+            For i = 1 To Len(s)
+                out(i - 1) = Mid$(s, i, 1)
+            Next
+        End If
+    ElseIf Len(s) = 0 Then
+        out = Array("")
+    Else
+        out = Split(s, sep)
+    End If
+    If Not IsMissing(limit) Then
+        If UBound(out) - LBound(out) + 1 > limit Then
+            If limit <= 0 Then out = Array() Else ReDim Preserve out(LBound(out) To LBound(out) + limit - 1)
+        End If
+    End If
+    StrSplit = out
 End Function
 
 ' Whether a string holds another, or an array holds a value (x.includes(v)).

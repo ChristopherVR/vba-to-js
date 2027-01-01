@@ -290,7 +290,9 @@ export class ExpressionWriter {
 			this.ctx.handwritten &&
 			/^(?:Optional)?CallExpression$/.test(bare(e).type) &&
 			/^(?:.*\.)?(?:[A-Za-z_]\w*|\[\w+\])$/s.test(text) &&
-			!this.proc.isLocal(text)
+			!this.proc.isLocal(text) &&
+			// (`m.set(1, 2)` is the parameter m.)
+			this.proc.lookup(text)?.vbaName !== text
 		);
 	}
 

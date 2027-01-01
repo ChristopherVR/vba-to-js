@@ -203,7 +203,12 @@ export class Consumers {
 				? callee.property.name
 				: '';
 		if (n.type === 'NewExpression' || name === 'from' || name === 'fromEntries') {
-			n.arguments[0] = this.list(file, first as B.Expression, kind);
+			// (`new Set(undefined)` is an empty one.)
+			const some =
+				n.type === 'NewExpression' && kind.is === 'maybe' && this.isLazy(kind)
+					? expression('$all ?? []', { all: first as B.Expression })
+					: (first as B.Expression);
+			n.arguments[0] = this.list(file, some, kind);
 			return null;
 		}
 		const object = (callee as B.MemberExpression).object as B.Expression;

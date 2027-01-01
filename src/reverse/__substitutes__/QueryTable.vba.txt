@@ -38,8 +38,6 @@
 ' warning substitute 46:6 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 48:28 map is a loop over the array, with the callback written in place
 ' warning substitute 48:50 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
-' warning substitute 48:28 map is a loop over the array, with the callback written in place
-' warning substitute 48:50 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
 ' warning substitute 46:44 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 54:18 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
 ' warning substitute 57:18 An array literal with spread items is TsSupport.ArrayConcat of its parts
@@ -54,8 +52,6 @@
 ' warning substitute 80:12 Destructuring is a temporary and one assignment per part
 ' warning substitute 88:10 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 88:17 map is a loop over the array, with the callback written in place
-' warning substitute 88:50 map is a loop over the array, with the callback written in place
-' warning substitute 88:70 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 88:50 map is a loop over the array, with the callback written in place
 ' warning substitute 88:70 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 16:17 A regular expression is a VBScript.RegExp object (Windows only) (reported at its first use in the module)
@@ -203,7 +199,6 @@ Public Function join(ByRef other As Variant, ByVal left As String, ByVal right A
         For i2 = LBound(value) To UBound(value)
             Dim r2 As Object
             Set r2 = value(i2)
-            Dim items4 As Variant
             Dim items3 As Variant
             items3 = TsSupport.EntriesInOrder(r2)
             Dim mapped3 As Variant
@@ -214,16 +209,7 @@ Public Function join(ByRef other As Variant, ByVal left As String, ByVal right A
                 TsSupport.LetAny result3, TsSupport.MakeFunction(New QueryFn, 6, env, Me).Apply(items3(i3), i3 - LBound(items3))
                 If IsObject(result3) Then Set mapped3(i3 - LBound(items3)) = result3 Else mapped3(i3 - LBound(items3)) = result3
             Next
-            items4 = TsSupport.EntriesInOrder(r2)
-            Dim mapped4 As Variant
-            Dim result4 As Variant
-            Dim i4 As Long
-            mapped4 = TsSupport.NewArray(TsSupport.ArrayLength(items4))
-            For i4 = LBound(items4) To UBound(items4)
-                TsSupport.LetAny result4, TsSupport.MakeFunction(New QueryFn, 6, env, Me).Apply(items4(i4), i4 - LBound(items4))
-                If IsObject(result4) Then Set mapped4(i4 - LBound(items4)) = result4 Else mapped4(i4 - LBound(items4)) = result4
-            Next
-            Set result2 = TsSupport.MergeObjects(l, TsSupport.FromEntries(mapped4), TsSupport.NewObject())
+            Set result2 = TsSupport.MergeObjects(l, TsSupport.FromEntries(mapped3), TsSupport.NewObject())
             Set mapped2(i2 - LBound(value)) = result2
         Next
         result = mapped2
@@ -349,9 +335,6 @@ Returned:
         mapped = TsSupport.NewArray(TsSupport.ArrayLength(rs))
         For i5 = LBound(rs) To UBound(rs)
             Set r = rs(i5)
-            Dim mapped3 As Variant
-            Dim result6 As Variant
-            Dim i7 As Long
             Dim mapped2 As Variant
             Dim result5 As Variant
             Dim i6 As Long
@@ -370,21 +353,7 @@ Returned:
                 result5 = Array(c, value)
                 mapped2(i6 - LBound(colsValue2)) = result5
             Next
-            mapped3 = TsSupport.NewArray(TsSupport.ArrayLength(colsValue2))
-            For i7 = LBound(colsValue2) To UBound(colsValue2)
-                c = colsValue2(i7)
-                Dim subject2 As Variant
-                Dim value2 As Variant
-                TsSupport.LetAny subject2, TsSupport.DictGet(r, c)
-                If TsSupport.IsNullish(subject2) Then
-                    Set value2 = Nothing
-                Else
-                    TsSupport.LetAny value2, subject2
-                End If
-                result6 = Array(c, value2)
-                mapped3(i7 - LBound(colsValue2)) = result6
-            Next
-            Set result4 = TsSupport.FromEntries(mapped3)
+            Set result4 = TsSupport.FromEntries(mapped2)
             Set mapped(i5 - LBound(rs)) = result4
         Next
         choice = mapped

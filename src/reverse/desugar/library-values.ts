@@ -17,7 +17,7 @@ const ONE: Readonly<Record<string, ReadonlySet<string>>> = {
 	),
 	Number: words('isInteger isNaN isFinite isSafeInteger parseFloat'),
 	Array: words('isArray'),
-	Object: words('keys values entries'),
+	Object: words('keys values entries fromEntries freeze'),
 	JSON: words('stringify parse'),
 	String: words('fromCharCode'),
 };
@@ -26,6 +26,7 @@ const TWO: Readonly<Record<string, ReadonlySet<string>>> = {
 	'': words('parseInt'),
 	Math: words('pow atan2'),
 	Number: words('parseInt'),
+	Object: words('is'),
 };
 const ANY: Readonly<Record<string, ReadonlySet<string>>> = {
 	Math: words('max min'),

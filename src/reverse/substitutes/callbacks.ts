@@ -23,6 +23,13 @@ interface Method {
 	readonly keys?: B.Expression | undefined;
 }
 
+/** `list.forEach(...)`, which gives nothing. */
+const isForEach = ({ callee: c }: B.CallExpression): boolean =>
+	c.type === 'MemberExpression' &&
+	!c.computed &&
+	c.property.type === 'Identifier' &&
+	c.property.name === 'forEach';
+
 export class CallbackWriter {
 	constructor(private readonly x: ExpressionWriter) {}
 
@@ -52,20 +59,33 @@ export class CallbackWriter {
 		if (name === 'forEach' && this.x.types.isUnknown(c.object)) {
 			const { unknown } = this.x.sub;
 			const hasKey = !isFunction(fn as B.Node) || (fn as B.Function).params.length > 1;
-			const keys = hasKey ? this.x.alias(unknown.places(c.object), listType(VARIANT)) : undefined;
-			const subject = this.x.alias(unknown.values(c.object), listType(VARIANT));
+			const from = hasKey ? this.held(c.object) : c.object;
+			const keys = hasKey ? this.x.alias(unknown.places(from), listType(VARIANT)) : undefined;
+			const subject = this.x.alias(unknown.values(from), listType(VARIANT));
 			return { name, subject, fn: fn as B.Node, keys };
 		}
 		return { name, subject: c.object, fn: fn as B.Node };
+	}
+
+	/** The function of `Array.from(source, fn)`. */
+	private mappedFrom(e: B.CallExpression): B.Node | null {
+		const { callee: c } = e;
+		const [source, fn] = e.arguments;
+		if (c.type !== 'MemberExpression' || c.computed || c.property.type !== 'Identifier')
+			return null;
+		if (c.property.name !== 'from' || !isGlobalArray(c.object, this.x)) return null;
+		return source && fn && source.type !== 'SpreadElement' && fn.type !== 'SpreadElement'
+			? fn
+			: null;
 	}
 
 	/** `Array.from(source, fn)`: the source as an array, mapped with `fn`. */
 	private arrayFrom(
 		e: B.CallExpression,
 	): { name: string; subject: B.Expression; fn: B.Node } | null {
-		const [source, fn] = e.arguments;
-		if (!source || !fn || source.type === 'SpreadElement' || fn.type === 'SpreadElement')
-			return null;
+		const [source] = e.arguments;
+		const fn = this.mappedFrom(e);
+		if (!fn) return null;
 		const array = this.x.sub.library.arrayFrom(source as B.Expression);
 		if (!array) return null;
 		return { name: 'map', subject: this.x.alias(array.text, listType(VARIANT)), fn };
@@ -85,7 +105,10 @@ export class CallbackWriter {
 	}
 
 	resultType(e: B.CallExpression): VbaType | null {
-		const m = this.method(e);
+		// (`method` writes the source of `Array.from`, and what it needs ahead of the statement.)
+		const from = this.mappedFrom(e);
+		if (from) return listType(this.gives(from, VARIANT));
+		const m = isForEach(e) ? null : this.method(e);
 		if (!m) return null;
 		const t = this.x.kindOf(m.subject);
 		switch (m.name) {
@@ -169,6 +192,15 @@ export class CallbackWriter {
 			out = this.loop(m.name, array, callback, init, value, keys);
 		});
 		return out;
+	}
+
+	/** A value of no known type that is read twice: a variable, unless it is one. */
+	private held(e: B.Expression): B.Expression {
+		const text = this.x.text(e);
+		if (this.x.isVariable(e, text)) return e;
+		const t = this.x.temp('items', VARIANT);
+		this.st.emit(`${this.support.call('LetAny')} ${t}, ${text}`);
+		return this.x.alias(t, VARIANT);
 	}
 
 	/** The array as a variable it can be read from (a temporary unless it is one). */

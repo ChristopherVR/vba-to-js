@@ -27,6 +27,7 @@
 ' warning substitute 88:14 An array literal with spread items is TsSupport.ArrayConcat of its parts
 ' warning substitute 93:8 Destructuring is a temporary and one assignment per part
 ' warning substitute 94:56 A Set is a Scripting.Dictionary whose keys are its values (Windows only)
+' warning substitute 1:1 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 78:19 Remainder uses Double arithmetic. A zero divisor raises a VBA error
 ' warning substitute 62:1 A VBA class is a module of its own: FibSteps is written as a class module beside this one
 ' warning substitute 41:18 A VBA class is a module of its own: GeneratorSteps5 is written as a class module beside this one
@@ -140,9 +141,17 @@ Public Sub main()
     Dim rest As Variant
     rest = TsSupport.ArraySlice(parts, 2)
     Dim kept2 As Double
+    Dim subject As Seq
+    Dim value2 As Variant
     Dim kept As Variant
     TsSupport.LetAny kept, TsSupport.MaxOf(listOf(stepsOf(Seq_of(3, 9, 4))))
-    kept2 = TsSupport.NewSet(listOf(stepsOf(Seq_of(1, 1, 2)))).Count
+    Set subject = Seq_of(1, 1, 2)
+    If TsSupport.IsNullish(subject) Then
+        value2 = Array()
+    Else
+        Set value2 = subject
+    End If
+    kept2 = TsSupport.NewSet(listOf(stepsOf(value2))).Count
     Debug.Print TsSupport.ShowText(x) & " " & TsSupport.ShowText(y) & " " & TsSupport.ShowText(rest) & " " & TsSupport.ShowText(kept) & " " & CStr(kept2)
 End Sub
 
@@ -1412,7 +1421,8 @@ Public Function StrLetters(ByVal s As String) As Variant
     StrLetters = out
 End Function
 
-' A string split at a separator (s.split(sep)); an empty separator gives each character.
+' A string split at a separator (s.split(sep)); an empty separator gives each character,
+' and an empty string one item, where Split gives none.
 Public Function StrSplit(ByVal s As String, Optional ByVal sep As Variant, Optional ByVal limit As Variant) As Variant
     Dim out As Variant, i As Long
     If IsMissing(sep) Then
@@ -1425,6 +1435,8 @@ Public Function StrSplit(ByVal s As String, Optional ByVal sep As Variant, Optio
                 out(i - 1) = Mid$(s, i, 1)
             Next
         End If
+    ElseIf Len(s) = 0 Then
+        out = Array("")
     Else
         out = Split(s, sep)
     End If

@@ -78,6 +78,11 @@ export function initialType(
 				e?.type === 'SpreadElement' ? iteratedOf(read(e.argument)) : inside(e),
 			);
 			const pairs = pairsOf(v, inside);
+			// `[row.name, row]`: a key and what it stands for.
+			const [key, value] = items;
+			if (items.length === 2 && v.elements.every((e) => e && e.type !== 'SpreadElement'))
+				if (!pairs && !isStructured(key) && isStructured(value))
+					return tupleType([key ?? null, value]);
 			const item = pairs ?? (items.length ? items.reduce(joinTypes) : null);
 			return listType(item && (item.object || item.list) ? item : VARIANT);
 		}
@@ -89,7 +94,9 @@ export function initialType(
 					e?.type === 'SpreadElement' ? null : inside(e),
 				);
 				const item = items.length ? items.reduce(joinTypes) : null;
-				if (item && !pairsOf(v.expression, inside)) return listType(item);
+				const isList = v.expression.elements.every((e) => e && e.type !== 'SpreadElement');
+				if (item && !pairsOf(v.expression, inside))
+					return isList && items.some(isStructured) ? tupleType(items) : listType(item);
 			}
 			const said = types && !isFixed && types.typeOf(v.typeAnnotation);
 			return said ? heldArray(said) : read(v.expression);

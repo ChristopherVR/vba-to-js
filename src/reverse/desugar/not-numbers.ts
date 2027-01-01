@@ -55,6 +55,10 @@ class NotNumbers {
 			case 'CallExpression':
 				if (this.isAsking(n)) this.mark(n.arguments[0], true);
 				else if (this.flow.isGlobal(n.callee, 'Boolean')) this.mark(n.arguments[0], false);
+				else this.ofMatch(n);
+				return;
+			case 'OptionalCallExpression':
+				this.ofMatch(n);
 				return;
 			case 'BinaryExpression':
 				if (/^(?:[<>]=?|[!=]==?)$/.test(n.operator)) this.compared(n);
@@ -71,6 +75,25 @@ class NotNumbers {
 			case 'ConditionalExpression':
 				this.mark(n.test, false);
 		}
+	}
+
+	/**
+	 * `const [, y, m] = /^(\d+)-(\d+)$/.exec(s)!.map(Number)`: the first item is all of the text,
+	 * which is no number, and the program passes over it.
+	 */
+	private ofMatch(n: B.CallExpression | B.OptionalCallExpression): void {
+		const c = n.callee;
+		if (c.type !== 'MemberExpression' && c.type !== 'OptionalMemberExpression') return;
+		const f = n.arguments[0];
+		if (nameOf(c.property, c.computed) !== 'map' || !f || !isFunction(f)) return;
+		const item = f.params[0];
+		if (item?.type !== 'Identifier' || !this.flow.isMatch(c.object)) return;
+		const reads = find(f.body, (x): x is B.CallExpression | B.UnaryExpression => {
+			const of = x.type === 'UnaryExpression' ? x.argument : (x as B.CallExpression).arguments?.[0];
+			return of?.type === 'Identifier' && of.name === item.name && this.reads.how(x) !== null;
+		});
+		for (const x of reads) this.mark(x, true);
+		if (reads.length) this.giveBack(f);
 	}
 
 	/** `x === Infinity`, and `x !== x`, which only NaN is. */

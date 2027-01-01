@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.251](./0.1.251) | 2027-01-01 | Chained `add`/`set` keep every entry, arguments run once, empty texts split            |
 | [0.1.250](./0.1.250) | 2027-01-01 | Callbacks that change a list, lists inside Maps, void arrows, objects that fit         |
 | [0.1.249](./0.1.249) | 2027-01-01 | Keys on interface properties, Static variables, Nothing in Variants, arrays returned.  |
 | [0.1.248](./0.1.248) | 2027-01-01 | Lists changed in callbacks, results of stored functions, methods beside a spread.      |
