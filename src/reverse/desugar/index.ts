@@ -88,6 +88,7 @@ import { tupleSpreads } from './tuple-spreads';
 import { typedArrays } from './typed-arrays';
 import { typeParameters } from './type-parameters';
 import { objectCopies } from './object-copies';
+import { copiedObjects } from './copied-objects';
 import { libraryTypes } from './type-names';
 import { emptyResults, voidValues } from './void-values';
 import type { NameAllocator } from '../names-alloc';
@@ -206,6 +207,7 @@ export function desugar(
 	accessorObjects(project);
 	interfaceBases(project);
 	localClasses(project);
+	copiedObjects(project);
 	plainCatches(project);
 	const errors = new ErrorObjects(project);
 	const errorClass = errors.apply();

@@ -289,6 +289,51 @@ Public Function UriEncode(ByVal text As String, ByVal kept As String) As String
 	Next
 End Function`,
 	),
+	ToBase64: P(
+		[],
+		`' btoa(text): three characters, each a byte, as four of the 64.
+Public Function ToBase64(ByVal text As String) As String
+	Const SIGNS As String = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+	Dim i As Long, k As Long, code As Long, bits As Long
+	For i = 1 To Len(text) Step 3
+		bits = 0
+		For k = 0 To 2
+			code = 0
+			If i + k <= Len(text) Then code = AscW(Mid$(text, i + k, 1)) And &HFFFF&
+			If code > 255 Then Err.Raise 5, , "The text has characters that btoa cannot write"
+			bits = bits * 256 + code
+		Next
+		ToBase64 = ToBase64 & Mid$(SIGNS, bits \\ 262144 + 1, 1) & Mid$(SIGNS, (bits \\ 4096 And 63) + 1, 1)
+		If i + 1 <= Len(text) Then ToBase64 = ToBase64 & Mid$(SIGNS, (bits \\ 64 And 63) + 1, 1) Else ToBase64 = ToBase64 & "="
+		If i + 2 <= Len(text) Then ToBase64 = ToBase64 & Mid$(SIGNS, (bits And 63) + 1, 1) Else ToBase64 = ToBase64 & "="
+	Next
+End Function`,
+	),
+	FromBase64: P(
+		[],
+		`' atob(text): the characters of a text in base64, each a byte.
+Public Function FromBase64(ByVal text As String) As String
+	Const SIGNS As String = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+	Dim i As Long, at As Long, bits As Long, held As Long
+	text = Replace(Replace(Replace(Replace(text, " ", ""), vbTab, ""), vbCr, ""), vbLf, "")
+	If Len(text) Mod 4 = 0 Then
+		If Right$(text, 2) = "==" Then text = Left$(text, Len(text) - 2)
+		If Right$(text, 1) = "=" Then text = Left$(text, Len(text) - 1)
+	End If
+	If Len(text) Mod 4 = 1 Then Err.Raise 5, , "The text to be decoded is not correctly encoded"
+	For i = 1 To Len(text)
+		at = InStr(1, SIGNS, Mid$(text, i, 1), vbBinaryCompare)
+		If at = 0 Then Err.Raise 5, , "The text to be decoded is not correctly encoded"
+		bits = bits * 64 + at - 1
+		held = held + 6
+		If held >= 8 Then
+			held = held - 8
+			FromBase64 = FromBase64 & ChrW$(bits \\ 2 ^ held)
+			bits = bits And 2 ^ held - 1
+		End If
+	Next
+End Function`,
+	),
 	UriByte: P(
 		[],
 		`' A byte as %XX.

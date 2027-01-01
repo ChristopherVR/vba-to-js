@@ -114,25 +114,25 @@ Public Sub main()
     If IsObject(held) Then
         TsSupport.LetAny result2, TsSupport.CallMember(held, "at", held2)
     Else
-        TsSupport.LetAny result2, TsSupport.AtOf(anyValue(Array(1, 2)), held2)
+        TsSupport.LetAny result2, TsSupport.AtOf(held, held2)
     End If
     TsSupport.LetAny held3, anyValue("xy")
     If IsObject(held3) Then
         TsSupport.LetAny result3, TsSupport.CallMember(held3, "at", 0)
     Else
-        TsSupport.LetAny result3, TsSupport.AtOf(anyValue("xy"), 0)
+        TsSupport.LetAny result3, TsSupport.AtOf(held3, 0)
     End If
     TsSupport.LetAny held4, anyValue(New Grid)
     If IsObject(held4) Then
         TsSupport.LetAny result4, TsSupport.CallMember(held4, "at", 3)
     Else
-        TsSupport.LetAny result4, TsSupport.AtOf(anyValue(New Grid), 3)
+        TsSupport.LetAny result4, TsSupport.AtOf(held4, 3)
     End If
     TsSupport.LetAny held5, anyValue("x")
     If IsObject(held5) Then
         TsSupport.LetAny result5, TsSupport.CallMember(held5, "at", 9)
     Else
-        TsSupport.LetAny result5, TsSupport.AtOf(anyValue("x"), 9)
+        TsSupport.LetAny result5, TsSupport.AtOf(held5, 9)
     End If
     Debug.Print TsSupport.ShowText(result2) & " " & TsSupport.ShowText(result3) & " " & TsSupport.ShowText(result4) & " " & TsSupport.ShowText(result5)
     Dim prices

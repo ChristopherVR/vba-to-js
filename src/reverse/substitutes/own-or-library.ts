@@ -4,7 +4,9 @@
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { atom, type Out } from '../syntax';
-import { isFunction } from '../desugar/rewrite';
+import { plain } from '../array-changes';
+import { nameOf } from '../desugar/name-index';
+import { find, isFunction } from '../desugar/rewrite';
 import { CALLBACK_METHODS, isValued } from './inline-callbacks';
 import { CALLABLE, VARIANT } from '../types';
 
@@ -16,6 +18,18 @@ const LIBRARY = new Set(
 		),
 	),
 );
+
+/** Whether reading an expression again does nothing else. */
+const isQuiet = (e: B.Node): boolean =>
+	!find(e, (n): n is B.Node =>
+		/^(?:Optional)?CallExpression$|^(?:New|Assignment|Update|Await|Yield)Expression$/.test(n.type),
+	).length;
+
+/** `lists.get(key)`: the changed list goes back into the Map. */
+const isGet = (e: B.Node): boolean =>
+	e.type === 'CallExpression' &&
+	e.callee.type === 'MemberExpression' &&
+	nameOf(e.callee.property, e.callee.computed) === 'get';
 
 /** At most this many arguments go through `CallMember`. */
 const ARGUMENTS = 6;
@@ -37,10 +51,7 @@ export class OwnOrLibrary {
 		if (args.some((a) => a.type === 'SpreadElement') || c.object.type === 'Super') return false;
 		// (A function that is written in place of the call is for an array.)
 		if (args.some((a) => isFunction(a)) && !isValued(e)) return false;
-		const has = [...this.x.ctx.program.classes.values()].some(
-			(k) => k.members.get(name.toLowerCase())?.kind === 'method',
-		);
-		return has && this.x.types.isUnknown(c.object);
+		return this.x.ctx.program.keys.hasMethod(name) && this.x.types.isUnknown(c.object);
 	}
 
 	/** The call, written ahead of the statement: its value, or null for one that is not open. */
@@ -52,10 +63,10 @@ export class OwnOrLibrary {
 		const result = wanted ? x.temp('result', VARIANT) : null;
 		x.before(() => {
 			const { st } = x;
-			const [object, ...args] = [e.callee.object, ...(e.arguments as B.Expression[])].map((a) =>
+			const place = this.placeOf(e.callee.object);
+			const [object, ...args] = [place, ...(e.arguments as B.Expression[])].map((a) =>
 				this.held(a),
 			) as [B.Expression, ...B.Expression[]];
-			const place = e.callee.object;
 			const text = x.text(object);
 			const given = x.calls.args(args, undefined, true);
 			const list = `${text}, "${name}"${given ? `, ${given}` : ''}`;
@@ -90,12 +101,33 @@ export class OwnOrLibrary {
 		return atom(result ?? '');
 	}
 
+	/**
+	 * Where the object of the call is, to be read there and stored back: what it takes to get there
+	 * is worked out once (`this.next().list` is the list of one object).
+	 */
+	private placeOf(e: B.Expression): B.Expression {
+		const at = plain(e) as B.Expression;
+		if (at.type === 'Identifier' || at.type === 'ThisExpression' || at.type === 'Super') return at;
+		if (at.type === 'MemberExpression' || isGet(at))
+			return this.x.sub.collections.json.settled(at) as B.Expression;
+		// `(this.list ||= []).push(x)`: the assignment, then the change where it stored.
+		if (at.type === 'AssignmentExpression' && at.left.type !== 'ObjectPattern') {
+			const left = this.placeOf(at.left as B.Expression);
+			const store = left === at.left ? at : ({ ...at, left } as B.AssignmentExpression);
+			for (const line of this.x.sub.expressionStatement(store, store)) this.x.st.emit(line);
+			return left;
+		}
+		return this.held(at);
+	}
+
 	/** A value that is read twice: a variable, unless it is one. */
 	private held(e: B.Expression): B.Expression {
 		const { x } = this;
 		if (/Literal$/.test(e.type)) return e;
 		const text = x.text(e);
-		if (x.isVariable(e, text)) return e;
+		if (x.isVariable(e, text))
+			// (What a call gave is in a variable by now, and the call is not made again.)
+			return isQuiet(e) ? e : x.alias(text, x.kindOf(e));
 		const isFunction = /^(?:Arrow)?Function(?:Expression)?$/.test(e.type);
 		const type = isFunction ? CALLABLE : VARIANT;
 		const t = x.temp('held', type);

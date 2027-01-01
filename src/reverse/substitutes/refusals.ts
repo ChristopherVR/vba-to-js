@@ -110,6 +110,14 @@ export const REFUSED_GLOBALS: Readonly<Record<string, string>> = {
 		'setInterval has a VBA form with a function and at most three arguments for it, and a text to run as code has none: give it a function',
 	fetch:
 		'fetch has a VBA form with an object literal of method, headers and body as its options: what else a request needs has none (use CreateObject("MSXML2.ServerXMLHTTP.6.0"), Windows only)',
+	URL: 'URL has no VBA form: take the address apart with split or a pattern, or write a class for it',
+	URLSearchParams:
+		'URLSearchParams has no VBA form: keep the values in a Map or an object, and use encodeURIComponent for the text',
+	TextEncoder: 'TextEncoder has no VBA form: charCodeAt gives the code of a character',
+	TextDecoder: 'TextDecoder has no VBA form: String.fromCharCode gives the character of a code',
+	AbortController: 'AbortController has no VBA form: VBA waits for what it starts',
+	FormData: 'FormData has no VBA form: write the text of the request itself',
+	Blob: 'Blob has no VBA form: keep the text or an array of bytes',
 	Intl: 'Intl has a VBA form for the format method of a NumberFormat or DateTimeFormat (of a value typed as a number or a Date): use Format with a pattern',
 };
 

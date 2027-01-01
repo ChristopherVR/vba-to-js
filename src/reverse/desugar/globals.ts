@@ -14,7 +14,7 @@ const KNOWN = new Set(
 		'Array BigInt Boolean Date Error Function Infinity Intl JSON Map Math NaN Number Object Promise ' +
 		'Proxy Reflect RegExp Set String Symbol WeakMap WeakRef WeakSet clearInterval clearTimeout ' +
 		'console decodeURIComponent encodeURIComponent eval fetch isFinite isNaN parseFloat parseInt ' +
-		'queueMicrotask setInterval setTimeout undefined'
+		'atob btoa queueMicrotask setInterval setTimeout undefined'
 	).split(' '),
 );
 

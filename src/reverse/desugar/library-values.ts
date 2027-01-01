@@ -12,7 +12,7 @@ const words = (text: string): ReadonlySet<string> => new Set(text.split(' '));
 /** Functions of one argument, by the object they are members of. */
 const ONE: Readonly<Record<string, ReadonlySet<string>>> = {
 	'': words(
-		'Number String Boolean BigInt isNaN isFinite parseFloat encodeURIComponent decodeURIComponent encodeURI decodeURI',
+		'Number String Boolean BigInt isNaN isFinite parseFloat encodeURIComponent decodeURIComponent encodeURI decodeURI btoa atob',
 	),
 	Math: words(
 		'abs acos asin atan cbrt ceil cos exp expm1 floor log log10 log1p log2 round sign sin sqrt tan trunc',

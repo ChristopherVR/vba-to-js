@@ -3,11 +3,15 @@
 // the parameter that it goes to has, or the one the method gives. A function that is given back or
 // held in an object (`() => handlers.delete(run)`) says so too, unless its place says it gives nothing.
 import type * as B from '@babel/types';
+import { plain } from '../array-changes';
 import { isStatementLike, visitAll } from '../function-shape';
 import { changes, isArrayType } from '../value-functions';
 import type { Project } from './files';
+import { membersOf } from './library-methods';
 import { NameIndex } from './name-index';
+import { Receivers } from './receivers';
 import { find, isFunction } from './rewrite';
+import { keyword } from './support-call';
 
 const RESULTS: Readonly<Record<string, B.TSType['type']>> = {
 	push: 'TSNumberKeyword',
@@ -59,12 +63,25 @@ function informed(fn: B.Node | null | undefined, type: B.TSFunctionType | null):
 	});
 }
 
+/** What tells whether an object of the program has the method itself, by project. */
+const owners = new WeakMap<Project, { names: Set<string>; receivers: Receivers | null }>();
+
+/** Whether a method may be one of an object of the program: it gives what that one gives. */
+function isMaybeOwn(project: Project, { object }: B.MemberExpression, name: string): boolean {
+	const known = owners.get(project) ?? { names: membersOf(project), receivers: null };
+	owners.set(project, known);
+	if (!known.names.has(name)) return false;
+	known.receivers ??= new Receivers(project, true);
+	return known.receivers.of(plain(object)) !== 'other';
+}
+
 /** The type that the method an arrow calls gives. */
-function ownResult(fn: B.ArrowFunctionExpression): B.TSType | null {
+function ownResult(fn: B.ArrowFunctionExpression, project: Project): B.TSType | null {
 	const { callee } = fn.body as B.CallExpression;
 	if (callee.type !== 'MemberExpression' || callee.property.type !== 'Identifier') return null;
 	const { name } = callee.property;
 	const type = Object.hasOwn(RESULTS, name) ? RESULTS[name] : undefined;
+	if (type && isMaybeOwn(project, callee, name)) return keyword('Any');
 	return type ? ({ type } as B.TSType) : null;
 }
 
@@ -85,7 +102,7 @@ function keptResult(fn: B.Node, type: B.TSType | null, project: Project): void {
 	if (!isQuiet(fn)) return;
 	const own = type && typeNamed(type, project);
 	if (own) return informed(fn, own);
-	const result = ownResult(fn);
+	const result = ownResult(fn, project);
 	if (result) says(fn, result);
 }
 
@@ -135,7 +152,7 @@ export function arrowResults(project: Project): void {
 			if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier') {
 				informed(n.init, functionType(n.id, project));
 				if (!isQuiet(n.init) || !used.has(n.id.name)) return;
-				const result = ownResult(n.init);
+				const result = ownResult(n.init, project);
 				if (result) says(n.init, result);
 			} else if (n.type === 'CallExpression') handedResults(n, dropped.has(n), project, index);
 		});

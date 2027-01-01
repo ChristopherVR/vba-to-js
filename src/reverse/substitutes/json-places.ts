@@ -241,7 +241,18 @@ export class JsonPlaces {
 		const at = this.at(e);
 		if (!isMember(at) || e.callee.type !== 'MemberExpression') {
 			const t = this.x.kindOf(e);
-			return t?.dict || this.x.classOf(e) ? this.held(e) : place;
+			// (`m.get(k)` of what may be a Map: the changed list goes back to it.)
+			const { callee: c } = e;
+			const isGet =
+				c.type === 'MemberExpression' && !c.computed && (c.property as B.Identifier).name === 'get';
+			if (isGet && e.arguments.length === 1 && this.x.types.isUnknown(c.object)) {
+				const object = this.settled(c.object) as B.Expression;
+				const key = this.held(e.arguments[0] as B.Expression);
+				if (object === c.object && key === e.arguments[0]) return place;
+				return { ...e, callee: { ...c, object }, arguments: [key] } as B.CallExpression;
+			}
+			const isObject = !!t?.dict || !!this.x.classOf(e) || this.x.types.isUnknown(e);
+			return isObject ? this.held(e) : place;
 		}
 		const object = this.settled(at.object) as B.Expression;
 		const key = this.held(at.property as B.Expression);

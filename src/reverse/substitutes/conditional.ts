@@ -49,6 +49,11 @@ function isSafe(e: B.Node, x: ExpressionWriter): boolean {
 			}
 			if (/^[/%]$/.test(e.operator) && !(e.right.type === 'NumericLiteral' && e.right.value))
 				return false;
+			if (e.operator === 'in') {
+				// (`o && 'key' in o`: where there may be no object, nothing can be asked of it.)
+				const t = x.kindOf(e.right);
+				if (!t || t.name === 'Variant' || t.nul || t.undef || t.missing) return false;
+			}
 			return e.left.type !== 'PrivateName' && safe(e.left) && safe(e.right);
 		case 'LogicalExpression':
 			return safe(e.left) && safe(e.right);

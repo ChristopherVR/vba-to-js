@@ -226,7 +226,9 @@ export function placeType(project: Project, o: B.Node, around: Around): B.TSType
 	const own = said(project, o, around);
 	if (own) return own;
 	const t = given(project, o, around);
-	return t && (methodNames(project, t) || isTable(through(project, t))) ? t : null;
+	// (What `Partial<T>` takes may lack a method, so it is no object of a class.)
+	const isPart = typeName(t) === 'Partial';
+	return t && (isPart || methodNames(project, t) || isTable(through(project, t))) ? t : null;
 }
 
 /** `Record<string, Handler>` and `{ [name: string]: Handler }`: what is read by a name worked out. */

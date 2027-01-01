@@ -60,6 +60,10 @@ const FUNCTIONS: Readonly<Record<string, (args: Args) => B.Node | null>> = {
 	encodeURI: ([text]) => encoded(text, "-_.!~*'();/?:@&=+$,#"),
 	decodeURIComponent: ([text]) => (text ? support('UriDecode', [text], keyword('String')) : null),
 	decodeURI: ([text]) => (text ? support('UriDecode', [text], keyword('String')) : null),
+	btoa: ([text]) =>
+		text ? support('ToBase64', [call(id('String'), [text])], keyword('String')) : null,
+	atob: ([text]) =>
+		text ? support('FromBase64', [call(id('String'), [text])], keyword('String')) : null,
 	Array: (args) => ({ type: 'NewExpression', callee: id('Array'), arguments: args }) as B.Node,
 };
 

@@ -5,7 +5,7 @@ const words = (s: string): ReadonlySet<string> => new Set(s.split(/\s+/).filter(
 
 export const PURE_GLOBALS = words(`
 	parseInt parseFloat Number String Boolean isNaN isFinite Symbol BigInt Array Object Date RegExp Error
-	encodeURIComponent decodeURIComponent encodeURI decodeURI structuredClone`);
+	encodeURIComponent decodeURIComponent encodeURI decodeURI structuredClone btoa atob`);
 
 /** Procedures of the support module that a desugaring pass calls and that only read. */
 export const PURE_SUPPORT = /^ support (?:Symbol\w+|New\w*Error|IsPromise|Reflect(?:Get|Has)\w*)$/;

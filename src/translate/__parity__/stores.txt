@@ -7555,3 +7555,236 @@ ann 19.745  3
 bob 50.255  1 
  9 No account zed
  2  50.255 
+=== parse_json
+--- M standard
+Option Explicit
+Private p As Long, src As String
+Private Sub Skip()
+    Do While p <= Len(src)
+        Select Case Mid$(src, p, 1)
+            Case " ", vbTab, vbCr, vbLf: p = p + 1
+            Case Else: Exit Do
+        End Select
+    Loop
+End Sub
+Private Function Parse() As Variant
+    Dim c As String, d As Object, l As Collection, k As String, st As Long
+    Skip
+    c = Mid$(src, p, 1)
+    Select Case c
+        Case "{"
+            Set d = CreateObject("Scripting.Dictionary")
+            p = p + 1: Skip
+            If Mid$(src, p, 1) = "}" Then p = p + 1: Set Parse = d: Exit Function
+            Do
+                Call Skip: k = Str1(): Skip
+                If Mid$(src, p, 1) <> ":" Then Err.Raise 10001, "Parse", "Expected : at " & p
+                p = p + 1
+                If IsObj() Then Set d(k) = Parse() Else d(k) = Parse()
+                Call Skip: c = Mid$(src, p, 1): p = p + 1
+            Loop While c = ","
+            If c <> "}" Then Err.Raise 10002, "Parse", "Expected } at " & p - 1
+            Set Parse = d
+        Case "["
+            Set l = New Collection
+            p = p + 1: Skip
+            If Mid$(src, p, 1) = "]" Then p = p + 1: Set Parse = l: Exit Function
+            Do
+                l.Add Parse(): Skip
+                c = Mid$(src, p, 1): p = p + 1
+            Loop While c = ","
+            Set Parse = l
+        Case """": Parse = Str1()
+        Case "t": p = p + 4: Parse = True
+        Case "f": p = p + 5: Parse = False
+        Case "n": p = p + 4: Parse = Null
+        Case Else
+            st = p
+            Do While InStr("+-.0123456789eE", Mid$(src, p, 1)) > 0 And p <= Len(src): p = p + 1: Loop
+            If st = p Then Err.Raise 10003, "Parse", "Unexpected " & c
+            Parse = Val(Mid$(src, st, p - st))
+    End Select
+End Function
+Private Function IsObj() As Boolean
+    Skip
+    IsObj = Mid$(src, p, 1) Like "[[{]"
+End Function
+Private Function Str1() As String
+    Dim c As String
+    p = p + 1
+    Do
+        c = Mid$(src, p, 1): p = p + 1
+        Select Case c
+            Case """": Exit Do
+            Case "\"
+                c = Mid$(src, p, 1): p = p + 1
+                Select Case c
+                    Case "n": Str1 = Str1 & vbLf
+                    Case "u": Str1 = Str1 & ChrW$(CLng("&H" & Mid$(src, p, 4))): p = p + 4
+                    Case Else: Str1 = Str1 & c
+                End Select
+            Case "": Err.Raise 10004, "Str1", "Open string"
+            Case Else: Str1 = Str1 & c
+        End Select
+    Loop
+End Function
+Private Function Show(ByVal v As Variant) As String
+    Dim k As Variant, s As String
+    If IsObject(v) Then
+        If TypeOf v Is Collection Then
+            For Each k In v: s = s & IIf(Len(s) > 0, ",", "") & Show(k): Next
+            Show = "[" & s & "]"
+        Else
+            For Each k In v.Keys: s = s & IIf(s = "", "", ",") & k & ":" & Show(v(k)): Next
+            Show = "{" & s & "}"
+        End If
+    ElseIf IsNull(v) Then
+        Show = "null"
+    ElseIf VarType(v) = vbString Then
+        Show = "'" & v & "'"
+    Else
+        Show = CStr(v)
+    End If
+End Function
+Sub Main()
+    Dim t As Variant, r As Variant
+    For Each t In Array("{""a"": [1, -2.5e1, {""b"": null}], ""c"": ""x\u0041\""y"", ""d"": {}, ""e"": []}", "[true,false]", "42", "{""a"" 1}", "[?]", """abc", "{""a"":1")
+        src = t: p = 1
+        On Error Resume Next
+        If IsObj() Then Set r = Parse() Else r = Parse()
+        If Err.Number <> 0 Then Debug.Print "E"; Err.Number; Err.Source; ": "; Err.Description Else Debug.Print Show(r)
+        On Error GoTo 0
+    Next
+End Sub
+--- prints
+{a:[1,-25,{b:null}],c:'xA"y',d:{},e:[]}
+[True,False]
+42
+E 10001 Parse: Expected : at 6
+E 10003 Parse: Unexpected ?
+E 10004 Str1: Open string
+E 10002 Parse: Expected } at 7
+=== two_stacks
+--- M standard
+Option Explicit
+Sub Main()
+    Dim s As IStack, c As New Collection, v As Variant, n As Long
+    Set s = New ArrStack: c.Add s
+    Set s = New LnkStack: c.Add s, "lnk"
+    For Each s In c
+        s.Push 1: s.Push "two": s.Push Array(3, 4)
+        Debug.Print TypeName(s); s.Count; UBound(s.Peek); s.Pop()(1); s.Pop
+        n = n + s.Count
+        If TypeOf s Is LnkStack Then Debug.Print "linked"
+        On Error Resume Next
+        v = s.Pop: v = s.Pop
+        Debug.Print Err.Number; Err.Description; v
+        On Error GoTo 0
+    Next
+    Debug.Print n; c("lnk") Is c(2)
+End Sub
+--- IStack class
+Option Explicit
+Public Sub Push(ByVal v As Variant)
+End Sub
+Public Function Pop() As Variant
+End Function
+Public Property Get Peek() As Variant
+End Property
+Public Property Get Count() As Long
+End Property
+--- ArrStack class
+Option Explicit
+Implements IStack
+Private a() As Variant, n As Long
+Private Sub IStack_Push(ByVal v As Variant)
+    n = n + 1: ReDim Preserve a(1 To n): a(n) = v
+End Sub
+Private Function IStack_Pop() As Variant
+    If n = 0 Then Err.Raise vbObjectError + 1, , "empty"
+    IStack_Pop = a(n): n = n - 1
+    If n > 0 Then ReDim Preserve a(1 To n) Else Erase a
+End Function
+Private Property Get IStack_Peek() As Variant
+    IStack_Peek = a(n)
+End Property
+Private Property Get IStack_Count() As Long
+    IStack_Count = n
+End Property
+--- LnkStack class
+Option Explicit
+Implements IStack
+Private top As Node, n As Long
+Private Sub IStack_Push(ByVal v As Variant)
+    Dim x As New Node
+    x.Value = v: Set x.Nxt = top: Set top = x: n = n + 1
+End Sub
+Private Function IStack_Pop() As Variant
+    If top Is Nothing Then Err.Raise vbObjectError + 1, , "empty"
+    IStack_Pop = top.Value: Set top = top.Nxt: n = n - 1
+End Function
+Private Property Get IStack_Peek() As Variant
+    IStack_Peek = top.Value
+End Property
+Private Property Get IStack_Count() As Long
+    IStack_Count = n
+End Property
+--- Node class
+Public Value As Variant
+Public Nxt As Node
+--- prints
+ArrStack 3  1  4 two
+-2147221503 empty 1 
+LnkStack 3  1  4 two
+linked
+-2147221503 empty 1 
+ 2 True
+=== typed_lines
+--- M standard
+Option Explicit
+Private Type TLine
+    Sku As String * 6
+    Qty As Integer
+    Price As Currency
+    When As Date
+End Type
+Private Function ReadLines(ByVal s As String) As TLine()
+    Dim r() As TLine, p As Variant, f As Variant, n As Long
+    ReDim r(0 To 1)
+    For Each p In Split(s, "|")
+        f = Split(p, ";")
+        If UBound(f) = 3 Then
+            If n > UBound(r) Then ReDim Preserve r(0 To n + 1)
+            r(n).Sku = f(0): r(n).Qty = CInt(f(1)): r(n).Price = CCur(Val(f(2)))
+            r(n).When = DateSerial(CInt(Left$(f(3), 4)), CInt(Mid$(f(3), 5, 2)), CInt(Right$(f(3), 2)))
+            n = n + 1
+        End If
+    Next
+    If n > 0 Then ReDim Preserve r(0 To n - 1)
+    ReadLines = r
+End Function
+Private Function Total(l As TLine) As Currency
+    Total = l.Qty * l.Price
+    l.Qty = 0
+End Function
+Sub Main()
+    Dim a() As TLine, b() As TLine, i As Integer, t As Currency, d As Object, k As Variant
+    a = ReadLines("ab1;3;2.35;20240131|xyz999;10;0.1;20240229|bad|longer7;1;1000.5;20231231")
+    b = a
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(a) To UBound(a)
+        Debug.Print "[" & a(i).Sku & "]"; Tab(12); Format$(a(i).Price, "0.00"); Spc(2); a(i).Qty; Month(DateAdd("m", 1, a(i).When)); Day(DateAdd("m", 1, a(i).When))
+        d(Year(a(i).When)) = d(Year(a(i).When)) + Total(a(i))
+    Next
+    For Each k In d.Keys: Debug.Print k; d(k): Next
+    Debug.Print a(0).Qty; b(0).Qty; Len(a(0)); IsEmpty(d(1999)); d.Count
+    a(1) = b(2): a(1).Sku = "q": Debug.Print b(2).Sku; a(1).Sku & "."; a(1).Price
+End Sub
+--- prints
+[ab1   ]   2.35   3  2  29 
+[xyz999]   0.10   10  3  29 
+[longer]   1000.50   1  1  31 
+ 2024  8.05 
+ 2023  1000.5 
+ 0  3  24 True 3 
+longerq     . 1000.5 

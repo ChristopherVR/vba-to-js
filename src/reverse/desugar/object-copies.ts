@@ -5,8 +5,9 @@ import type * as B from '@babel/types';
 import { plain } from '../array-changes';
 import { declared, moduleName, type HandFile, type Project } from './files';
 import { nameOf } from './name-index';
-import { asMethod } from './object-members';
-import { copyOf, find, id, keyName, member, rewrite } from './rewrite';
+import { asMethod, usesThis } from './object-members';
+import { optionsIn, partsByType } from './option-copies';
+import { copyOf, find, id, isFunction, keyName, member, rewrite } from './rewrite';
 import { Bindings, type Binding } from './steps/bindings';
 
 type Property = B.ObjectExpression['properties'][number];
@@ -31,7 +32,7 @@ const isQuiet = (p: Property): boolean =>
 		));
 
 /** `Object.assign({ a }, b, c)` as `{ a, ...b, ...c }`. */
-function assigned(n: B.Node): B.ObjectExpression | null {
+export function assigned(n: B.Node): B.ObjectExpression | null {
 	if (n.type !== 'CallExpression' || n.callee.type !== 'MemberExpression') return null;
 	if (nameOf(n.callee.object) !== 'Object' || nameOf(n.callee.property) !== 'assign') return null;
 	const [to, ...from] = n.arguments;
@@ -44,6 +45,19 @@ function assigned(n: B.Node): B.ObjectExpression | null {
 		],
 	} as B.ObjectExpression;
 }
+
+/** A method that says `this`. */
+const isOwn = (p: B.Node): boolean => p.type === 'ObjectMethod' && usesThis(p);
+
+/** The names that a copy gives other functions after a source. */
+const functionsAfter = (o: B.ObjectExpression, source: B.Node): ReadonlySet<string> =>
+	new Set(
+		o.properties.slice(o.properties.indexOf(source as Property) + 1).flatMap((p) => {
+			const isOne =
+				p.type === 'ObjectMethod' || (p.type === 'ObjectProperty' && isFunction(p.value));
+			return isOne ? [keyName(p) ?? ''] : [];
+		}),
+	);
 
 class ObjectCopies {
 	private readonly names = new Map<HandFile, Bindings>();
@@ -65,6 +79,7 @@ class ObjectCopies {
 	private written(file: HandFile, o: B.ObjectExpression): B.ObjectExpression | null {
 		const all = new Map<string, Property[]>();
 		let acts = false;
+		let replaced: ReadonlySet<string> = new Set();
 		const add = (name: string, p: Property): boolean => {
 			const before = all.get(name) ?? [];
 			if (isAccessor(p) && before.length && before.every(isAccessor)) before.push(p);
@@ -78,11 +93,28 @@ class ObjectCopies {
 				if (name === null || !add(name, p)) return null;
 				continue;
 			}
-			const shape = this.shapeOf(file, p.argument);
+			const names = this.names.get(file);
+			let shape = this.shapeOf(file, p.argument);
+			if (!shape) {
+				replaced = functionsAfter(o, p);
+				shape = partsByType(this.project, names, p.argument, replaced);
+			}
+			const options = shape ? null : optionsIn(this.project, names, p.argument);
+			if (options) {
+				if ([...options.names].some((name) => !all.has(name))) return null;
+				for (const name of options.names) {
+					const [before, ...more] = all.get(name) ?? [];
+					const made = before && !more.length ? options.merged(name, before) : null;
+					if (!made) return null;
+					all.set(name, [made]);
+				}
+				acts ||= options.methods.size > 0 || o.properties.some((x) => isOwn(x));
+				continue;
+			}
 			if (!shape) return null;
 			for (const [name, make] of shape) {
 				const made = make();
-				acts ||= made.type === 'ObjectMethod';
+				acts ||= made.type === 'ObjectMethod' || replaced.has(name);
 				if (!add(name, made)) return null;
 			}
 		}

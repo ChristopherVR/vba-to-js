@@ -229,8 +229,22 @@ export class ArrayMethods {
 		}
 		if (origin) for (const l of json.returned(origin, xs)) st.emit(l);
 		else if (!plain && isPlace(subject) && !this.isCopy(subject))
-			st.emit(json.putBack(subject, this.x.alias(xs, listType()), xs) ?? `${target} = ${xs}`);
+			st.emit(
+				this.putInto(subject, xs) ??
+					json.putBack(subject, this.x.alias(xs, listType()), xs) ??
+					`${target} = ${xs}`,
+			);
 		return result ? atom(result) : null;
+	}
+
+	/** `m.get(k).push(x)` where nothing tells that `m` is a Map: `m.set(k, items)`. */
+	private putInto(subject: B.Expression, items: string): string | null {
+		const e = bare(subject);
+		if (e.type !== 'CallExpression' || e.callee.type !== 'MemberExpression') return null;
+		const map = e.callee.object as B.Expression;
+		const [key] = e.arguments as B.Expression[];
+		if (!key || e.callee.computed || !this.x.types.isUnknown(map)) return null;
+		return `${this.support.call('CallMember')} ${this.x.text(map)}, "set", ${this.x.text(key)}, ${items}`;
 	}
 
 	/** `bank.log` of a getter that gives a new list each time: the change is seen nowhere. */
