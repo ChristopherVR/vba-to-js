@@ -99,7 +99,10 @@ export class CollectionWriter {
 		if (!kind) {
 			if (!e.computed || !this.x.ctx.handwritten || !this.x.classOf(e.object)) return null;
 			// `o[k]` of a class instance: its member by name.
-			this.x.ctx.substitute(e, 'A member of a class instance by name is found while the program runs');
+			this.x.ctx.substitute(
+				e,
+				'A member of a class instance by name is found while the program runs',
+			);
 			return atom(
 				`${this.support.call('GetMember')}(${this.x.text(e.object)}, ${this.x.text(e.property as B.Expression)})`,
 			);
@@ -294,6 +297,8 @@ export class CollectionWriter {
 		if (!kind || kind === 'record') {
 			if (kind === 'record' && name === 'hasOwnProperty')
 				return atom(`${this.x.text(c.object)}.Exists(${a(0)})`);
+			const isOpen = name === 'hasOwnProperty' && this.x.ctx.handwritten && args.length === 1;
+			if (isOpen) return atom(`${this.support.call('HasKey')}(${this.x.text(c.object)}, ${a(0)})`);
 			return null;
 		}
 		if (/^(?:set|add|clear)$/.test(name)) return this.changed(e, c);

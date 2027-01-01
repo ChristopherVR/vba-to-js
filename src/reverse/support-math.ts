@@ -383,27 +383,47 @@ End Function`,
 	),
 	IntToRadix: P(
 		[],
-		`' Format a finite whole number in base 2..36 (lower-case digits).
+		`' A finite number in base 2..36 (lower-case digits), with the digits of a fraction that tell it apart.
 Public Function IntToRadix(ByVal value As Double, ByVal radix As Long) As String
 	Const DIGITS As String = "0123456789abcdefghijklmnopqrstuvwxyz"
-	Dim neg As Boolean, n As Double, remVal As Long, out As String
+	Dim neg As Boolean, n As Double, remVal As Long, out As String, part As Double, near As Double, tail As String
 	If radix < 2 Or radix > 36 Then Err.Raise 5
-	n = Fix(value)
-	If n = 0# Then
-		IntToRadix = "0"
-		Exit Function
+	neg = value < 0#
+	n = Fix(Abs(value))
+	part = Abs(value) - n
+	If part > 0# Then
+		' Half of the step between this number and the next one.
+		near = 2 ^ (Int(Log(Abs(value)) / Log(2#)) - 53)
+		Do
+			part = part * radix
+			near = near * radix
+			remVal = Int(part)
+			part = part - remVal
+			tail = tail & Mid$(DIGITS, remVal + 1, 1)
+			If (part > 0.5 Or (part = 0.5 And remVal Mod 2 = 1)) And part + near > 1# Then
+				' Rounded up, which a last digit hands on to the one before it.
+				Do While Len(tail) > 0
+					remVal = InStr(DIGITS, Right$(tail, 1))
+					tail = Left$(tail, Len(tail) - 1)
+					If remVal < radix Then
+						tail = tail & Mid$(DIGITS, remVal + 1, 1)
+						Exit Do
+					End If
+				Loop
+				If Len(tail) = 0 Then n = n + 1#
+				Exit Do
+			End If
+		Loop While part >= near
+		If Len(tail) > 0 Then tail = "." & tail
 	End If
-	If n < 0# Then
-		neg = True
-		n = -n
-	End If
+	If n = 0# Then out = "0"
 	Do While n >= 1#
 		remVal = CLng(n - Int(n / radix) * radix)
 		out = Mid$(DIGITS, remVal + 1, 1) & out
 		n = Int(n / radix)
 	Loop
 	If neg Then out = "-" & out
-	IntToRadix = out
+	IntToRadix = out & tail
 End Function`,
 	),
 };

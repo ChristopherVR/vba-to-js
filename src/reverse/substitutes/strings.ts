@@ -7,6 +7,8 @@ import { plain } from '../array-changes';
 import { find } from '../desugar/rewrite';
 import type { ExpressionWriter } from '../expressions';
 import { isNoText } from '../loose-items';
+import { collation } from './collation';
+import { ConstantArguments } from './constant-arguments';
 import { atom, binaryOut, PREC, stringOut, wrap, type Out } from '../syntax';
 import { listType, typeNamed, VARIANT, type VbaType } from '../types';
 import { isString } from '../vba-types';
@@ -233,10 +235,34 @@ export class StringMethods {
 				return atom(`${this.support.call('StrNormalize')}(${str}${has(0) ? `, ${a(0)}` : ''})`);
 			}
 			case 'localeCompare':
-				return atom(`StrComp(${str}, ${a(0)}, vbTextCompare)`);
+				return this.compared(e, str, a(0));
 			default:
 				return null;
 		}
+	}
+
+	/** `a.localeCompare(b, locale, options)`. */
+	private compared(e: B.CallExpression, s: string, t: string): Out {
+		const constants = new ConstantArguments(this.x);
+		const locale = constants.locale(e.arguments[1]);
+		const options = constants.options(e.arguments[2]);
+		const how = locale === null || !options ? null : collation(locale, options);
+		if (!how)
+			return this.x.unsupported(
+				e,
+				'localeCompare needs a constant locale and constant options, of sensitivity, numeric and caseFirst',
+			);
+		if (how.isOwn)
+			this.x.ctx.substituteOnce(
+				e,
+				`The locale '${locale}' has an order of its own for some letters: here they stand where most languages have them`,
+			);
+		const given = [
+			...(how.level === 3 ? [] : [`level:=${how.level}`]),
+			...(how.numbers ? ['numbers:=True'] : []),
+			...(how.capitalsFirst ? ['capitalsFirst:=True'] : []),
+		];
+		return atom(`${this.support.call('LocaleCompare')}(${[s, t, ...given].join(', ')})`);
 	}
 
 	/** The static Unicode string constructors. */

@@ -151,6 +151,26 @@ export class OperatorWriter {
 		return at.type === 'MemberExpression' && this.x.sub.collections.json.isLoose(at);
 	}
 
+	/** Whether `a == b` may find values of two kinds equal, which VBA has other rules for. */
+	private mixesKinds({ operator, left, right }: B.BinaryExpression | B.LogicalExpression): boolean {
+		if (!this.x.ctx.handwritten || !/^[!=]=$/.test(operator)) return false;
+		const [a, b] = [left as B.Expression, right].map((n) => this.basic(n));
+		if (a && a === b) return false;
+		// (Text that is no number equals only text.)
+		const isWord = (n: B.Node): boolean => n.type === 'StringLiteral' && !isAmbiguous(n);
+		const isList = (n: B.Expression): boolean => !!this.x.kindOf(n)?.array;
+		if (isWord(left) && !b) return isList(right);
+		return !(isWord(right) && !a && !isList(left as B.Expression));
+	}
+
+	/** Which kind of plain value an expression has for certain. */
+	private basic(e: B.Expression): string | null {
+		const t = this.x.kindOf(e);
+		if (!t || t.nul || t.missing || t.object || t.mixed) return null;
+		if (/^(?:String|Boolean)$/.test(t.name)) return t.name;
+		return /^(?:Double|Single|Long|LongLong|Integer|Byte|Currency)$/.test(t.name) ? 'Double' : null;
+	}
+
 	/** Whether one side of `a === b` may hold a number or a text, which `Is` refuses. */
 	private mayBeValue(e: B.BinaryExpression | B.LogicalExpression): boolean {
 		if (!this.x.ctx.handwritten) return false;
@@ -203,6 +223,11 @@ export class OperatorWriter {
 				if (objects.length === 2 || (objects.length && !this.mayBeValue(e))) {
 					const is = binaryOut('Is', this.x.asObject(e.left, l), this.x.asObject(e.right, r));
 					return negated ? unaryOut('Not', is) : is;
+				}
+				if (this.mixesKinds(e)) {
+					const equal = this.x.ctx.generated.support.call('LooselyEqual');
+					const out = atom(`${equal}(${l.text}, ${r.text})`);
+					return negated ? unaryOut('Not', out) : out;
 				}
 				if (objects.length || this.isLoose(e.left, e.right) || this.isLoose(e.right, e.left)) {
 					const same = this.x.ctx.generated.support.call('SameValue');

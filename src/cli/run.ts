@@ -154,7 +154,11 @@ function translate(cmd: CliCommand): Result {
 }
 
 function reverse(cmd: CliCommand): Result {
-	const paths = collectFiles(cmd.inputs, ['.ts']);
+	// A folder without any TypeScript is one of plain JavaScript.
+	const paths = cmd.inputs.flatMap((input) => {
+		const typed = collectFiles([input], ['.ts']);
+		return typed.length ? typed : collectFiles([input], ['.js', '.cjs', '.mjs']);
+	});
 	// (With their folders, which the imports name.)
 	const names = belowCommonFolder(paths);
 	const inputs = paths.map((path, i): TsModuleInput => ({

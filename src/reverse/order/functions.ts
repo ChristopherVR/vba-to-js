@@ -2,6 +2,7 @@
 // has the effects of the functions its name can reach. Names stand for functions wherever they are
 // declared, so the answer is never too small; a function's own variables are left out of it.
 import type * as B from '@babel/types';
+import { plain } from '../array-changes';
 import { find, isFunction, keyName } from '../desugar/rewrite';
 import type { ProgramInfo } from '../program-info';
 import { CallArguments } from './arguments';
@@ -232,7 +233,8 @@ export class ProgramFunctions implements Callables {
 		});
 	}
 
-	private pass(e: B.Node | null | undefined): void {
+	private pass(given: B.Node | null | undefined): void {
+		const e = given && plain(given);
 		if (e?.type === 'Identifier') this.passed.add(e.name);
 		else if (e?.type === 'MemberExpression' && e.property.type === 'Identifier')
 			this.passed.add(e.property.name);

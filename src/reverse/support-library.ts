@@ -107,7 +107,7 @@ End Function`,
 		['IsInteger'],
 		`' Number.isSafeInteger(value).
 Public Function IsSafeInteger(ByVal value As Variant) As Boolean
-	If IsInteger(value) Then IsSafeInteger = Abs(value) <= 9007199254740991#
+	If IsInteger(value) Then IsSafeInteger = Abs(value) < 2 ^ 53
 End Function`,
 	),
 	ToNumber: P(

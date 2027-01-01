@@ -154,7 +154,7 @@ Public Function TsLambdamainwrap(ByVal f As Object) As Variant
     Set TsLambdamainwrap = TsSupport.MakeFunction(New SpreadCallsFn, 11, env)
 End Function
 
-Public Sub TsLambdamainLambda2(ByVal a As Variant, ByVal n As Variant)
+Public Sub TsLambdamainLambda2(ByVal a As Variant, Optional ByVal n As Variant)
     If IsMissing(a) And TypeName(a) = "Error" Then a = Empty
     If IsMissing(n) And TypeName(n) = "Error" Then n = Empty
     Debug.Print TsSupport.ToText(a) & " " & TsSupport.ToText(n)
@@ -210,7 +210,7 @@ Public Sub TsLambdafewerfew(ByVal a As String, Optional ByVal n As Variant)
     Debug.Print a & " " & TsSupport.ToText(n)
 End Sub
 
-Public Sub TsLambdafewerg(ByVal a As Variant, ByVal n As Variant)
+Public Sub TsLambdafewerg(ByVal a As Variant, Optional ByVal n As Variant)
     If IsMissing(a) And TypeName(a) = "Error" Then a = Empty
     If IsMissing(n) And TypeName(n) = "Error" Then n = Empty
     Debug.Print TsSupport.ToText(a) & " " & TsSupport.ToText(n) & " " & TsSupport.ToText(IsEmpty(n)) & " " & TsSupport.TypeOfValue(n)
@@ -478,6 +478,8 @@ Public Function ToText(ByVal value As Variant) As String
         ToText = "null"
     ElseIf VarType(value) = vbBoolean Then
         If value Then ToText = "true" Else ToText = "false"
+    ElseIf VarType(value) = vbDouble Then
+        If Abs(value) >= 1.7976931348623E+308 Then ToText = IIf(value < 0, "-Infinity", "Infinity") Else ToText = CStr(value)
     Else
         ToText = CStr(value)
     End If

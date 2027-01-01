@@ -25,6 +25,24 @@ export function localClasses(project: Project, chosen?: (o: B.ObjectExpression) 
 	}
 }
 
+/** An enum of a function as one of the module, where no other thing of the module has its name. */
+export function localEnums(project: Project): void {
+	for (const { program } of project.files) {
+		const top = new Set<B.Node>(program.body.map(declared));
+		const names = new Set(
+			[...top].map((d) => ((d as { id?: B.Node | null }).id as B.Identifier | undefined)?.name),
+		);
+		const out: B.Statement[] = [];
+		rewrite(program, (n) => {
+			if (n.type !== 'TSEnumDeclaration' || top.has(n) || names.has(n.id.name)) return undefined;
+			names.add(n.id.name);
+			out.push({ ...n } as B.Statement);
+			return NOTHING();
+		});
+		program.body.unshift(...out);
+	}
+}
+
 /** `const C = class { ... }` inside a function, as `class C { ... }`. */
 export function namedClasses(project: Project): void {
 	for (const { program } of project.files) {

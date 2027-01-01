@@ -245,7 +245,7 @@ Public Sub TsLambdamainwipe(ByRef l As Variant, ByVal v As Double)
     Next
 End Sub
 
-Public Function TsLambdamainLambda3(ByRef l As Variant, ByVal v As Variant) As Double
+Public Function TsLambdamainLambda3(ByRef l As Variant, Optional ByVal v As Variant) As Double
     If IsMissing(v) And TypeName(v) = "Error" Then v = Empty
     TsLambdamainLambda3 = TsSupport.ArrayPush(l, v)
 End Function
@@ -387,6 +387,8 @@ Public Function ToText(ByVal value As Variant) As String
         ToText = "null"
     ElseIf VarType(value) = vbBoolean Then
         If value Then ToText = "true" Else ToText = "false"
+    ElseIf VarType(value) = vbDouble Then
+        If Abs(value) >= 1.7976931348623E+308 Then ToText = IIf(value < 0, "-Infinity", "Infinity") Else ToText = CStr(value)
     Else
         ToText = CStr(value)
     End If

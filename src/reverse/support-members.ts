@@ -91,9 +91,13 @@ Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Vari
 End Function`,
 	),
 	SetMember: P(
-		['IsRecord', 'OwnName'],
+		['ArrayPut', 'ArrayResize', 'IsRecord', 'OwnName'],
 		`' value.name = item where the kind of the value is not known.
-Public Sub SetMember(ByVal value As Variant, ByVal name As Variant, ByVal item As Variant)
+Public Sub SetMember(ByRef value As Variant, ByVal name As Variant, ByVal item As Variant)
+	If IsArray(value) Then
+		If name = "length" Then ArrayResize value, item Else ArrayPut value, name, item
+		Exit Sub
+	End If
 	If Not IsObject(value) Then Err.Raise 424
 	If value Is Nothing Then Err.Raise 91
 	If Not IsRecord(value) Then

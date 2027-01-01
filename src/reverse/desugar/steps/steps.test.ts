@@ -49,7 +49,6 @@ describe('generators', () => {
 	});
 
 	const refused: [string, string, RegExp][] = [
-		['arguments', 'export function* g() { while (true) yield arguments.length; }', /^arguments/],
 		[
 			'a helper method of an iterator',
 			`${COUNT}export function f(): void { console.log(count().take(3).toArray()); }`,

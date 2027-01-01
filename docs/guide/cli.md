@@ -28,7 +28,8 @@ Without it, such a name is reported as not defined, as a misspelled one is.
 
 A folder is read as one project, so calls, types and ByRef arguments across its modules are known
 (as with [`translateModules`](./translate#a-whole-project)). Folders are searched recursively for
-`.bas`, `.cls` and `.frm` files (or `.ts` files for `reverse`), skipping `node_modules` and hidden folders.
+`.bas`, `.cls` and `.frm` files (for `reverse`: `.ts` files, or `.js` files in a folder without any),
+skipping `node_modules` and hidden folders.
 
 The module of a sheet, a workbook or a document (`Sheet1.cls`, `ThisWorkbook.cls`) is known by the
 attributes the editor exports: it has `VB_PredeclaredId` and `VB_Exposed` both `True`. Its `Me` is the

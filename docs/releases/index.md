@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.257](./0.1.257) | 2027-01-01 | Plain JavaScript to VBA: prototypes, CommonJS, `var`, `arguments`; localeCompare order |
 | [0.1.256](./0.1.256) | 2027-01-01 | Methods as values, bind and call, optional methods, classes made inside functions.     |
 | [0.1.255](./0.1.255) | 2027-01-01 | Functions with properties, optional fields, objects of several interfaces, Err = 11.   |
 | [0.1.254](./0.1.254) | 2027-01-01 | TypeScript projects in folders, scripts and start-up code, objects that may be missing |

@@ -103,7 +103,12 @@ const REFINEMENTS: readonly Refinement[] = [
 		when: 'FunctionFields',
 		procedure,
 		uses: ['IsFunction'],
-		lines: ['\tIf IsFunction(value) Then Set value = FunctionFields(value)'],
+		lines: [
+			// (What SetMember changes is the caller's.)
+			procedure === 'SetMember'
+				? '\tIf IsFunction(value) Then SetMember FunctionFields(value), name, item: Exit Sub'
+				: '\tIf IsFunction(value) Then Set value = FunctionFields(value)',
+		],
 	})),
 	// (A function has no JSON.)
 	...['JsonText', 'JsonReplaced'].map((procedure) => ({

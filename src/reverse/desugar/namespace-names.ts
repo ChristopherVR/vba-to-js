@@ -7,7 +7,7 @@ import { namesOf } from '../exports-file';
 import type { HandFile } from './files';
 import { namespaceUses, type NamespaceUse } from './namespace-uses';
 import { fileOf } from './own-type-names';
-import { id, rewrite } from './rewrite';
+import { id, member, rewrite } from './rewrite';
 
 /** What a file exports: what it declares, and what it passes on of other files. */
 function exportsOf(
@@ -40,6 +40,7 @@ interface Space {
 
 export function namespaceNames(files: readonly HandFile[], names: NameAllocator): void {
 	for (const { program } of files) {
+		apart(program, spacesOf(files, program));
 		// `all.shapes.area`, with `export * as shapes from './shapes'`: one name after the other.
 		let more = true;
 		while (more) {
@@ -47,6 +48,30 @@ export function namespaceNames(files: readonly HandFile[], names: NameAllocator)
 			more = spaces.size > 0 && named(program, spaces, imported(files, program, spaces), names);
 		}
 	}
+}
+
+/** `const { area, tools: { round } } = shapes;` as `const area = shapes.area`, and so on. */
+function apart(program: B.Program, spaces: ReadonlyMap<string, Space>): void {
+	if (!spaces.size) return;
+	rewrite(program, (n) => {
+		if (n.type !== 'VariableDeclaration') return;
+		n.declarations = n.declarations.flatMap((v) => {
+			if (v.id.type !== 'ObjectPattern' || v.init?.type !== 'Identifier') return [v];
+			const from = v.init.name;
+			if (!spaces.has(from)) return [v];
+			const parts = v.id.properties.map((p) =>
+				p.type === 'ObjectProperty' && !p.computed && p.key.type === 'Identifier'
+					? { key: p.key.name, value: p.value }
+					: null,
+			);
+			if (!parts.every((p) => p && p.value.type !== 'AssignmentPattern')) return [v];
+			return parts.map((p) => ({
+				...v,
+				id: p?.value as B.Identifier,
+				init: member(id(from), p?.key as string),
+			}));
+		});
+	});
 }
 
 /** The modules a file has as a whole, by the name it gives them. */

@@ -137,6 +137,8 @@ export class ProgramInfo implements TypeNames {
 	readonly collections: Collections;
 	/** The class of errors that are objects, in a program that has them. */
 	readonly errorClass: string | null;
+	/** What the program adds to plain errors: another error may not have it. */
+	readonly errorDetails: ReadonlySet<string>;
 	readonly syntaxError: string | null;
 	readonly regexps: RegexpForms;
 	/** Whether objects may have whole numbers as keys, which TypeScript lists first. */
@@ -152,6 +154,7 @@ export class ProgramInfo implements TypeNames {
 		this.bases = found.bases ?? new Map();
 		this.collections = found.collections ?? new Map();
 		this.errorClass = found.errorClass ?? null;
+		this.errorDetails = found.errorDetails ?? new Set();
 		this.syntaxError = found.syntaxError ?? null;
 		this.regexps = found.regexps ?? {};
 		this.list = found.list ?? null;

@@ -10,6 +10,7 @@ import type { PlannedProcedure } from './output';
 import { ARRAY_PROCEDURES } from './support-arrays';
 import { BASIC_PROCEDURES } from './support-basic';
 import { BIGINT_PROCEDURES } from './support-bigint';
+import { EQUALITY_PROCEDURES } from './support-equality';
 import { ERROR_PROCEDURES } from './support-errors';
 import { JSON_PROCEDURES } from './support-json';
 import { FETCH_PROCEDURES } from './support-fetch';
@@ -35,6 +36,7 @@ import { ASKED, refined, refinementUses } from './support-refine';
 import { REGEXP_PROCEDURES } from './support-regexp';
 import { SHOW_PROCEDURES } from './support-show';
 import { STRING_PROCEDURES } from './support-strings';
+import { COLLATION_PROCEDURES } from './support-collation';
 import { UNICODE_PROCEDURES } from './support-unicode';
 import { VALUE_PROCEDURES } from './support-values';
 
@@ -62,9 +64,11 @@ const PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
 	...FETCH_PROCEDURES,
 	...LOCALE_PROCEDURES,
 	...ERROR_PROCEDURES,
+	...EQUALITY_PROCEDURES,
 	...LIBRARY_PROCEDURES,
 	...NUMBER_TEXT_PROCEDURES,
 	...UNICODE_PROCEDURES,
+	...COLLATION_PROCEDURES,
 	...DATE_PROCEDURES,
 };
 

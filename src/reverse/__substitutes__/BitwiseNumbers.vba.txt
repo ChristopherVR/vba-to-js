@@ -110,7 +110,7 @@ Private Function case9() As Variant
 End Function
 
 Public Function TsLambdacase9rgb(ByVal r As Double, ByVal g As Double, ByVal b As Double) As String
-    TsLambdacase9rgb = "#" & TsSupport.StrPad(LCase$(Hex$(TsSupport.ShiftLeft(r, 16) Or TsSupport.ShiftLeft(g, 8) Or TsSupport.ToInt32(b))), True, 6, "0")
+    TsLambdacase9rgb = "#" & TsSupport.StrPad(TsSupport.IntToRadix(TsSupport.ShiftLeft(r, 16) Or TsSupport.ShiftLeft(g, 8) Or TsSupport.ToInt32(b), 16), True, 6, "0")
 End Function
 
 Private Function case10() As Variant
@@ -285,6 +285,49 @@ Attribute VB_Name = "TsSupport"
 ' Procedures the reverse translator's substitutes call (vba-to-js).
 Option Explicit
 
+' A finite number in base 2..36 (lower-case digits), with the digits of a fraction that tell it apart.
+Public Function IntToRadix(ByVal value As Double, ByVal radix As Long) As String
+    Const DIGITS As String = "0123456789abcdefghijklmnopqrstuvwxyz"
+    Dim neg As Boolean, n As Double, remVal As Long, out As String, part As Double, near As Double, tail As String
+    If radix < 2 Or radix > 36 Then Err.Raise 5
+    neg = value < 0#
+    n = Fix(Abs(value))
+    part = Abs(value) - n
+    If part > 0# Then
+        ' Half of the step between this number and the next one.
+        near = 2 ^ (Int(Log(Abs(value)) / Log(2#)) - 53)
+        Do
+            part = part * radix
+            near = near * radix
+            remVal = Int(part)
+            part = part - remVal
+            tail = tail & Mid$(DIGITS, remVal + 1, 1)
+            If (part > 0.5 Or (part = 0.5 And remVal Mod 2 = 1)) And part + near > 1# Then
+                ' Rounded up, which a last digit hands on to the one before it.
+                Do While Len(tail) > 0
+                    remVal = InStr(DIGITS, Right$(tail, 1))
+                    tail = Left$(tail, Len(tail) - 1)
+                    If remVal < radix Then
+                        tail = tail & Mid$(DIGITS, remVal + 1, 1)
+                        Exit Do
+                    End If
+                Loop
+                If Len(tail) = 0 Then n = n + 1#
+                Exit Do
+            End If
+        Loop While part >= near
+        If Len(tail) > 0 Then tail = "." & tail
+    End If
+    If n = 0# Then out = "0"
+    Do While n >= 1#
+        remVal = CLng(n - Int(n / radix) * radix)
+        out = Mid$(DIGITS, remVal + 1, 1) & out
+        n = Int(n / radix)
+    Loop
+    If neg Then out = "-" & out
+    IntToRadix = out & tail
+End Function
+
 ' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
 Public Function IsTruthy(ByVal value As Variant) As Boolean
     If IsObject(value) Then
@@ -330,6 +373,8 @@ Public Function ToText(ByVal value As Variant) As String
         ToText = "null"
     ElseIf VarType(value) = vbBoolean Then
         If value Then ToText = "true" Else ToText = "false"
+    ElseIf VarType(value) = vbDouble Then
+        If Abs(value) >= 1.7976931348623E+308 Then ToText = IIf(value < 0, "-Infinity", "Infinity") Else ToText = CStr(value)
     Else
         ToText = CStr(value)
     End If

@@ -6,7 +6,11 @@ import { accessorObjects } from './accessor-objects';
 import { accessorTypes } from './accessor-types';
 import { arrayParameters } from './array-parameters';
 import { arrowResults } from './arrow-results';
-import { localClasses, namedClasses } from './local-classes';
+import { localClasses, localEnums, namedClasses } from './local-classes';
+import { argumentsObjects } from './arguments-object';
+import { errorDetails } from './error-details';
+import { selfNames } from './self-names';
+import { assignedFields } from './assigned-fields';
 import { asyncStreams } from './async-streams';
 import { caught } from './caught';
 import { classFiles } from './class-files';
@@ -18,7 +22,11 @@ import { ConstantKeys } from './constant-keys';
 import { loopVariables } from './loop-variables';
 import { memberVariables } from './member-variables';
 import { methodValues } from './method-values';
+import { oldIdioms } from './old-idioms';
+import { varScopes } from './var-scopes';
+import { missingArguments } from './missing-arguments';
 import { mixins } from './mixins';
+import { moduleFunctions } from './module-functions';
 import { modulePatterns } from './module-patterns';
 import { madeReceivers, plainCalls, plainTargets } from './calls';
 import { Project, type HandFile } from './files';
@@ -98,6 +106,8 @@ export interface Desugared {
 	readonly list?: string | null;
 	/** Whether a function that is kept changes an array that something else holds too. */
 	readonly changesLater?: boolean;
+	/** What the program adds to plain errors, which others then lack. */
+	readonly errorDetails?: ReadonlySet<string>;
 }
 
 export function desugar(
@@ -109,8 +119,17 @@ export function desugar(
 	if (!files.length)
 		return { bases: new Map(), collections: new Map(), errorClass: null, regexps: {} };
 	const project = new Project(files, names);
+	oldIdioms(project);
+	varScopes(project);
+	argumentsObjects(project);
+	moduleFunctions(project);
 	plainHeads(project);
 	namedClasses(project);
+	localEnums(project);
+	selfNames(project);
+	errorDetails(project);
+	assignedFields(project);
+	missingArguments(project);
 	libraryAliases(project);
 	optionalClassMethods(project);
 	ownThen(project);
@@ -203,6 +222,6 @@ export function desugar(
 	madeReceivers(project);
 	classFiles(project);
 	const { syntaxError } = errors;
-	const { changesLater } = project;
-	return { bases, collections, errorClass, syntaxError, regexps, list, changesLater };
+	const { changesLater, errorDetails: details } = project;
+	return { bases, collections, errorClass, syntaxError, regexps, list, changesLater, errorDetails: details };
 }

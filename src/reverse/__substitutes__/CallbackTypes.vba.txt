@@ -167,7 +167,7 @@ Public Sub part5()
     later "b"
 End Sub
 
-Public Sub TsLambdapart5Lambda(ByVal e As Variant, ByVal r As Variant)
+Public Sub TsLambdapart5Lambda(ByVal e As Variant, Optional ByVal r As Variant)
     If Not initialised Then Initialise
     If IsMissing(r) And TypeName(r) = "Error" Then r = Empty
     Dim value3 As Variant
@@ -584,6 +584,8 @@ Public Function ToText(ByVal value As Variant) As String
         ToText = "null"
     ElseIf VarType(value) = vbBoolean Then
         If value Then ToText = "true" Else ToText = "false"
+    ElseIf VarType(value) = vbDouble Then
+        If Abs(value) >= 1.7976931348623E+308 Then ToText = IIf(value < 0, "-Infinity", "Infinity") Else ToText = CStr(value)
     Else
         ToText = CStr(value)
     End If

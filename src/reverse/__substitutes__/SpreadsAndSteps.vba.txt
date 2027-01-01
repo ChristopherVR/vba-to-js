@@ -614,8 +614,9 @@ Public Function case17() As String
     case17 = Join(env.seen, ",")
 End Function
 
-Public Function TsLambdacase17f(ByVal env As SpreadsAndStepsEnv3, ByVal s As Variant) As Double
+Public Function TsLambdacase17f(ByVal env As SpreadsAndStepsEnv3, Optional ByVal s As Variant) As Double
     If Not initialised Then Initialise
+    If IsMissing(s) And TypeName(s) = "Error" Then s = Empty
     Dim items As Variant
     items = env.seen
     Dim result As Long
@@ -2288,6 +2289,8 @@ Public Function ToText(ByVal value As Variant) As String
         ToText = "null"
     ElseIf VarType(value) = vbBoolean Then
         If value Then ToText = "true" Else ToText = "false"
+    ElseIf VarType(value) = vbDouble Then
+        If Abs(value) >= 1.7976931348623E+308 Then ToText = IIf(value < 0, "-Infinity", "Infinity") Else ToText = CStr(value)
     Else
         ToText = CStr(value)
     End If

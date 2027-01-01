@@ -3,6 +3,7 @@
 // Where a Dictionary may be there, a procedure of the support module looks when the program runs.
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
+import { plain } from '../array-changes';
 import { keyOf } from '../shapes';
 import { atom, stringOut, type Out } from '../syntax';
 
@@ -36,10 +37,22 @@ export class UnknownMembers {
 		if (e.computed ? !this.x.isString(key) : key.type !== 'Identifier') return null;
 		const name = keyOf(key, e.computed);
 		if (this.isFunctionField(e.object, name)) return { object: e.object, key: key as B.Expression };
-		const isKnown = name === 'size' || (name !== null && COLLECTION.has(name));
-		if (name !== null && !isKnown && !this.x.ctx.program.keys.mayBeKey(name)) return null;
+		if (e.computed && this.isKeyed(e.object)) return { object: e.object, key: key as B.Expression };
+		const isLength = name === 'length' && this.isMember(name);
+		const isKnown = name === 'size' || isLength || (name !== null && COLLECTION.has(name));
+		const { program } = this.x.ctx;
+		const mayBe = (n: string): boolean =>
+			program.keys.mayBeKey(n) || program.errorDetails.has(n) || this.isHeld(n);
+		if (name !== null && !isKnown && !mayBe(name)) return null;
 		if (!this.x.types.isUnknown(e.object)) return null;
 		return { object: e.object, key: key as B.Expression };
+	}
+
+	/** Whether an object is one of a class without items, whose `box[name]` is a field. */
+	private isKeyed(from: B.Expression): boolean {
+		const object = plain(from);
+		const cls = object.type === 'ThisExpression' ? this.x.ctx.info.cls : this.x.classOf(object);
+		return !!cls && !this.x.kindOf(object)?.dict && !this.x.kindOf(object)?.list;
 	}
 
 	/** `c.count` of a function with properties of its own. */
@@ -103,6 +116,11 @@ export class UnknownMembers {
 		return { value: atom(`${name}(${list})`), statement: `${name} ${list}` };
 	}
 
+	/** Whether a class of the program has a member of that name. */
+	private isMember(name: string): boolean {
+		return [...this.x.ctx.program.classes.values()].some((c) => c.members.has(name.toLowerCase()));
+	}
+
 	/** Whether a class of the program has a method of that name. */
 	private isMethod(name: string): boolean {
 		return [...this.x.ctx.program.classes.values()].some(
@@ -110,11 +128,16 @@ export class UnknownMembers {
 		);
 	}
 
+	/** Whether a class of the program has a field of that name with a function in it. */
+	private isHeld(name: string): boolean {
+		return this.support.named.functionFields(name).length > 0;
+	}
+
 	/** Whether an object literal may hold a function of that name: else a method is meant. */
 	private mayCall(callee: B.MemberExpression): boolean {
 		const { name } = callee.property as B.Identifier;
 		if (this.x.kindOf(callee.object)?.callable) return true;
-		return COLLECTION.has(name) || this.x.ctx.program.keys.isKey(name);
+		return COLLECTION.has(name) || this.isHeld(name) || this.x.ctx.program.keys.isKey(name);
 	}
 
 	/** What a loop or a spread walks of `e`, written as `text`: a Map gives its entries. */

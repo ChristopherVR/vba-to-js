@@ -96,6 +96,15 @@ function start(s: B.Statement): { holder: { object: B.Node }; of: B.LogicalExpre
 
 export function filledPlaces(project: Project): void {
 	for (const { program } of project.files) {
+		// `o[k] = o[k] || []` leaves what is there.
+		rewrite(program, (n) => {
+			if (n.type !== 'AssignmentExpression' || n.operator !== '=') return undefined;
+			const right = plain(n.right);
+			if (right.type !== 'LogicalExpression' || right.operator === '&&') return undefined;
+			if (n.left.type !== 'MemberExpression' || !isPath(n.left)) return undefined;
+			if (!alike(n.left, right.left)) return undefined;
+			return { ...n, operator: `${right.operator}=`, right: right.right };
+		});
 		// `o[k] || (o[k] = [])`
 		rewrite(program, (n) => {
 			if (n.type !== 'LogicalExpression' || n.operator === '&&') return undefined;

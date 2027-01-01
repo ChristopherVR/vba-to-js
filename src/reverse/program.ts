@@ -25,6 +25,8 @@ import type {
 	TsModuleInput,
 } from './options';
 import { ownTypeNames } from './desugar/own-type-names';
+import { commonModules } from './desugar/common-modules';
+import { constructorFunctions } from './desugar/constructor-functions';
 import { desugar, moduleName, type HandFile, type RegexpForms } from './desugar';
 import { dropExactMembers } from './exact';
 import type { Unshown } from './desugar/shared-lists';
@@ -183,6 +185,8 @@ function written(
 	for (const f of files) used.add(moduleName(f.fileName).toLowerCase());
 	const names = new NameAllocator(used);
 	const byHand = handWritten(files, bags, resolved.helpersModule);
+	commonModules(byHand, names);
+	constructorFunctions(byHand);
 	plainSources(byHand);
 	namespaceNames(byHand, names);
 	ownTypeNames(byHand, names);

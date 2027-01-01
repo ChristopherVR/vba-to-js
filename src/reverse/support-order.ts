@@ -79,6 +79,19 @@ Public Function AssignFields(ByVal target As Object, ParamArray sources() As Var
 End Function`,
 	),
 	// (`hasMember` fills it in.)
+	HasKey: P(
+		['ArrayLength', 'FieldsOf', 'ToText'],
+		`' Whether an object or an array of any kind has a key of its own (o.hasOwnProperty(key)).
+Public Function HasKey(ByVal value As Variant, ByVal key As Variant) As Boolean
+	Dim fields As Object
+	If IsArray(value) Then
+		If IsNumeric(key) Then HasKey = key >= 0 And key < ArrayLength(value) Else HasKey = (key = "length")
+	ElseIf IsObject(value) Then
+		Set fields = FieldsOf(value)
+		If Not fields Is Nothing Then HasKey = fields.Exists(key) Or fields.Exists(ToText(key))
+	End If
+End Function`,
+	),
 	HasMember: P(
 		[],
 		`' Whether an object has a member of this name (key in value).

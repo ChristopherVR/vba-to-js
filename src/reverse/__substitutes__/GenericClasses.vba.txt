@@ -131,7 +131,8 @@ Public Function TsLambdapart2Lambda(ByVal s As Variant, ByVal a As Variant) As V
     Set TsLambdapart2Lambda = TsSupport.MergeObjects(s, TsSupport.NewObject("tags", TsSupport.NewSet(TsSupport.ArrayConcat(s("tags"), a))))
 End Function
 
-Public Sub TsLambdapart2Lambda2(ByVal s As Variant, ByVal p As Variant)
+Public Sub TsLambdapart2Lambda2(ByVal s As Variant, Optional ByVal p As Variant)
+    If IsMissing(p) And TypeName(p) = "Error" Then p = Empty
     Debug.Print CStr(p("tags").Count) & " " & "->" & " " & CStr(s("tags").Count) & " " & CStr(Len(s("name")))
 End Sub
 
@@ -168,7 +169,8 @@ Public Sub part3()
     r.eachValue TsSupport.MakeFunction(New GenericClassesFn, 6, Nothing)
 End Sub
 
-Public Sub TsLambdapart3Lambda(ByVal m As Variant, ByVal i As Variant)
+Public Sub TsLambdapart3Lambda(ByVal m As Variant, Optional ByVal i As Variant)
+    If IsMissing(i) And TypeName(i) = "Error" Then i = Empty
     Debug.Print TsSupport.ObjectText(i) & " " & TsSupport.ToText(m.Exists("k"))
 End Sub
 
@@ -721,6 +723,8 @@ Public Function ToText(ByVal value As Variant) As String
         ToText = "null"
     ElseIf VarType(value) = vbBoolean Then
         If value Then ToText = "true" Else ToText = "false"
+    ElseIf VarType(value) = vbDouble Then
+        If Abs(value) >= 1.7976931348623E+308 Then ToText = IIf(value < 0, "-Infinity", "Infinity") Else ToText = CStr(value)
     Else
         ToText = CStr(value)
     End If

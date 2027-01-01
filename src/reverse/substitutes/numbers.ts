@@ -2,6 +2,7 @@
 // `Math.max` is `TsSupport.MaxOf`; `parseInt`, `Number`, `isNaN` and the
 // `Number.` functions; `n.toFixed(d)` is `Format$`, `n.toString(radix)` is `CStr`, `Hex$` or `Oct$`.
 import type * as B from '@babel/types';
+import { plain } from '../array-changes';
 import type { ExpressionWriter } from '../expressions';
 import type { VbaType } from '../types';
 import { atom, binaryOut, unaryOut, type Out } from '../syntax';
@@ -35,6 +36,22 @@ const MATH: Readonly<Record<string, string>> = {
 	tan: 'Tan',
 	atan: 'Atn',
 };
+
+/** Whether a number is a whole one from 0 that fits a Long, which is all that Hex$ and Oct$ write as JavaScript does. */
+function isPositiveLong(at: B.Node): boolean {
+	const e = plain(at);
+	if (e.type === 'NumericLiteral') return Number.isInteger(e.value) && e.value < 2 ** 31;
+	if (e.type === 'BinaryExpression')
+		return e.operator === '&' && (isPositiveLong(e.left) || isPositiveLong(e.right));
+	if (e.type === 'MemberExpression')
+		return !e.computed && e.property.type === 'Identifier' && e.property.name === 'length';
+	return (
+		e.type === 'CallExpression' &&
+		e.callee.type === 'MemberExpression' &&
+		e.callee.property.type === 'Identifier' &&
+		/^(?:charCodeAt|codePointAt)$/.test(e.callee.property.name)
+	);
+}
 
 export class NumberFunctions {
 	constructor(
@@ -251,8 +268,9 @@ export class NumberFunctions {
 			const radix =
 				args[0]?.type === 'NumericLiteral' ? args[0].value : args.length === 0 ? 10 : null;
 			if (radix === 10) return this.text(o);
-			if (radix === 16) return atom(`LCase$(Hex$(${this.x.text(o)}))`);
-			if (radix === 8) return atom(`Oct$(${this.x.text(o)})`);
+			const isPlain = isPositiveLong(o);
+			if (radix === 16 && isPlain) return atom(`LCase$(Hex$(${this.x.text(o)}))`);
+			if (radix === 8 && isPlain) return atom(`Oct$(${this.x.text(o)})`);
 			const baseArg = args[0] ? this.x.text(args[0]) : '10';
 			return atom(`${this.support.call('IntToRadix')}(${this.x.text(o)}, ${baseArg})`);
 		}

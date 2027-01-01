@@ -106,7 +106,8 @@ Public Function TsLambdamainLambda() As Variant
     TsLambdamainLambda = "built"
 End Function
 
-Public Function TsLambdamainLambda2(ByVal n As Variant) As Variant
+Public Function TsLambdamainLambda2(Optional ByVal n As Variant) As Variant
+    If IsMissing(n) And TypeName(n) = "Error" Then n = Empty
     If n < 3 Then
         Err.Raise vbObjectError + 513, , "timeout"
     End If
@@ -117,7 +118,8 @@ Public Function TsLambdamainLambda3() As Variant
     TsLambdamainLambda3 = "clean"
 End Function
 
-Public Sub TsLambdamainLambda4(ByVal n As Variant)
+Public Sub TsLambdamainLambda4(Optional ByVal n As Variant)
+    If IsMissing(n) And TypeName(n) = "Error" Then n = Empty
     TsSupport.ThrowValue "no access " & TsSupport.ObjectText(n)
 End Sub
 
@@ -565,6 +567,8 @@ Public Function ToText(ByVal value As Variant) As String
         ToText = "null"
     ElseIf VarType(value) = vbBoolean Then
         If value Then ToText = "true" Else ToText = "false"
+    ElseIf VarType(value) = vbDouble Then
+        If Abs(value) >= 1.7976931348623E+308 Then ToText = IIf(value < 0, "-Infinity", "Infinity") Else ToText = CStr(value)
     Else
         ToText = CStr(value)
     End If

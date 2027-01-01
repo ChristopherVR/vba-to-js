@@ -1,21 +1,31 @@
-// `new Intl.NumberFormat(locale, options)` and `new Intl.DateTimeFormat(...)`: a formatter is what its
+// `new Intl.NumberFormat(locale, options)` `new Intl.DateTimeFormat(...)` and `new Intl.Collator(...)`: a formatter is what its
 // `format` does, so each call of it becomes `x.toLocaleString(locale, options)` marked with the kind
 // of value it takes, and a constant that only held the formatter is dropped.
 import type * as B from '@babel/types';
 import { ownNamesOf } from './globals';
 import type { HandFile, Project } from './files';
-import { call, copyOf, find, id, member, rewrite } from './rewrite';
-import { arrow } from './support-call';
+import { call, copyOf, find, id, keyName, member, rewrite, typed } from './rewrite';
+import { arrow, keyword } from './support-call';
 
 /** What a call formats, when a formatter said it. */
 export type Formatting = B.CallExpression & { formats?: 'number' | 'date' };
 
-const KINDS = { NumberFormat: 'number', DateTimeFormat: 'date' } as const;
+const KINDS = { NumberFormat: 'number', DateTimeFormat: 'date', Collator: 'text' } as const;
+
+type Kind = (typeof KINDS)[keyof typeof KINDS];
+
+/** The method that a formatter is used for. */
+const methodOf = (kind: Kind): string => (kind === 'text' ? 'compare' : 'format');
 
 interface Formatter {
-	readonly kind: 'number' | 'date';
+	readonly kind: Kind;
 	readonly args: readonly B.Node[];
 }
+
+const typedName = (name: string): B.Identifier => ({
+	...id(name),
+	typeAnnotation: typed(keyword('String')),
+});
 
 export function formatters(project: Project): void {
 	for (const file of project.files) if (!ownNamesOf(file).has('Intl')) one(project, file);
@@ -33,12 +43,12 @@ function read(e: B.Node | null | undefined): Formatter | null {
 function one(project: Project, { program }: HandFile): void {
 	const held = new Map<string, Formatter>();
 	const names = find(program, (n): n is B.Identifier => n.type === 'Identifier');
-	const formats = (parent: B.Node | null, key: string): boolean =>
+	const formats = (parent: B.Node | null, key: string, kind: Kind): boolean =>
 		key === 'object' &&
 		parent?.type === 'MemberExpression' &&
 		!parent.computed &&
 		parent.property.type === 'Identifier' &&
-		parent.property.name === 'format';
+		parent.property.name === methodOf(kind);
 	for (const v of find(
 		program,
 		(n): n is B.VariableDeclarator => n.type === 'VariableDeclarator',
@@ -49,7 +59,8 @@ function one(project: Project, { program }: HandFile): void {
 		// Every other mention must be `name.format`.
 		let uses = 0;
 		rewrite(program, (n, parent, key) => {
-			if (n.type === 'Identifier' && n.name === name && formats(parent, key)) uses++;
+			if (n.type === 'Identifier' && n.name === name && formats(parent, key, formatter.kind))
+				uses++;
 		});
 		if (uses === names.filter((i) => i.name === name).length - 1) held.set(name, formatter);
 	}
@@ -68,10 +79,20 @@ function one(project: Project, { program }: HandFile): void {
 				return { type: 'EmptyStatement' } as B.EmptyStatement;
 		const target = n.type === 'CallExpression' ? n.callee : n;
 		if (target.type !== 'MemberExpression' || target.computed) return;
-		if ((target.property as B.Identifier).name !== 'format') return;
 		const formatter = formatterOf(target.object);
-		if (!formatter) return;
+		if (!formatter || keyName({ key: target.property } as B.Node) !== methodOf(formatter.kind))
+			return;
 		const { kind, args } = formatter;
+		if (kind === 'text') {
+			const compared = (a: B.Expression, b: B.Expression): B.Expression =>
+				call(member(a, 'localeCompare'), [b, ...(copyOf(args) as B.Expression[])]);
+			if (n.type === 'CallExpression') {
+				const [a, b] = n.arguments as B.Expression[];
+				return a && b ? compared(a, b) : undefined;
+			}
+			const [a, b] = [project.names.fresh('a'), project.names.fresh('b')];
+			return arrow([typedName(a), typedName(b)], compared(id(a), id(b)));
+		}
 		const made = (value: B.Expression): B.Node =>
 			Object.assign(call(member(value, 'toLocaleString'), copyOf(args) as B.Expression[]), {
 				formats: kind,

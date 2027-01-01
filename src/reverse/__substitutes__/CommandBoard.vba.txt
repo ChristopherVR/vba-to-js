@@ -669,6 +669,8 @@ Public Function ToText(ByVal value As Variant) As String
         Err.Raise 5, , "A Date has no text of its own here: write it with toLocaleString or its fields"
     ElseIf VarType(value) = vbBoolean Then
         If value Then ToText = "true" Else ToText = "false"
+    ElseIf VarType(value) = vbDouble Then
+        If Abs(value) >= 1.7976931348623E+308 Then ToText = IIf(value < 0, "-Infinity", "Infinity") Else ToText = CStr(value)
     Else
         ToText = CStr(value)
     End If
@@ -1047,7 +1049,11 @@ Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Vari
 End Function
 
 ' value.name = item where the kind of the value is not known.
-Public Sub SetMember(ByVal value As Variant, ByVal name As Variant, ByVal item As Variant)
+Public Sub SetMember(ByRef value As Variant, ByVal name As Variant, ByVal item As Variant)
+    If IsArray(value) Then
+        If name = "length" Then ArrayResize value, item Else ArrayPut value, name, item
+        Exit Sub
+    End If
     If Not IsObject(value) Then Err.Raise 424
     If value Is Nothing Then Err.Raise 91
     If Not IsRecord(value) Then
@@ -1186,6 +1192,23 @@ Public Function ArrayItem(ByRef arr As Variant, ByVal index As Variant) As Varia
     If i < 0 Then Exit Function
     If IsObject(arr(LBound(arr) + i)) Then Set ArrayItem = arr(LBound(arr) + i) Else ArrayItem = arr(LBound(arr) + i)
 End Function
+
+' Stores an item (xs[i] = value), making the array longer when it has no such item yet.
+Public Sub ArrayPut(ByRef arr As Variant, ByVal index As Long, ByVal value As Variant)
+    If index >= ArrayLength(arr) Then ArrayResize arr, index + 1
+    If IsObject(value) Then Set arr(LBound(arr) + index) = value Else arr(LBound(arr) + index) = value
+End Sub
+
+' Gives an array n items (xs.length = n): the last ones go, or Empty ones are added.
+Public Sub ArrayResize(ByRef arr As Variant, ByVal n As Long)
+    If n = 0 Then
+        arr = Array()
+    ElseIf ArrayLength(arr) = 0 Then
+        ReDim arr(0 To n - 1)
+    Else
+        ReDim Preserve arr(LBound(arr) To LBound(arr) + n - 1)
+    End If
+End Sub
 
 ' A finite zero-based element position, or -1 when outside the string or array.
 Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal fromEnd As Boolean) As Long

@@ -33,6 +33,9 @@ export class Project {
 	/** Whether an async function of the program is written as a generator. */
 	drivesSteps = false;
 
+	/** What `e.code = ...` adds to errors that are made with `new Error(...)`. */
+	errorDetails: ReadonlySet<string> = new Set();
+
 	/** The class that arrays with two names live in, when the program has one. */
 	listClass: string | null = null;
 	/** Whether a function that is kept changes an array that something else holds too. */

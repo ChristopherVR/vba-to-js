@@ -70,7 +70,7 @@ Public Function crc(ByVal s As String) As Double
 End Function
 Public Sub one()
     If Not initialised Then Initialise
-    Debug.Print LCase$(VBA.Hex$(crc("123456789"))) & " " & CStr(TABLE(1)) & " " & CStr(TsSupport.ArrayLength(TABLE))
+    Debug.Print TsSupport.IntToRadix(crc("123456789"), 16) & " " & CStr(TABLE(1)) & " " & CStr(TsSupport.ArrayLength(TABLE))
     Dim i8
     i8 = TsSupport.TypedNew("Int8", 3)
     i8(0) = TsSupport.TypedValue("Int8", 200)
@@ -237,7 +237,7 @@ Public Function hex(ByRef b As Variant) As Variant
     For i2 = LBound(items) To UBound(items)
         Dim x As Double
         x = items(i2)
-        result = TsSupport.StrPad(LCase$(VBA.Hex$(x)), True, 2, "0")
+        result = TsSupport.StrPad(TsSupport.IntToRadix(x, 16), True, 2, "0")
         mapped(i2 - LBound(items)) = result
     Next
     hex = TsSupport.JoinText(mapped, "")
@@ -522,6 +522,49 @@ Attribute VB_Name = "TsSupport"
 Option Explicit
 Private shownDepth As Long
 
+' A finite number in base 2..36 (lower-case digits), with the digits of a fraction that tell it apart.
+Public Function IntToRadix(ByVal value As Double, ByVal radix As Long) As String
+    Const DIGITS As String = "0123456789abcdefghijklmnopqrstuvwxyz"
+    Dim neg As Boolean, n As Double, remVal As Long, out As String, part As Double, near As Double, tail As String
+    If radix < 2 Or radix > 36 Then Err.Raise 5
+    neg = value < 0#
+    n = Fix(Abs(value))
+    part = Abs(value) - n
+    If part > 0# Then
+        ' Half of the step between this number and the next one.
+        near = 2 ^ (Int(Log(Abs(value)) / Log(2#)) - 53)
+        Do
+            part = part * radix
+            near = near * radix
+            remVal = Int(part)
+            part = part - remVal
+            tail = tail & Mid$(DIGITS, remVal + 1, 1)
+            If (part > 0.5 Or (part = 0.5 And remVal Mod 2 = 1)) And part + near > 1# Then
+                ' Rounded up, which a last digit hands on to the one before it.
+                Do While Len(tail) > 0
+                    remVal = InStr(DIGITS, Right$(tail, 1))
+                    tail = Left$(tail, Len(tail) - 1)
+                    If remVal < radix Then
+                        tail = tail & Mid$(DIGITS, remVal + 1, 1)
+                        Exit Do
+                    End If
+                Loop
+                If Len(tail) = 0 Then n = n + 1#
+                Exit Do
+            End If
+        Loop While part >= near
+        If Len(tail) > 0 Then tail = "." & tail
+    End If
+    If n = 0# Then out = "0"
+    Do While n >= 1#
+        remVal = CLng(n - Int(n / radix) * radix)
+        out = Mid$(DIGITS, remVal + 1, 1) & out
+        n = Int(n / radix)
+    Loop
+    If neg Then out = "-" & out
+    IntToRadix = out & tail
+End Function
+
 ' Whether a value is TypeScript's undefined or null: Empty, Null or Nothing.
 Public Function IsNullish(ByVal value As Variant) As Boolean
     If IsObject(value) Then
@@ -618,6 +661,8 @@ Public Function ToText(ByVal value As Variant) As String
         ToText = "null"
     ElseIf VarType(value) = vbBoolean Then
         If value Then ToText = "true" Else ToText = "false"
+    ElseIf VarType(value) = vbDouble Then
+        If Abs(value) >= 1.7976931348623E+308 Then ToText = IIf(value < 0, "-Infinity", "Infinity") Else ToText = CStr(value)
     Else
         ToText = CStr(value)
     End If

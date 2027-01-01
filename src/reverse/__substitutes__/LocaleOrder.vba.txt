@@ -1,0 +1,505 @@
+' warning substitute 2:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 102:3 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 105:4 map is a loop over the array, with the callback written in place
+' warning substitute 108:13 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 114:15 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 115:13 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 116:14 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 117:13 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 118:12 A function expression is an object whose Apply method runs its body, hoisted into a procedure
+' warning substitute 124:2 sort is an insertion sort written in place (stable, as in TypeScript)
+' warning substitute 126:14 sort is an insertion sort written in place (stable, as in TypeScript)
+' warning substitute 128:3 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 129:3 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 130:3 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
+' warning substitute 132:2 sort is an insertion sort written in place (stable, as in TypeScript)
+' warning substitute 132:22 The right side of || runs only when needed, as in TypeScript, through an If (VBA's Or evaluates both)
+' warning substitute 133:14 map is a loop over the array, with the callback written in place
+' ==== LocaleOrder.bas
+Attribute VB_Name = "LocaleOrder"
+Private initialised As Boolean
+' Texts in the order of a language: localeCompare with its options, and Intl.Collator.
+Private words
+Private Sub row(ByVal o As String, ByVal f As Object)
+    If Not initialised Then Initialise
+    Dim i As Long
+    For i = 0 To TsSupport.ArrayLength(words) - 1
+        Dim mapped As Variant
+        Dim result As Variant
+        Dim i2 As Long
+        mapped = TsSupport.NewArray(TsSupport.ArrayLength(words))
+        For i2 = LBound(words) To UBound(words)
+            Dim w As String
+            w = words(i2)
+            Dim c
+            TsSupport.LetAny c, f.Apply(words(i), w)
+            Dim choice As String
+            If c < 0 Then
+                choice = "<"
+            Else
+                choice = IIf(c > 0, ">", "=")
+            End If
+            result = choice
+            If IsObject(result) Then Set mapped(i2 - LBound(words)) = result Else mapped(i2 - LBound(words)) = result
+        Next
+        Debug.Print o & " " & CStr(i) & " " & TsSupport.JoinText(mapped, "")
+    Next
+End Sub
+Private Sub pairs()
+    If Not initialised Then Initialise
+    row "plain", TsSupport.MakeFunction(New LocaleOrderFn, 1, Nothing)
+    row "num", TsSupport.MakeFunction(New LocaleOrderFn, 2, Nothing)
+    row "base", TsSupport.MakeFunction(New LocaleOrderFn, 3, Nothing)
+    row "acc", TsSupport.MakeFunction(New LocaleOrderFn, 4, Nothing)
+    row "up", TsSupport.MakeFunction(New LocaleOrderFn, 5, Nothing)
+End Sub
+
+Public Function TsLambdapairsLambda(ByVal a As Variant, ByVal b As Variant) As Variant
+    If Not initialised Then Initialise
+    TsLambdapairsLambda = TsSupport.LocaleCompare(a, b)
+End Function
+
+Public Function TsLambdapairsLambda2(ByVal a As Variant, ByVal b As Variant) As Variant
+    If Not initialised Then Initialise
+    TsLambdapairsLambda2 = TsSupport.LocaleCompare(a, b, numbers:=True)
+End Function
+
+Public Function TsLambdapairsLambda3(ByVal a As Variant, ByVal b As Variant) As Variant
+    If Not initialised Then Initialise
+    TsLambdapairsLambda3 = TsSupport.LocaleCompare(a, b, level:=1)
+End Function
+
+Public Function TsLambdapairsLambda4(ByVal a As Variant, ByVal b As Variant) As Variant
+    If Not initialised Then Initialise
+    TsLambdapairsLambda4 = TsSupport.LocaleCompare(a, b, level:=2)
+End Function
+
+Public Function TsLambdapairsLambda5(ByVal a As Variant, ByVal b As Variant) As Variant
+    If Not initialised Then Initialise
+    TsLambdapairsLambda5 = TsSupport.LocaleCompare(a, b, capitalsFirst:=True)
+End Function
+
+Private Sub collators()
+    If Not initialised Then Initialise
+    Dim xs
+    xs = Array("b10", "B9", "a", "C1")
+    Dim current As Variant
+    Dim j As Long
+    Dim result As Long
+    Dim i2 As Long
+    For i2 = LBound(xs) + 1 To UBound(xs)
+        TsSupport.LetAny current, xs(i2)
+        j = i2 - 1
+        Do While j >= LBound(xs)
+            Dim a2 As String
+            a2 = xs(j)
+            Dim b2 As String
+            b2 = current
+            result = TsSupport.LocaleCompare(a2, b2, level:=1, numbers:=True)
+            If result <= 0 Then Exit Do
+            TsSupport.LetAny xs(j + 1), xs(j)
+            j = j - 1
+        Loop
+        TsSupport.LetAny xs(j + 1), current
+    Next
+    Debug.Print Join(xs, ",")
+    Dim items As Variant
+    items = Array("x", "X", "é")
+    Dim current2 As Variant
+    Dim j2 As Long
+    Dim result2 As Long
+    Dim i3 As Long
+    For i3 = LBound(items) + 1 To UBound(items)
+        TsSupport.LetAny current2, items(i3)
+        j2 = i3 - 1
+        Do While j2 >= LBound(items)
+            Dim a3 As String
+            a3 = items(j2)
+            Dim b3 As String
+            b3 = current2
+            result2 = TsSupport.LocaleCompare(a3, b3)
+            If result2 <= 0 Then Exit Do
+            TsSupport.LetAny items(j2 + 1), items(j2)
+            j2 = j2 - 1
+        Loop
+        TsSupport.LetAny items(j2 + 1), current2
+    Next
+    Debug.Print Join(items, ",") & " " & CStr(TsSupport.LocaleCompare("a", "A", level:=1, numbers:=True))
+    Dim rows
+    rows = Array(TsSupport.NewObject("n", "b", "k", 2), TsSupport.NewObject("n", "A", "k", 1), TsSupport.NewObject("n", "a", "k", 3))
+    Dim current3 As Variant
+    Dim j3 As Long
+    Dim result3 As Variant
+    Dim i4 As Long
+    For i4 = LBound(rows) + 1 To UBound(rows)
+        TsSupport.LetAny current3, rows(i4)
+        j3 = i4 - 1
+        Do While j3 >= LBound(rows)
+            Dim p As Object
+            Set p = rows(j3)
+            Dim q As Object
+            Set q = current3
+            Dim value As Double
+            value = TsSupport.LocaleCompare(p("n"), q("n"), level:=1, numbers:=True)
+            If Not TsSupport.IsTruthy(value) Then
+                value = q("k") - p("k")
+            End If
+            result3 = value
+            If result3 <= 0 Then Exit Do
+            TsSupport.LetAny rows(j3 + 1), rows(j3)
+            j3 = j3 - 1
+        Loop
+        TsSupport.LetAny rows(j3 + 1), current3
+    Next
+    Dim mapped As Variant
+    Dim result4 As Variant
+    Dim i5 As Long
+    mapped = TsSupport.NewArray(TsSupport.ArrayLength(rows))
+    For i5 = LBound(rows) To UBound(rows)
+        Dim r As Object
+        Set r = rows(i5)
+        result4 = r("n") & r("k")
+        If IsObject(result4) Then Set mapped(i5 - LBound(rows)) = result4 Else mapped(i5 - LBound(rows)) = result4
+    Next
+    Debug.Print TsSupport.JoinText(mapped, ",")
+End Sub
+
+Public Sub main()
+    If Not initialised Then Initialise
+    pairs
+    collators
+End Sub
+
+Private Sub Initialise()
+    initialised = True
+    words = Array("a", "B", "b", "A", "é", "e", "ß", "ss", "SS", "a b", "a-b", "ab", "_a", "1", "10", "2", "02", "Z", "z", "ä", "Ä", "a1", "a10", "a2", "a01", "-1", "résumé", "resume", "Resume", "co-op", "coop", "CO-OP", "æ", "ae", "Æ", "ø", "o", "ó", "Ø", ChrW(322), "l", ChrW(321) & "ód" & ChrW(378), "lodz", ChrW(273), "d", "þ", "y", "zz", ChrW(331), "n", "ñ", "na", "œ", "oe", ChrW(305), "i", ChrW(913), ChrW(945), ChrW(969), ChrW(937), ChrW(1081), ChrW(1080), ChrW(1049), ChrW(1105), ChrW(1077), ChrW(1078), ChrW(20013), ChrW(25991), "?", "!", ".", ",", "$", "€", "%", "(", ")", """", "a" & vbTab & "b", "á b", "a c", "áa", "aá", "1.5", "1.10", "x²", "file 9", "file 10", "File 9", "v1.2.10", "v1.2.9", "naïve", "naive", "ç", "c", "cz")
+End Sub
+' ==== LocaleOrderFn.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "LocaleOrderFn"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Option Explicit
+' A function value: Apply calls the procedure Id names, with the environment it was made in.
+Public Id As Long
+Public Env As Object
+Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant, Optional ByVal a3 As Variant) As Variant
+    Dim result As Variant
+    Select Case Id
+        Case 1
+            TsSupport.LetAny result, LocaleOrder.TsLambdapairsLambda(a1, a2)
+        Case 2
+            TsSupport.LetAny result, LocaleOrder.TsLambdapairsLambda2(a1, a2)
+        Case 3
+            TsSupport.LetAny result, LocaleOrder.TsLambdapairsLambda3(a1, a2)
+        Case 4
+            TsSupport.LetAny result, LocaleOrder.TsLambdapairsLambda4(a1, a2)
+        Case 5
+            TsSupport.LetAny result, LocaleOrder.TsLambdapairsLambda5(a1, a2)
+    End Select
+    If IsObject(result) Then Set Apply = result Else Apply = result
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' Whether TypeScript treats a value as true: not Empty, Null, Nothing, False, 0 or "".
+Public Function IsTruthy(ByVal value As Variant) As Boolean
+    If IsObject(value) Then
+        IsTruthy = Not value Is Nothing
+    ElseIf IsArray(value) Then
+        IsTruthy = True
+    ElseIf IsEmpty(value) Or IsNull(value) Then
+        IsTruthy = False
+    ElseIf VarType(value) = vbString Then
+        IsTruthy = Len(value) > 0
+    Else
+        IsTruthy = value <> 0
+    End If
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ToText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ToText(value(i))
+            End If
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    ElseIf VarType(value) = vbDouble Then
+        If Abs(value) >= 1.7976931348623E+308 Then ToText = IIf(value < 0, "-Infinity", "Infinity") Else ToText = CStr(value)
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' The items of an array as one text; null and undefined give none.
+Public Function JoinText(ByVal items As Variant, ByVal separator As String) As String
+    Dim i As Long
+    For i = LBound(items) To UBound(items)
+        If i > LBound(items) Then JoinText = JoinText & separator
+        If IsObject(items(i)) Then
+            If Not items(i) Is Nothing Then JoinText = JoinText & ToText(items(i))
+        ElseIf Not IsEmpty(items(i)) And Not IsNull(items(i)) Then
+            JoinText = JoinText & ToText(items(i))
+        End If
+    Next
+End Function
+
+' A function value: the object (of a module's Fn class) set to call procedure id with its environment.
+Public Function MakeFunction(ByVal fn As Object, ByVal id As Long, ByVal env As Object, Optional ByVal self As Object = Nothing) As Object
+    fn.Id = id
+    Set fn.Env = env
+    If Not self Is Nothing Then Set fn.Self = self
+    Set MakeFunction = fn
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' A new array of n Empty items (new Array(n), the result of xs.map).
+Public Function NewArray(ByVal n As Long) As Variant
+    Dim out As Variant
+    out = Array()
+    If n > 0 Then ReDim out(0 To n - 1)
+    NewArray = out
+End Function
+
+' Text with each accent apart from its letter (NFD) or in one character with it (NFC), for Latin,
+' Greek and Cyrillic letters.
+Public Function StrNormalize(ByVal s As String, Optional ByVal form As String = "NFC") As String
+    Static apart As Object, whole As Object
+    Dim table As String, group As Variant, letters As String, c As String, mark As String
+    Dim i As Long, j As Long, start As Long, last As Long, order As Long, text As String
+    If form <> "NFC" And form <> "NFD" Then Err.Raise 5, , "The normalization form should be NFC or NFD."
+    If apart Is Nothing Then
+        Set apart = CreateObject("Scripting.Dictionary")
+        Set whole = CreateObject("Scripting.Dictionary")
+        table = table & "0300004100C0004500C8004900CC004F00D2005500D9006100E0006500E8006900EC006F00F2007500F900DC01DB00FC01DC004E01F8006E01F9041504000418040D043504500438045D01121E1401131E15014C1E50014D1E5100571E8000771E8100C21EA600E21EA701021EB001031EB100CA1EC000EA1EC100D41ED200F41ED301A01EDC01A11EDD01AF1EEA01B01EEB00591EF200791EF3 "
+        table = table & "0301004100C1004500C9004900CD004F00D3005500DA005900DD006100E1006500E9006900ED006F00F3007500FA007900FD0043010600630107004C0139006C013A004E0143006E014400520154007201550053015A0073015B005A0179007A017A00DC01D700FC01D8004701F4006701F500C501FA00E501FB00C601FC00E601FD00D801FE00F801FF00A803850391038603950388039703890399038A039F038C03A5038E03A9038F03CA039003B103AC03B503AD03B703AE03B903AF03CB03B003BF03CC03C503CD03C903CE03D203D304130403041A040C04330453043A045C00C71E0800E71E0901121E1601131E1700CF1E2E00EF1E2F004B1E30006B1E31004D1E3E006D1E3F00D51E4C00F51E4D014C1E52014D1E5300501E5400701E5501681E7801691E7900571E8200771E8300C21EA400E21EA501021EAE01031EAF00CA1EBE00EA1EBF00D41ED000F41ED101A01EDA01A11EDB01AF1EE801B01EE9 "
+        table = table & "0302004100C2004500CA004900CE004F00D4005500DB006100E2006500EA006900EE006F00F4007500FB00430108006301090047011C0067011D0048012400680125004A0134006A01350053015C0073015D00570174007701750059017600790177005A1E90007A1E911EA01EAC1EA11EAD1EB81EC61EB91EC71ECC1ED81ECD1ED9 0303004100C3004E00D1004F00D5006100E3006E00F1006F00F50049012800690129005501680075016900561E7C00761E7D00C21EAA00E21EAB01021EB401031EB500451EBC00651EBD00CA1EC400EA1EC500D41ED600F41ED701A01EE001A11EE101AF1EEE01B01EEF00591EF800791EF9 "
+        table = table & "0308004100C4004500CB004900CF004F00D6005500DC006100E4006500EB006900EF006F00F6007500FC007900FF00590178039903AA03A503AB03B903CA03C503CB03D203D404150401040604070435045104560457041004D2043004D304D804DA04D904DB041604DC043604DD041704DE043704DF041804E4043804E5041E04E6043E04E704E804EA04E904EB042D04EC044D04ED042304F0044304F1042704F4044704F5042B04F8044B04F900481E2600681E2700D51E4E00F51E4F016A1E7A016B1E7B00571E8400771E8500581E8C00781E8D00741E97 030A004100C5006100E50055016E0075016F00771E9800791E99 0327004300C7006300E70047012200670123004B0136006B0137004C013B006C013C004E0145006E014600520156007201570053015E0073015F0054016200740163004502280065022900441E1000641E1100481E2800681E29 "
+        table = table & "0304004101000061010100450112006501130049012A0069012B004F014C006F014D0055016A0075016B00DC01D500FC01D600C401DE00E401DF022601E0022701E100C601E200E601E301EA01EC01EB01ED00D6022A00F6022B00D5022C00F5022D022E0230022F02310059023200790233041804E2043804E3042304EE044304EF00471E2000671E211E361E381E371E391E5A1E5C1E5B1E5D 0306004101020061010300450114006501150047011E0067011F0049012C0069012D004F014E006F014F0055016C0075016D0423040E04180419043804390443045E041604C1043604C2041004D0043004D1041504D6043504D702281E1C02291E1D1EA01EB61EA11EB7 0328004101040061010500450118006501190049012E0069012F0055017200750173004F01EA006F01EB "
+        table = table & "03070043010A0063010B0045011600650117004701200067012100490130005A017B007A017C0041022600610227004F022E006F022F00421E0200621E0300441E0A00641E0B00461E1E00661E1F00481E2200681E23004D1E40006D1E41004E1E44006E1E4500501E5600701E5700521E5800721E5900531E6000731E61015A1E64015B1E6501601E6601611E671E621E681E631E6900541E6A00741E6B00571E8600771E8700581E8A00781E8B00591E8E00791E8F017F1E9B 030C0043010C0063010D0044010E0064010F0045011A0065011B004C013D006C013E004E0147006E0148005201580072015900530160007301610054016400740165005A017D007A017E004101CD006101CE004901CF006901D0004F01D1006F01D2005501D3007501D400DC01D900FC01DA004701E6006701E7004B01E8006B01E901B701EE029201EF006A01F00048021E0068021F 030B004F0150006F01510055017000750171042304F2044304F3 031B004F01A0006F01A1005501AF007501B0 030F004102000061020100450204006502050049020800690209004F020C006F020D005202100072021100550214007502150474047604750477 "
+        table = table & "0311004102020061020300450206006502070049020A0069020B004F020E006F020F00520212007202130055021600750217 032600530218007302190054021A0074021B 032500411E0000611E01 032300421E0400621E0500441E0C00641E0D00481E2400681E25004B1E32006B1E33004C1E36006C1E37004D1E42006D1E43004E1E46006E1E4700521E5A00721E5B00531E6200731E6300541E6C00741E6D00561E7E00761E7F00571E8800771E89005A1E92007A1E9300411EA000611EA100451EB800651EB900491ECA00691ECB004F1ECC006F1ECD01A01EE201A11EE300551EE400751EE501AF1EF001B01EF100591EF400791EF5 033100421E0600621E0700441E0E00641E0F004B1E34006B1E35004C1E3A006C1E3B004E1E48006E1E4900521E5E00721E5F00541E6E00741E6F005A1E94007A1E9500681E96 032D00441E1200641E1300451E1800651E19004C1E3C006C1E3D004E1E4A006E1E4B00541E7000741E7100551E7600751E77 033000451E1A00651E1B00491E2C00691E2D00551E7400751E75 032E00481E2A00681E2B 032400551E7200751E73 "
+        table = table & "030900411EA200611EA300C21EA800E21EA901021EB201031EB300451EBA00651EBB00CA1EC200EA1EC300491EC800691EC9004F1ECE006F1ECF00D41ED400F41ED501A01EDE01A11EDF00551EE600751EE701AF1EEC01B01EED00591EF600791EF7 "
+        For Each group In Split(Trim$(table), " ")
+            mark = ChrW$(CLng("&H" & Left$(group, 4)))
+            For i = 5 To Len(group) Step 8
+                c = ChrW$(CLng("&H" & Mid$(group, i, 4))) & mark
+                apart(ChrW$(CLng("&H" & Mid$(group, i + 4, 4)))) = c
+                whole(c) = ChrW$(CLng("&H" & Mid$(group, i + 4, 4)))
+            Next
+        Next
+    End If
+    ' Take the letters apart, each mark behind those that stand nearer to the letter.
+    For i = 1 To Len(s)
+        letters = Mid$(s, i, 1)
+        Do While apart.Exists(Left$(letters, 1))
+            letters = apart(Left$(letters, 1)) & Mid$(letters, 2)
+        Loop
+        For j = 1 To Len(letters)
+            c = Mid$(letters, j, 1)
+            order = MarkOrder(c)
+            start = Len(text)
+            If order > 0 Then
+                Do While start > 0
+                    If MarkOrder(Mid$(text, start, 1)) <= order Then Exit Do
+                    start = start - 1
+                Loop
+            End If
+            text = Left$(text, start) & c & Mid$(text, start + 1)
+        Next
+    Next
+    If form = "NFD" Then
+        StrNormalize = text
+        Exit Function
+    End If
+    letters = text
+    text = ""
+    start = 0
+    For i = 1 To Len(letters)
+        c = Mid$(letters, i, 1)
+        order = MarkOrder(c)
+        If order = 0 Then
+            text = text & c
+            start = Len(text)
+            last = 0
+        ElseIf start > 0 And last < order And whole.Exists(Mid$(text, IIf(start > 0, start, 1), 1) & c) Then
+            Mid$(text, start, 1) = whole(Mid$(text, start, 1) & c)
+        Else
+            text = text & c
+            last = order
+        End If
+    Next
+    StrNormalize = text
+End Function
+
+' Where an accent stands among those of a letter; 0 for what is no accent.
+Private Function MarkOrder(ByVal c As String) As Long
+    Select Case AscW(c)
+        Case &H334 To &H338: MarkOrder = 1
+        Case &H321, &H322, &H327, &H328: MarkOrder = 202
+        Case &H31B: MarkOrder = 216
+        Case &H316 To &H319, &H31C To &H320, &H323 To &H326, &H329 To &H333, &H339 To &H33C, &H347 To &H349, &H34D, &H34E, &H353 To &H356
+            MarkOrder = 220
+        Case &H345: MarkOrder = 240
+        Case &H300 To &H314, &H33D To &H344, &H346, &H34A To &H34C, &H350 To &H352, &H357, &H35B: MarkOrder = 230
+    End Select
+End Function
+
+' Which of two texts stands first: -1, 0 or 1. Level 1 looks at the letters only, 2 at the accents
+' too, 3 at everything and 4 at letters and capitals.
+Public Function LocaleCompare(ByVal a As String, ByVal b As String, Optional ByVal level As Long = 3, Optional ByVal numbers As Boolean = False, Optional ByVal capitalsFirst As Boolean = False) As Long
+    Static keys As Object
+    Dim parts(1 To 2) As Variant, s As String, key As String, i As Long
+    If StrComp(a, b, vbBinaryCompare) = 0 Then Exit Function
+    If keys Is Nothing Then Set keys = CreateObject("Scripting.Dictionary")
+    If keys.Count > 20000 Then keys.RemoveAll
+    For i = 1 To 2
+        s = IIf(i = 1, a, b)
+        key = IIf(numbers, "n", "t") & IIf(capitalsFirst, "c", "s") & s
+        If Not keys.Exists(key) Then keys.Add key, CollationKey(s, numbers, capitalsFirst)
+        parts(i) = keys(key)
+    Next
+    LocaleCompare = StrComp(parts(1)(0), parts(2)(0), vbBinaryCompare)
+    If LocaleCompare = 0 And (level = 2 Or level = 3) Then LocaleCompare = StrComp(parts(1)(1), parts(2)(1), vbBinaryCompare)
+    If LocaleCompare = 0 And level > 2 Then LocaleCompare = StrComp(parts(1)(2), parts(2)(2), vbBinaryCompare)
+End Function
+
+' The letters, the accents and the capitals of a text, each as a text that sorts by its codes.
+Private Function CollationKey(ByVal s As String, ByVal numbers As Boolean, ByVal capitalsFirst As Boolean) As Variant
+    Static signs As Object
+    Dim item As Variant, c As String, low As String, main As String, marks As String, sizes As String
+    Dim code As Long, i As Long, n As Long, size As String, isPlain As Boolean
+    If signs Is Nothing Then
+        Set signs = CreateObject("Scripting.Dictionary")
+        For Each item In Split("0009 000A 000B 000C 000D 0020 005F 002D 2010 2013 2014 002C 003B 003A 0021 00A1 003F 00BF 002E 2026 00B7 0027 2018 2019 201A 2039 203A 0022 201C 201D 201E 00AB 00BB 0028 0029 005B 005D 007B 007D 00A7 00B6 0040 002A 002F 005C 0026 0023 0025 2030 2020 2021 2022 2032 2033 0060 00B4 005E 00AF 00A8 00B8 00B0 00A9 00AE 2190 2192 2191 2193 002B 00B1 00F7 00D7 003C 003D 2260 003E 00AC 007C 00A6 007E 2212 221E 2248 2264 2265 00A4 00A2 0024 00A3 00A5 20AC 2116 2122" & _
+            "", " ")
+            signs.Add ChrW$(CLng("&H" & item)), ChrW$(20 + signs.Count)
+        Next
+        signs.Add ChrW$(160), signs(" ")
+        For Each item In Split("0301 0300 0306 0302 030C 030A 0308 030B 0303 0307 0338 0327 0328 0304", " ")
+            signs.Add ChrW$(CLng("&H" & item)), ChrW$(10 + n)
+            n = n + 1
+        Next
+        For Each item In Split("00E6ae0336 0153oe0336 00DFss0336 00F8o_0338 0142l_0335 0111d_0335 00F0d_0337 0127h_0335", " ")
+            signs.Add ChrW$(CLng("&H" & Left$(item, 4))), Replace(Mid$(item, 5, 2), "_", "") & ChrW$(CLng("&H" & Mid$(item, 7)))
+        Next
+        For Each item In Split("0131i 014Bn 00FEz 0259e 0192f 0167t", " ")
+            signs.Add ChrW$(CLng("&H" & Left$(item, 4))), ChrW$(601 + 10 * (Asc(Mid$(item, 5)) - 97))
+        Next
+    End If
+    isPlain = True
+    For i = 1 To Len(s)
+        If (AscW(Mid$(s, i, 1)) And &HFFFF&) > 127 Then isPlain = False: Exit For
+    Next
+    If Not isPlain Then
+        s = StrNormalize(s, "NFD")
+        ' (These two are letters of their own.)
+        s = Replace(s, ChrW$(&H438) & ChrW$(&H306), ChrW$(&H439), 1, -1, vbBinaryCompare)
+        s = Replace(s, ChrW$(&H418) & ChrW$(&H306), ChrW$(&H419), 1, -1, vbBinaryCompare)
+    End If
+    i = 1
+    Do While i <= Len(s)
+        c = Mid$(s, i, 1)
+        low = LCase$(c)
+        code = AscW(low) And &HFFFF&
+        size = ChrW$(IIf((c <> low) Xor capitalsFirst, 2, 1))
+        i = i + 1
+        If code >= 97 And code <= 122 Then
+            main = main & ChrW$(600 + 10 * (code - 97))
+            marks = marks & ChrW$(1)
+            sizes = sizes & size
+        ElseIf code >= 48 And code <= 57 Then
+            If numbers Then
+                n = i - 1
+                Do While i <= Len(s)
+                    If Not Mid$(s, i, 1) Like "#" Then Exit Do
+                    i = i + 1
+                Loop
+                Do While n < i And Mid$(s, n, 1) = "0"
+                    n = n + 1
+                Loop
+                main = main & ChrW$(IIf(i - n > 380, 590, 210 + i - n)) & Mid$(s, n, i - n)
+            Else
+                main = main & ChrW$(200 + code - 48)
+            End If
+            marks = marks & ChrW$(1)
+            sizes = sizes & ChrW$(1)
+        ElseIf code >= &H300 And code <= &H36F Then
+            If signs.Exists(c) Then marks = marks & signs(c) Else marks = marks & c
+        ElseIf signs.Exists(low) Then
+            c = signs(low)
+            If Len(c) = 1 Then
+                main = main & c
+                marks = marks & ChrW$(1)
+                sizes = sizes & size
+            Else
+                For n = 1 To Len(c) - 1
+                    main = main & ChrW$(600 + 10 * (Asc(Mid$(c, n, 1)) - 97))
+                    marks = marks & ChrW$(1) & IIf(n = 1, Right$(c, 1), "")
+                    sizes = sizes & size
+                Next
+            End If
+        ElseIf code >= 880 And (code < &H2000& Or code > &H200F&) And code <> &HFEFF& Then
+            main = main & ChrW$(code)
+            marks = marks & ChrW$(1)
+            sizes = sizes & size
+        ElseIf code > 160 And code <> 173 And code < 880 Then
+            main = main & ChrW$(870) & ChrW$(code)
+            marks = marks & ChrW$(1)
+            sizes = sizes & size
+        End If
+    Loop
+    CollationKey = Array(main, marks, sizes)
+End Function

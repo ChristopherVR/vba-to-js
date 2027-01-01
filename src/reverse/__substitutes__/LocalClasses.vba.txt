@@ -1,7 +1,5 @@
 ' warning substitute 12:2 VBA has no local classes or enums: this one is declared by the module
-' warning substitute 18:2 VBA has no local classes or enums: this one is declared by the module
 ' warning substitute 23:18 An object with methods or accessors is an object of a class of its own, CounterClass
-' warning substitute 18:2 VBA declares module variables before its procedures: this declaration is written at the top
 ' warning substitute 2:1 A VBA class is a module of its own: Point is written as a class module beside this one
 ' warning substitute 23:18 VBA's New takes no arguments: TsSupport.NewCounterClass makes the CounterClass and calls its Init
 ' warning substitute 38:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
@@ -17,6 +15,7 @@
 ' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init, and new CounterClass(...) is a support function that makes the object and calls it
 ' ==== LocalClasses.bas
 Attribute VB_Name = "LocalClasses"
+' Class expressions, classes and enums inside functions, and objects with methods and accessors.
 Public Enum Level
     Low = 1
     High = 5
@@ -40,7 +39,6 @@ Attribute VB_GlobalNameSpace = False
 Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
-' Class expressions, classes and enums inside functions, and objects with methods and accessors.
 Public x As Double
 Public y As Double
 Public Sub Init3(ByVal xValue As Double, ByVal yValue As Double)
@@ -136,6 +134,8 @@ Public Function ToText(ByVal value As Variant) As String
         ToText = "null"
     ElseIf VarType(value) = vbBoolean Then
         If value Then ToText = "true" Else ToText = "false"
+    ElseIf VarType(value) = vbDouble Then
+        If Abs(value) >= 1.7976931348623E+308 Then ToText = IIf(value < 0, "-Infinity", "Infinity") Else ToText = CStr(value)
     Else
         ToText = CStr(value)
     End If

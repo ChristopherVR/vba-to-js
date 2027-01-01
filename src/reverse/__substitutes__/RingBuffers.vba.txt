@@ -143,7 +143,9 @@ Public Function TsLambdamainLambda2(ByVal x As Variant, ByVal y As Variant) As V
     TsLambdamainLambda2 = x("p") < y("p")
 End Function
 
-Public Function TsLambdamainLambda3(ByVal a As Variant, ByVal b As Variant, ByVal c As Variant) As Variant
+Public Function TsLambdamainLambda3(ByVal a As Variant, Optional ByVal b As Variant, Optional ByVal c As Variant) As Variant
+    If IsMissing(b) And TypeName(b) = "Error" Then b = Empty
+    If IsMissing(c) And TypeName(c) = "Error" Then c = Empty
     Dim value As Variant
     TsSupport.LetAny value, TsSupport.Add(a * b, c)
     If IsObject(value) Then Set TsLambdamainLambda3 = value Else TsLambdamainLambda3 = value
@@ -577,6 +579,8 @@ Public Function ToText(ByVal value As Variant) As String
         ToText = "null"
     ElseIf VarType(value) = vbBoolean Then
         If value Then ToText = "true" Else ToText = "false"
+    ElseIf VarType(value) = vbDouble Then
+        If Abs(value) >= 1.7976931348623E+308 Then ToText = IIf(value < 0, "-Infinity", "Infinity") Else ToText = CStr(value)
     Else
         ToText = CStr(value)
     End If

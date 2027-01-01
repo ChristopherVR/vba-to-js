@@ -254,6 +254,8 @@ export class ForHeader {
 			else end = r;
 		} else return null;
 		const counterText = this.x.text(counterNode);
+		// (What a function keeps is a member of an object, which no For can count with.)
+		if (counterNode.type === 'Identifier' && counterText.includes('.')) return null;
 		return {
 			counter: counterText,
 			start: this.bound(startNode).text,

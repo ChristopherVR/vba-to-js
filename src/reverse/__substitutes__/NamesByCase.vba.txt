@@ -264,6 +264,8 @@ Public Function ToText(ByVal value As Variant) As String
         Err.Raise 5, , "A Date has no text of its own here: write it with toLocaleString or its fields"
     ElseIf VarType(value) = vbBoolean Then
         If value Then ToText = "true" Else ToText = "false"
+    ElseIf VarType(value) = vbDouble Then
+        If Abs(value) >= 1.7976931348623E+308 Then ToText = IIf(value < 0, "-Infinity", "Infinity") Else ToText = CStr(value)
     Else
         ToText = CStr(value)
     End If
