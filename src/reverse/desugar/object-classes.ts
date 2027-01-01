@@ -111,8 +111,12 @@ export class ObjectClasses {
 		const known = bodyOf(this.project, this.context(o, around));
 		if (!methods.length && !(known && isActing(known))) return null;
 		if (!this.chosen && methods.some((m) => m.generator)) return null;
-		if (o.properties.some((p) => p.type === 'SpreadElement' || p.computed || keyName(p) === null))
+		if (o.properties.some((p) => p.type === 'SpreadElement' || p.computed || keyName(p) === null)) {
+			// `{ ...api, subscribe(l) { ... } }` is a Dictionary, whose functions need no `this`.
+			if (methods.every((m) => m.kind === 'method' && !m.generator && !usesThis(m)))
+				o.properties = o.properties.map((p) => (p.type === 'ObjectMethod' ? held(p) : p));
 			return null;
+		}
 		const context = this.context(o, around);
 		const contract = this.contract(context);
 		const declares = methodNames(this.project, context);

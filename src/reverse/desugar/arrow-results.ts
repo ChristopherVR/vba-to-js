@@ -6,6 +6,7 @@ import type * as B from '@babel/types';
 import { isStatementLike, visitAll } from '../function-shape';
 import { changes, isArrayType } from '../value-functions';
 import type { Project } from './files';
+import { NameIndex } from './name-index';
 import { find, isFunction } from './rewrite';
 
 const RESULTS: Readonly<Record<string, B.TSType['type']>> = {
@@ -85,10 +86,36 @@ function keptResult(fn: B.Node, type: B.TSType | null, project: Project): void {
 	const own = type && typeNamed(type, project);
 	if (own) return informed(fn, own);
 	const result = ownResult(fn);
-	if (result?.type === 'TSBooleanKeyword') says(fn, result);
+	if (result) says(fn, result);
+}
+
+/** Gives the arrows that a call hands over the results that the function it calls asks for. */
+function handedResults(
+	n: B.CallExpression,
+	isDropped: boolean,
+	project: Project,
+	index: () => NameIndex,
+): void {
+	if (!n.arguments.some((a) => a.type === 'ArrowFunctionExpression')) return;
+	const { callee } = n;
+	const named = callee.type === 'Identifier' ? project.functionNamed(callee.name) : undefined;
+	const quiet = n.arguments.some(isQuiet);
+	const fn = named ?? (quiet ? index().target(n) : null);
+	if (fn)
+		n.arguments.forEach((a, i) => {
+			const p = fn.params[i];
+			const type = functionType(p, project);
+			if (type) informed(a, type);
+			else if (p?.type === 'Identifier' && !p.typeAnnotation) keptResult(a, null, project);
+		});
+	// `p.then((x) => xs.push(x))` is a promise of the number.
+	else if (!isDropped && callee.type === 'Identifier' && callee.name === ' support PromiseThen')
+		for (const a of n.arguments) keptResult(a, null, project);
 }
 
 export function arrowResults(project: Project): void {
+	let names: NameIndex | null = null;
+	const index = (): NameIndex => (names ??= new NameIndex(project));
 	for (const { program } of project.files) {
 		/** Names called for their value. */
 		const used = new Set<string>();
@@ -103,16 +130,14 @@ export function arrowResults(project: Project): void {
 		visitAll(program, (n) => {
 			for (const [fn, type] of returned(n)) keptResult(fn, type, project);
 			if (n.type === 'ObjectProperty') keptResult(n.value, null, project);
+			if (n.type === 'ArrayExpression')
+				for (const item of n.elements) if (item) keptResult(item, null, project);
 			if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier') {
 				informed(n.init, functionType(n.id, project));
 				if (!isQuiet(n.init) || !used.has(n.id.name)) return;
 				const result = ownResult(n.init);
 				if (result) says(n.init, result);
-			} else if (n.type === 'CallExpression' && n.callee.type === 'Identifier') {
-				if (!n.arguments.some((a) => a.type === 'ArrowFunctionExpression')) return;
-				const fn = project.functionNamed(n.callee.name);
-				n.arguments.forEach((a, i) => informed(a, functionType(fn?.params[i], project)));
-			}
+			} else if (n.type === 'CallExpression') handedResults(n, dropped.has(n), project, index);
 		});
 	}
 }

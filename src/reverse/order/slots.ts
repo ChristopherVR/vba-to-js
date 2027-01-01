@@ -26,6 +26,8 @@ export function placeParts(e: B.Expression, take: Operand, isObject: Whole): B.E
 	const at = bare(e) as B.Expression;
 	// `(o[k] ??= []).push(x)` stores first, and then changes what is there.
 	if (at.type === 'AssignmentExpression') return at;
+	// The array of a variable is changed where it is: a temporary would be a copy.
+	if (at.type === 'Identifier' && !isObject(at)) return at;
 	if (at.type !== 'MemberExpression') return at.type === 'ThisExpression' ? at : take(e, 'object');
 	const { object } = at;
 	const from =
