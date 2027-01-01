@@ -6,10 +6,11 @@ import { vbaMember } from '../../bridge/names';
 import type { ModuleContext } from '../context';
 import type { GeneratedModules } from '../generated';
 import type { ReversedModule } from '../options';
-import type { ClassOrigin } from '../desugar/class-origin';
+import { isGetter, type ClassOrigin } from '../desugar/class-origin';
 import { vbaIdentifier } from '../own-names';
 import type { PlannedProcedure } from '../output';
 import type { ProgramInfo } from '../program-info';
+import { fieldsWithGetters } from '../support-order';
 import { P, type SupportProcedure } from '../support-procedure';
 import { stringOut } from '../syntax';
 import { fieldsOf } from './class-fields';
@@ -22,6 +23,8 @@ export function classFields({ program, generated }: ModuleContext): void {
 	if (!classes.length) return;
 	generated.support.call('NewObject');
 	if (classes.some((c) => c.loose.size)) generated.support.call('OrUndefined');
+	if (classes.some((c) => c.origin.ofLiteral?.some(isGetter)))
+		generated.support.provide('FieldsOf', fieldsWithGetters);
 	generated.support.provide('ShowFields', () => showFields(classes, generated.shownFields ?? ''));
 }
 

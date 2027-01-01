@@ -3,6 +3,7 @@
 // when the object is made. A variable that changes afterwards is shared (shared-variables.ts), and
 // the name of the object itself is `this`.
 import type * as B from '@babel/types';
+import { isActing } from '../acting-types';
 import type { LiteralPart } from './class-origin';
 import { analyseCaptures, type Binding, type CaptureAnalysis } from '../substitutes/capture';
 import { annotate, interfaceNamed, valueType } from './annotations';
@@ -11,6 +12,7 @@ import type { HandFile, Project } from './files';
 import { find, id, isFunction, keyName, member, rewrite, run, self, store } from './rewrite';
 import {
 	asMethod,
+	bodyOf,
 	handOver,
 	methodOf,
 	ownerOf,
@@ -91,7 +93,7 @@ export class ObjectClasses {
 			)
 				out.push({ node: n, around });
 		};
-		walk(root, []);
+		walk(root, [this.file.program]);
 		return out;
 	}
 
@@ -106,7 +108,8 @@ export class ObjectClasses {
 					: p,
 			);
 		const methods = o.properties.filter((p): p is B.ObjectMethod => p.type === 'ObjectMethod');
-		if (!methods.length && !this.contract(this.context(o, around))) return null;
+		const known = bodyOf(this.project, this.context(o, around));
+		if (!methods.length && !(known && isActing(known))) return null;
 		if (!this.chosen && methods.some((m) => m.generator)) return null;
 		if (o.properties.some((p) => p.type === 'SpreadElement' || p.computed || keyName(p) === null))
 			return null;
@@ -234,13 +237,13 @@ export class ObjectClasses {
 		return placeType(this.project, o, around);
 	}
 
-	/** The interface with methods a type names, which VBA writes as a class to implement. */
+	/** The interface with methods or accessors a type names, which VBA writes as a class to implement. */
 	private contract(t: B.TSType | null): B.TSInterfaceDeclaration | null {
 		const d =
 			t?.type === 'TSTypeReference' && t.typeName.type === 'Identifier'
 				? interfaceNamed(this.project, t.typeName.name)
 				: null;
-		return d?.body.body.some((m) => m.type === 'TSMethodSignature') ? d : null;
+		return d && isActing(d.body) ? d : null;
 	}
 
 	private declare(

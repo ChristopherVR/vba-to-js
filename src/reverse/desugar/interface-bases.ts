@@ -2,6 +2,7 @@
 // the module of `Log` has the members of `Named` too, and a class that implements `Log` implements
 // `Named` as well, as something may take it as one.
 import type * as B from '@babel/types';
+import { isActing } from '../acting-types';
 import type { ClassPlace, Project } from './files';
 import { copyOf, find, id, keyName } from './rewrite';
 
@@ -10,8 +11,7 @@ type Interfaces = ReadonlyMap<string, B.TSInterfaceDeclaration>;
 const named = (list: readonly { readonly expression: B.Node }[] | null | undefined): string[] =>
 	(list ?? []).flatMap(({ expression: e }) => (e.type === 'Identifier' ? [e.name] : []));
 
-const isModule = (d: B.TSInterfaceDeclaration): boolean =>
-	d.body.body.some((m) => m.type === 'TSMethodSignature');
+const isModule = (d: B.TSInterfaceDeclaration): boolean => isActing(d.body);
 
 function complete(d: B.TSInterfaceDeclaration, all: Interfaces, done: Set<B.Node>): void {
 	if (done.has(d)) return;

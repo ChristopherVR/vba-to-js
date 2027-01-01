@@ -327,7 +327,7 @@ Public Function JsonObject(ByVal value As Object) As Variant
     Dim out As Variant
     Select Case TypeName(value)
         Case "OClass"
-            out = Array(NewObject("a", value.a, "f", value.f, "u", value.u, "d", value.d))
+            out = Array(NewObject("a", value.a, "u", value.u, "d", value.d))
         Case Else
             Err.Raise 5, , "Only arrays, Dictionaries and values can be written as JSON"
     End Select

@@ -6,6 +6,7 @@
 // function object (`Object` with an `Apply` method), `Promise<T>` is `T`, and a union of literal
 // types is their common type.
 import type * as B from '@babel/types';
+import { isActing } from './acting-types';
 import { fixedStringAliasWidth } from '../bridge/fixed-string';
 import { vbaIdentifier } from './own-names';
 import { VBA_TYPE_OF_TS } from '../bridge/types';
@@ -136,7 +137,7 @@ export function vbaTypeOf(t: B.TSType | null | undefined, names: TypeNames, dept
 	}
 	if (t.type === 'TSConstructorType') return { type: CALLABLE, unsupported: false };
 	// An object with methods is one of a class, which a literal gets (desugar/object-classes.ts).
-	if (t.type === 'TSTypeLiteral' && t.members.some((m) => m.type === 'TSMethodSignature'))
+	if (t.type === 'TSTypeLiteral' && isActing(t))
 		return { type: scalar('Object', true), unsupported: false };
 	const read = (x: B.TSType | null | undefined): VbaType | null => inner(x).type;
 	if (t.type === 'TSTypeLiteral') {

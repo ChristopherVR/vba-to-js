@@ -9,7 +9,7 @@ import type { ClassOrigin } from '../desugar/class-origin';
 import type { ExpressionWriter } from '../expressions';
 import { P, type SupportProcedure } from '../support-procedure';
 import { atom, stringOut, type Out } from '../syntax';
-import { fieldsOf, own } from './class-fields';
+import { own, valuesOf } from './class-fields';
 import { classFields } from './shown-fields';
 
 const isNothing = (e: B.Node | undefined): boolean =>
@@ -98,8 +98,8 @@ function classObjects(x: ExpressionWriter): ReadonlyMap<string, string> {
 				m.key.type === 'Identifier' &&
 				m.key.name === 'toJSON',
 		);
-		const fields = fieldsOf(d);
 		const origin: ClassOrigin = d.body;
+		const fields = valuesOf(d);
 		const hidden = fields.find((f) => f.hidden);
 		let why = '';
 		if (method?.params.length) why = 'its toJSON takes an argument, which VBA does not give it';

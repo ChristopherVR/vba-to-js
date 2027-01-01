@@ -1,6 +1,7 @@
 // The members of an object literal on their way to a class (object-classes.ts): what its type
 // declares, functions as methods and methods as functions, and the names its methods use.
 import type * as B from '@babel/types';
+import { isActing } from '../acting-types';
 import { interfaceNamed } from './annotations';
 import type { Project } from './files';
 import {
@@ -50,20 +51,32 @@ export function replace(
 		});
 }
 
-/** What a type declares, when it is an interface or an object type. */
-export function membersOf(project: Project, t: B.TSType | null): readonly B.TSTypeElement[] {
-	if (t?.type === 'TSTypeLiteral') return t.members;
-	if (t?.type !== 'TSTypeReference' || t.typeName.type !== 'Identifier') return [];
+/** The interface or the object type that a type is. */
+export function bodyOf(
+	project: Project,
+	t: B.TSType | null,
+): B.TSInterfaceBody | B.TSTypeLiteral | null {
+	if (t?.type === 'TSTypeLiteral') return t;
+	if (t?.type !== 'TSTypeReference' || t.typeName.type !== 'Identifier') return null;
 	const { name } = t.typeName;
-	return interfaceNamed(project, name)?.body.body ?? membersOf(project, project.aliasNamed(name));
+	return interfaceNamed(project, name)?.body ?? bodyOf(project, project.aliasNamed(name));
 }
 
-/** The methods a type declares (`inc(): void`), when it declares any. */
+/** What a type declares, when it is an interface or an object type. */
+export function membersOf(project: Project, t: B.TSType | null): readonly B.TSTypeElement[] {
+	const body = bodyOf(project, t);
+	return body?.type === 'TSInterfaceBody' ? body.body : (body?.members ?? []);
+}
+
+/** The methods a type declares (`inc(): void`), when its objects are those of a class. */
 export function methodNames(project: Project, t: B.TSType | null): Set<string> | null {
-	const names = membersOf(project, t).flatMap((m) =>
-		m.type === 'TSMethodSignature' ? [keyName(m) ?? ''] : [],
+	const body = bodyOf(project, t);
+	if (!body || !isActing(body)) return null;
+	return new Set(
+		membersOf(project, t).flatMap((m) =>
+			m.type === 'TSMethodSignature' ? [keyName(m) ?? ''] : [],
+		),
 	);
-	return names.length ? new Set(names) : null;
 }
 
 /** `inc: () => { ... }` as a method. */

@@ -1003,7 +1003,7 @@ Public Function JsonObject(ByVal value As Object) As Variant
         Case "SharedList"
             out = Array(NewObject("items", value.items))
         Case "ObjectClass"
-            Err.Raise 5, , "ObjectClass: its field allGiven is private, which only the class itself can read in VBA: give the class a toJSON method"
+            out = Array(NewObject())
         Case Else
             Err.Raise 5, , "Only arrays, Dictionaries and values can be written as JSON"
     End Select

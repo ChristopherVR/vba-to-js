@@ -9,6 +9,9 @@ export interface LiteralPart {
 	readonly says: string | null;
 }
 
+/** Whether a property is one that code gives a value. */
+export const isGetter = ({ says }: LiteralPart): boolean => !!says?.startsWith('[Getter');
+
 /** The body of a class, with where it comes from. */
 export type ClassOrigin = B.ClassBody & {
 	ofProgram?: true;

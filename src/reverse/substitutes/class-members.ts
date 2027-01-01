@@ -18,11 +18,17 @@ export const ownerOf = (x: ExpressionWriter, e: B.Node): ClassInfo | null =>
 /** The fields of an object of a class as a Dictionary; null when some of them have no value here. */
 export function fieldsAsRecord(x: ExpressionWriter, e: B.Expression, names = false): string | null {
 	const cls = ownerOf(x, e);
+	// An object type whose objects have accessors is known as Object.
+	const t = cls ? null : x.kindOf(e);
+	if (!cls && !(x.ctx.handwritten && t?.object && t.name === 'Object' && !t.dict && !t.array))
+		return null;
 	const origin: ClassOrigin | null | undefined =
 		cls && x.ctx.program.classDeclaration(cls.name)?.body;
-	if (!origin) return null;
 	// (The functions of an object literal are no values of the class that stands for it.)
-	if (!names && origin.ofLiteral?.some((p) => p.says !== null)) return null;
+	const isFunction = origin
+		? origin.ofLiteral?.some((p) => p.says?.startsWith('[Function'))
+		: cls && [...cls.members.values()].some((m) => m.kind === 'method');
+	if (!names && isFunction) return null;
 	classFields(x.ctx);
 	return `${x.ctx.generated.support.call('FieldsOf')}(${x.text(e)})`;
 }

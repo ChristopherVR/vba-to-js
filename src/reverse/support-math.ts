@@ -345,6 +345,17 @@ Public Function JsAtanh(ByVal x As Double) As Double
 	JsAtanh = 0.5 * Log((1# + x) / (1# - x))
 End Function`,
 	),
+	JsImul: P(
+		['ToInt32'],
+		`' The low 32 bits of a product, as Math.imul gives them.
+Public Function JsImul(ByVal a As Double, ByVal b As Double) As Double
+	Dim x As Double, y As Double, low As Double
+	x = ToInt32(a)
+	y = ToInt32(b)
+	low = x - Int(x / 65536#) * 65536#
+	JsImul = ToInt32(ToInt32((x - low) / 65536# * y) * 65536# + low * y)
+End Function`,
+	),
 	JsClz32: P(
 		[],
 		`' Count leading zero bits in the unsigned 32-bit integer value.

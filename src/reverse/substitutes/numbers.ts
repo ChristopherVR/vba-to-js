@@ -160,6 +160,8 @@ export class NumberFunctions {
 				const list = this.x.calls.args(args);
 				return atom(`${this.support.call(name === 'max' ? 'MaxOf' : 'MinOf')}(${list})`);
 			}
+			case 'imul':
+				return atom(`${this.support.call('JsImul')}(${a(0).text}, ${a(1).text})`);
 			case 'hypot':
 				this.x.ctx.substitute(
 					e,

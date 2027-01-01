@@ -9,6 +9,31 @@ import { VALUE_PROCEDURES } from './support-values';
 
 type Procedures = Readonly<Record<string, SupportProcedure>>;
 
+/** `FieldsOf` for a program whose object literals have getters, which are read. */
+export const fieldsWithGetters = (): SupportProcedure =>
+	P(
+		['ShowFields', 'IsRecord', 'OwnName'],
+		`' The fields of an object of a class, as the Dictionary an object literal would be.
+Public Function FieldsOf(ByVal value As Object) As Object
+	Dim label As String, key As Variant, item As Variant, out As Object
+	If IsRecord(value) Then
+		Set FieldsOf = value
+		Exit Function
+	End If
+	Set out = ShowFields(value, label)
+	Set FieldsOf = out
+	If out Is Nothing Then Exit Function
+	For Each key In out.Keys
+		If VarType(out(key)) = vbString Then
+			If out(key) Like vbNullChar & "[[]Getter*" Then
+				item = Array(CallByName(value, OwnName(key), VbGet))
+				If IsObject(item(0)) Then Set out(key) = item(0) Else out(key) = item(0)
+			End If
+		End If
+	Next
+End Function`,
+	);
+
 export const ORDER_PROCEDURES: Procedures = {
 	FieldsOf: P(
 		['ShowFields', 'IsRecord'],

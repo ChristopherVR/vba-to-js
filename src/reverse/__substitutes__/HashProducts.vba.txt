@@ -1,0 +1,45 @@
+' warning substitute 11:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' ==== HashProducts.bas
+Attribute VB_Name = "HashProducts"
+' Math.imul: the low 32 bits of a product, as hash functions use it.
+Private Function hash(ByVal s As String) As Double
+    Dim h As Double
+    h = 2166136261
+    Dim i As Long
+    For i = 0 To Len(s) - 1
+        h = TsSupport.ToInt32(h) Xor AscW(Mid$(s, i + 1, 1)) And &HFFFF&
+        h = TsSupport.JsImul(h, 16777619)
+    Next
+    hash = TsSupport.ShiftRightZero(h, 0)
+End Function
+Public Sub main()
+    Debug.Print CStr(hash("hello")) & " " & CStr(hash("")) & " " & CStr(TsSupport.JsImul(&H7FFFFFFF&, 3)) & " " & CStr(TsSupport.JsImul(-5, 12)) & " " & CStr(TsSupport.JsImul(4294967295, 5)) & " " & CStr(TsSupport.JsImul(65537, 65537)) & " " & CStr(TsSupport.JsImul(-2147483648, -1))
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' The low 32 bits of a product, as Math.imul gives them.
+Public Function JsImul(ByVal a As Double, ByVal b As Double) As Double
+    Dim x As Double, y As Double, low As Double
+    x = ToInt32(a)
+    y = ToInt32(b)
+    low = x - Int(x / 65536#) * 65536#
+    JsImul = ToInt32(ToInt32((x - low) / 65536# * y) * 65536# + low * y)
+End Function
+
+' x | 0: the number without its fraction, as 32 bits with a sign.
+Public Function ToInt32(ByVal n As Double) As Long
+    n = Fix(n)
+    n = n - Int(n / 4294967296#) * 4294967296#
+    If n >= 2147483648# Then n = n - 4294967296#
+    ToInt32 = n
+End Function
+
+' a >>> b: the number as 32 bits without a sign, moved to the right.
+Public Function ShiftRightZero(ByVal a As Double, ByVal b As Long) As Double
+    a = Fix(a)
+    a = a - Int(a / 4294967296#) * 4294967296#
+    ShiftRightZero = Int(a / 2 ^ (b And 31))
+End Function

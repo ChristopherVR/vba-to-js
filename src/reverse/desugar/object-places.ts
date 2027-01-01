@@ -5,6 +5,7 @@ import { annotationOf } from './annotations';
 import { declared, type Project } from './files';
 import { membersOf, methodNames } from './object-members';
 import { find, isFunction, keyName } from './rewrite';
+import { patternNames } from './steps/bindings';
 
 type Around = readonly B.Node[];
 
@@ -46,15 +47,17 @@ function present(t: B.TSType | null): B.TSType | null {
 }
 
 function itemOf(t: B.TSType | null): B.TSType | null {
+	if (t?.type === 'TSTypeOperator') return itemOf(t.typeAnnotation ?? null);
 	if (t?.type === 'TSArrayType') return t.elementType;
 	if (t?.type !== 'TSTypeReference' || t.typeName.type !== 'Identifier') return null;
 	return LISTS.test(t.typeName.name) ? (t.typeParameters?.params[0] ?? null) : null;
 }
 
-/** The parameters of what a call runs, when only one thing of the program has that name. */
+/** The parameters of what a call with the literal `o` runs, when only one thing can be meant. */
 function parametersOf(
 	project: Project,
 	e: B.CallExpression | B.NewExpression,
+	o: B.Node,
 ): readonly B.Node[] | null {
 	const { callee: c } = e;
 	if (c.type === 'Identifier') {
@@ -81,8 +84,89 @@ function parametersOf(
 		.classes()
 		.flatMap(({ node }) => node.body.body)
 		.filter((m): m is B.ClassMethod => m.type === 'ClassMethod' && keyName(m) === name);
-	return found.length === 1 ? (found[0] as B.ClassMethod).params : null;
+	if (found.length < 2) return found[0]?.params ?? null;
+	// Of methods with one name, the one that takes an object with these properties.
+	const at = e.arguments.indexOf(o as B.Expression);
+	const keys = o.type === 'ObjectExpression' ? o.properties.map(keyName) : [];
+	const fits = found.filter(({ params }) => {
+		const names = new Set(membersOf(project, present(parameterType(params[at]))).map(keyName));
+		return names.size > 0 && keys.every((k) => k !== null && names.has(k));
+	});
+	return fits.length === 1 ? (fits[0] as B.ClassMethod).params : null;
 }
+
+/** `Map<string, User>` of `new Map<string, User>()`. */
+const madeType = (e: B.Node | null | undefined): B.TSType | null =>
+	e?.type === 'NewExpression' && e.callee.type === 'Identifier'
+		? ({
+				type: 'TSTypeReference',
+				typeName: e.callee,
+				typeParameters: e.typeParameters,
+			} as B.TSTypeReference)
+		: null;
+
+/** What a variable of the functions around, or a field of `this`, says it is. */
+function heldType(e: B.Node, around: Around): B.TSType | null {
+	if (e.type === 'MemberExpression' && e.object.type === 'ThisExpression') {
+		const cls = around.find((n): n is B.ClassDeclaration => n.type === 'ClassDeclaration');
+		const name = keyName({ key: e.property } as B.Node);
+		const fields = (cls?.body.body ?? []).flatMap((m): B.Node[] => {
+			if (m.type === 'ClassProperty') return keyName(m) === name ? [m] : [];
+			if (m.type !== 'ClassMethod' || m.kind !== 'constructor') return [];
+			return m.params.filter(
+				(p) => p.type === 'TSParameterProperty' && patternNames(p).some((i) => i.name === name),
+			);
+		});
+		const [field] = fields;
+		return field?.type === 'ClassProperty'
+			? (annotationOf(field) ?? madeType(field.value))
+			: parameterType(field);
+	}
+	if (e.type !== 'Identifier') return null;
+	const isNamed = (p: B.Node): boolean => patternNames(p).some((i) => i.name === e.name);
+	for (const n of [...around].reverse()) {
+		const param = isFunction(n) ? n.params.find(isNamed) : undefined;
+		if (param) return parameterType(param);
+		const body =
+			n.type === 'BlockStatement' || n.type === 'Program' ? (n.body as B.Statement[]) : [];
+		for (const s of body) {
+			const d = declared(s);
+			const v = d.type === 'VariableDeclaration' && d.declarations.find((x) => isNamed(x.id));
+			if (v) return annotationOf(v.id) ?? madeType(v.init);
+		}
+	}
+	return null;
+}
+
+/** The type of what `held[key]` is. */
+function valueOf(t: B.TSType | null): B.TSType | null {
+	const isRecord =
+		t?.type === 'TSTypeReference' &&
+		t.typeName.type === 'Identifier' &&
+		t.typeName.name === 'Record';
+	if (isRecord) return t.typeParameters?.params[1] ?? null;
+	const index = t?.type === 'TSTypeLiteral' && t.members.find((m) => m.type === 'TSIndexSignature');
+	return index ? annotationOf(index) : itemOf(t);
+}
+
+/** The type of what a list or a Map is given: `users.push({ ... })`, `this.byName.set(k, { ... })`. */
+function storedType(
+	{ callee: c }: B.CallExpression | B.NewExpression,
+	at: number,
+	around: Around,
+): B.TSType | null {
+	if (c.type !== 'MemberExpression' || c.computed) return null;
+	const name = keyName({ key: c.property } as B.Node);
+	const t = heldType(c.object, around);
+	if (name === 'push' || name === 'unshift') return itemOf(t);
+	if (t?.type !== 'TSTypeReference' || t.typeName.type !== 'Identifier') return null;
+	const [first, second] = t.typeParameters?.params ?? [];
+	if (name === 'set' && at === 1 && t.typeName.name === 'Map') return second ?? null;
+	return name === 'add' && t.typeName.name === 'Set' ? (first ?? null) : null;
+}
+
+const lastFunction = (around: Around): number =>
+	around.length - 1 - [...around].reverse().findIndex(isFunction);
 
 /** The same through the places that hold it: a literal, an array, a field, an argument. */
 function given(project: Project, o: B.Node, around: Around, depth = 0): B.TSType | null {
@@ -96,6 +180,21 @@ function given(project: Project, o: B.Node, around: Around, depth = 0): B.TSType
 		case 'LogicalExpression':
 		case 'ParenthesizedExpression':
 			return given(project, parent, outer, depth + 1);
+		case 'ArrowFunctionExpression':
+		case 'ReturnStatement': {
+			// `xs.map((n) => ({ ... }))` gives a list of them.
+			const at = parent.type === 'ReturnStatement' ? lastFunction(outer) : outer.length;
+			const mapped = outer[at - 1];
+			if (parent.type === 'ArrowFunctionExpression' && parent.body !== o) return null;
+			if (mapped?.type !== 'CallExpression' || mapped.callee.type !== 'MemberExpression')
+				return null;
+			if (keyName({ key: mapped.callee.property } as B.Node) !== 'map') return null;
+			return present(itemOf(given(project, mapped, outer.slice(0, at - 1), depth + 1)));
+		}
+		case 'SpreadElement':
+			return outer.at(-1)?.type === 'ArrayExpression'
+				? given(project, outer.at(-1) as B.Node, outer.slice(0, -1), depth + 1)
+				: null;
 		case 'ArrayExpression':
 			return present(itemOf(given(project, parent, outer, depth + 1)));
 		case 'ObjectProperty': {
@@ -109,6 +208,9 @@ function given(project: Project, o: B.Node, around: Around, depth = 0): B.TSType
 			return present(annotationOf(parent));
 		case 'AssignmentExpression': {
 			const { left } = parent;
+			if (left.type === 'Identifier') return present(heldType(left, outer));
+			if (left.type === 'MemberExpression' && left.computed)
+				return present(valueOf(heldType(left.object, outer)));
 			if (left.type !== 'MemberExpression' || left.object.type !== 'ThisExpression') return null;
 			const cls = around.find((n): n is B.ClassDeclaration => n.type === 'ClassDeclaration');
 			const name = keyName({ key: left.property } as B.Node);
@@ -118,12 +220,18 @@ function given(project: Project, o: B.Node, around: Around, depth = 0): B.TSType
 		case 'CallExpression':
 		case 'NewExpression': {
 			const at = parent.arguments.indexOf(o as B.Expression);
-			return at < 0 ? null : present(parameterType(parametersOf(project, parent)?.[at]));
+			if (at < 0) return null;
+			const own = parameterType(parametersOf(project, parent, o)?.[at]);
+			return present(own ?? storedType(parent, at, outer));
 		}
 		default:
 			return null;
 	}
 }
+
+/** The type of the place of a literal, however far it is. */
+export const typeOfPlace = (project: Project, o: B.Node, around: Around): B.TSType | null =>
+	said(project, o, around) ?? given(project, o, around);
 
 /** The type of the place of a literal, when it is near, or when it has methods. */
 export function placeType(project: Project, o: B.Node, around: Around): B.TSType | null {

@@ -3,6 +3,7 @@
 // `class Item`, where a VBA project has one of a name. Such a type gets another name, in the file that
 // declares it and wherever it is imported from there, also through a file that only exports it again.
 import type * as B from '@babel/types';
+import { isActing } from '../acting-types';
 import { isVbaKeyword } from '../../bridge/vba-names';
 import type { NameAllocator } from '../names-alloc';
 import { spanOf } from '../source';
@@ -26,7 +27,7 @@ const isShared = (n: TypeDeclaration, exported: ReadonlySet<B.Node>): boolean =>
 	exported.has(n) ||
 	n.type === 'ClassDeclaration' ||
 	n.type === 'TSEnumDeclaration' ||
-	(n.type === 'TSInterfaceDeclaration' && n.body.body.some((m) => m.type === 'TSMethodSignature'));
+	(n.type === 'TSInterfaceDeclaration' && isActing(n.body));
 
 const word = (n: B.Identifier | B.StringLiteral): string =>
 	n.type === 'Identifier' ? n.name : n.value;

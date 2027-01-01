@@ -547,6 +547,39 @@ Private Function ShowFields(ByVal value As Object, ByRef label As String) As Obj
     End Select
 End Function
 
+' The fields of an object of a class, as the Dictionary an object literal would be.
+Public Function FieldsOf(ByVal value As Object) As Object
+    Dim label As String, key As Variant, item As Variant, out As Object
+    If IsRecord(value) Then
+        Set FieldsOf = value
+        Exit Function
+    End If
+    Set out = ShowFields(value, label)
+    Set FieldsOf = out
+    If out Is Nothing Then Exit Function
+    For Each key In out.Keys
+        If VarType(out(key)) = vbString Then
+            If out(key) Like vbNullChar & "[[]Getter*" Then
+                item = Array(CallByName(value, OwnName(key), VbGet))
+                If IsObject(item(0)) Then Set out(key) = item(0) Else out(key) = item(0)
+            End If
+        End If
+    Next
+End Function
+
+' Whether an object keeps its members as items: a Dictionary, or a proxy of one.
+Public Function IsRecord(ByVal value As Object) As Boolean
+    IsRecord = TypeName(value) = "Dictionary" Or TypeName(value) Like "TsProxy*"
+End Function
+
+' The name that a member of a class has in VBA, where Visual Basic refuses the one of TypeScript.
+Private Function OwnName(ByVal name As String) As String
+    Select Case name
+        Case "open": OwnName = "OpenValue"
+        Case Else: OwnName = name
+    End Select
+End Function
+
 ' The number of items of an array (0 for one without bounds yet).
 Public Function ArrayLength(ByRef arr As Variant) As Long
     If Not IsArray(arr) Then Exit Function

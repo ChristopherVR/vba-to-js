@@ -18,7 +18,11 @@ export function consoleCall(
 	name: string,
 	text: (e: B.Expression) => Out,
 ): string[] | null {
-	if (!PRINTS.has(name)) return null;
+	if (name === 'table' && e.arguments.length) return table(x, e);
+	if (!PRINTS.has(name))
+		return x.ctx.handwritten
+			? [x.unsupported(e, `console.${name} has no VBA form: Debug.Print only prints`).text]
+			: null;
 	x.ctx.substituteOnce(
 		e,
 		`console.${name} is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator)`,
@@ -37,6 +41,17 @@ export function consoleCall(
 		.slice(1)
 		.reduce((acc, p) => binaryOut('&', binaryOut('&', acc, stringOut(' ')), p), parts[0] as Out);
 	return [`Debug.Print ${joined.text}`];
+}
+
+/** `console.table(rows, names)`, in lines of + - and |. */
+function table(x: ExpressionWriter, e: B.CallExpression): string[] {
+	x.ctx.substituteOnce(
+		e,
+		'console.table prints its table with + - and |: the Immediate window has no characters for the lines that Node draws',
+	);
+	classFields(x.ctx);
+	const args = e.arguments.map((a) => x.valueText(a as B.Expression));
+	return [`Debug.Print ${x.ctx.generated.support.call('TableText')}(${args.join(', ')})`];
 }
 
 /** `console.log('%s is %d', name, n)`: the first text with the values in it, and what is left. */

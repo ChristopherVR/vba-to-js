@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.244](./0.1.244) | 2027-01-01 | Getters and setters in object literals, console.table and Math.imul.                   |
 | [0.1.243](./0.1.243) | 2027-01-01 | Functions with properties, merged namespaces, hidden names and stored error values.    |
 | [0.1.242](./0.1.242) | 2027-01-01 | Order of whole-number keys; objects of classes with Object.keys, in, spread and JSON.  |
 | [0.1.241](./0.1.241) | 2027-01-01 | Comparisons with true, union types, destructuring at the top of a file, JSON errors.   |

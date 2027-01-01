@@ -125,7 +125,7 @@ describe('hand-written TypeScript', () => {
 				/decorator has no VBA form here, as d is not a function of the program/,
 			],
 			[
-				'export function f(): void {\n\tconst o: { a: number } = { get a() { return 1; } };\n}\n',
+				'export function f(): void {\n\tconst o: Record<string, number> = { get a() { return 1; } };\n}\n',
 				/getter or setter/,
 			],
 		];

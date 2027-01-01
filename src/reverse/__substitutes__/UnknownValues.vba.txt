@@ -1457,7 +1457,7 @@ Public Function JsonObject(ByVal value As Object) As Variant
         Case "AJ"
             out = Array(NewObject("n", value.n, "s", value.s))
         Case "SPClass"
-            Err.Raise 5, , "SPClass: its field nGiven is private, which only the class itself can read in VBA: give the class a toJSON method"
+            out = Array(NewObject("name", value.name))
         Case Else
             Err.Raise 5, , "Only arrays, Dictionaries and values can be written as JSON"
     End Select

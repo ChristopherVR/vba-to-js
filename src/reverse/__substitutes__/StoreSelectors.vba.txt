@@ -1311,7 +1311,7 @@ Public Function JsonObject(ByVal value As Object) As Variant
         Case "SharedValue2"
             out = Array(NewObject("value", value.value))
         Case "ObjectClass"
-            Err.Raise 5, , "ObjectClass: its field aGiven is private, which only the class itself can read in VBA: give the class a toJSON method"
+            out = Array(NewObject())
         Case "TsError"
             out = Array(NewObject("name", value.name, "message", value.message))
         Case Else

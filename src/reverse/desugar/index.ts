@@ -2,6 +2,7 @@
 // `#private` members, generators, local classes and tagged templates, rewritten in the syntax tree
 // before anything reads it. The writers then meet only what they have a VBA form for, and what a
 // pass leaves alone is refused where it is written.
+import { accessorObjects } from './accessor-objects';
 import { accessorTypes } from './accessor-types';
 import { arrayParameters } from './array-parameters';
 import { arrowResults } from './arrow-results';
@@ -136,6 +137,7 @@ export function desugar(
 	generators(project);
 	matchForms(project, regexps);
 	new Decorators(project).apply();
+	accessorObjects(project);
 	interfaceBases(project);
 	localClasses(project);
 	const errors = new ErrorObjects(project);

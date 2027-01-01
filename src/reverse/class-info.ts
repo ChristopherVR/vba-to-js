@@ -1,6 +1,7 @@
 // The members of a class (or of an interface with methods, which VBA writes as a class module of
 // empty procedures that other classes `Implements`), with their types.
 import type * as B from '@babel/types';
+import { isActing } from './acting-types';
 import { setterKind, SETTER_KIND } from '../bridge/names';
 import { typeRef } from './desugar/support-call';
 import { argumentsOf, dictionaryType } from './object-types';
@@ -190,9 +191,8 @@ export interface TypeReader {
 
 const lower = (s: string): string => s.toLowerCase();
 
-/** Whether an interface declares methods (a VBA interface class), not only fields (a `Type`). */
-export const isMethodInterface = (d: B.TSInterfaceDeclaration): boolean =>
-	d.body.body.some((m) => m.type === 'TSMethodSignature');
+/** Whether an interface is a VBA interface class, as one that declares methods, not only fields (a `Type`). */
+export const isMethodInterface = (d: B.TSInterfaceDeclaration): boolean => isActing(d.body);
 
 /** The type of a field without an annotation: also a class, for `log = new Log()`. */
 function valueType(v: B.Expression | null | undefined, types: TypeReader): VbaType | null {
