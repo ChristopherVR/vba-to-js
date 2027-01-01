@@ -172,7 +172,10 @@ export class JsonPlaces {
 			this.x.st.emit(`${call} ${copy}, ${text}, ${path.join(', ')}`);
 		});
 		const isField = isMember(at) || (at.type === 'Identifier' && target.includes('.'));
-		return isField ? `If Not IsObject(${copy}) Then ${target} = ${copy}` : '';
+		if (!isField) return '';
+		const { unknown } = this.x.sub;
+		const back = unknown.takes(at) ? unknown.store(at, copy) : `${target} = ${copy}`;
+		return `If Not IsObject(${copy}) Then ${back}`;
 	}
 
 	/** Stores a changed copy of an array back where it came from; null when a plain store does it. */

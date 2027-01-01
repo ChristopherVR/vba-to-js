@@ -428,7 +428,7 @@ Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Va
     Dim source As String
     Dim text As String
     On Error Resume Next
-    LetAny ReadProperty, CallByName(value, name, VbGet)
+    LetAny ReadProperty, CallByName(value, OwnName(name), VbGet)
     number = Err.Number
     source = Err.Source
     text = Err.Description
@@ -444,7 +444,7 @@ Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Vari
         If IsRecord(value) Then
             If name = "size" And Not value.Exists(name) Then out = value.Count Else LetAny out, DictGet(value, name)
         Else
-            LetAny out, ReadProperty(value, OwnName(name))
+            LetAny out, ReadProperty(value, name)
         End If
     ElseIf IsEmpty(value) Or IsNull(value) Then
         Err.Raise 91

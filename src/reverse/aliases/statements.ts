@@ -68,6 +68,7 @@ export abstract class StatementFlow extends CallFlow {
 		if (this.direct) this.site = site;
 		run();
 		if (this.direct) this.settle();
+		this.s.told.clear();
 		this.site = at;
 	}
 

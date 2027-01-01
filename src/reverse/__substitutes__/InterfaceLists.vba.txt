@@ -451,7 +451,7 @@ Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Va
     Dim source As String
     Dim text As String
     On Error Resume Next
-    LetAny ReadProperty, CallByName(value, name, VbGet)
+    LetAny ReadProperty, CallByName(value, OwnName(name), VbGet)
     number = Err.Number
     source = Err.Source
     text = Err.Description
@@ -468,7 +468,7 @@ Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Vari
         If IsRecord(value) Then
             If name = "size" And Not value.Exists(name) Then out = value.Count Else LetAny out, DictGet(value, name)
         Else
-            LetAny out, ReadProperty(value, OwnName(name))
+            LetAny out, ReadProperty(value, name)
         End If
     ElseIf IsEmpty(value) Or IsNull(value) Then
         Err.Raise 91
@@ -578,7 +578,7 @@ Public Function CallMember(ByVal value As Variant, ByVal name As String, ParamAr
     If Not IsObject(value) Then Err.Raise 424
     If value Is Nothing Then Err.Raise 91
     Set target = value
-    method = OwnName(name)
+    method = name
     If IsRecord(value) Then
         If Not value.Exists(name) Then
             LetAny out, CollectionCall(value, name, given)
@@ -593,13 +593,13 @@ Public Function CallMember(ByVal value As Variant, ByVal name As String, ParamAr
         Case "Apply/1": LetAny out, target.Apply(args(0))
         Case Else
             Select Case UBound(args)
-                Case -1: LetAny out, CallByName(target, method, VbMethod)
-                Case 0: LetAny out, CallByName(target, method, VbMethod, args(0))
-                Case 1: LetAny out, CallByName(target, method, VbMethod, args(0), args(1))
-                Case 2: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2))
-                Case 3: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2), args(3))
-                Case 4: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2), args(3), args(4))
-                Case 5: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2), args(3), args(4), args(5))
+                Case -1: LetAny out, CallByName(target, OwnName(method), VbMethod)
+                Case 0: LetAny out, CallByName(target, OwnName(method), VbMethod, args(0))
+                Case 1: LetAny out, CallByName(target, OwnName(method), VbMethod, args(0), args(1))
+                Case 2: LetAny out, CallByName(target, OwnName(method), VbMethod, args(0), args(1), args(2))
+                Case 3: LetAny out, CallByName(target, OwnName(method), VbMethod, args(0), args(1), args(2), args(3))
+                Case 4: LetAny out, CallByName(target, OwnName(method), VbMethod, args(0), args(1), args(2), args(3), args(4))
+                Case 5: LetAny out, CallByName(target, OwnName(method), VbMethod, args(0), args(1), args(2), args(3), args(4), args(5))
                 Case Else: Err.Raise 5, , "A call by name takes at most 6 arguments"
             End Select
     End Select

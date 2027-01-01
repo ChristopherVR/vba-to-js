@@ -11,6 +11,18 @@ const isEmpty = (e: B.Node): boolean =>
 	(e.type === 'ArrayExpression' && !e.elements.length) ||
 	(e.type === 'ObjectExpression' && !e.properties.length);
 
+/** `o[k]` and `this.list` as a name, null for what may be another place each time. */
+function placeName(e: B.Node): string | null {
+	const at = plain(e);
+	if (at.type === 'Identifier') return at.name;
+	if (at.type === 'ThisExpression') return 'this';
+	if (at.type !== 'MemberExpression') return null;
+	const on = placeName(at.object);
+	const key =
+		at.property.type === 'StringLiteral' ? `'${at.property.value}'` : placeName(at.property);
+	return on && key ? `${on}${at.computed ? `[${key}]` : `.${key}`}` : null;
+}
+
 /** What expressions give. */
 export abstract class ExpressionFlow extends ChangeTracker {
 	/** The pair of a key and a value that walking a Map gives. */
@@ -62,6 +74,8 @@ export abstract class ExpressionFlow extends ChangeTracker {
 			const cell = of.type === 'Identifier' ? this.cellOf(of) : null;
 			const held = cell && cell.node === null ? this.s.cells.get(cell.step) : undefined;
 			if (cell && held?.size) this.s.cells.set(cell.step, new Set([...held].filter(test)));
+			const name = of.type === 'Identifier' ? null : placeName(of);
+			if (name) this.s.told.set(name, test);
 		};
 		const has = (of: B.Node): void => {
 			const cell = of.type === 'Identifier' ? this.cellOf(of) : null;
@@ -144,7 +158,11 @@ export abstract class ExpressionFlow extends ChangeTracker {
 				const part = this.part(e);
 				const object = this.eval(e.object);
 				if (e.computed) this.eval(e.property);
-				return part ? this.read(object, part.step, e) : NOTHING;
+				if (!part) return NOTHING;
+				const held = this.read(object, part.step, e);
+				// `if (!Array.isArray(o[k])) o[k] = [o[k]]`: what the test has just told.
+				const test = this.s.told.size ? this.s.told.get(placeName(e) ?? '') : undefined;
+				return test ? new Set([...held].filter(test)) : held;
 			}
 			case 'ParenthesizedExpression':
 			case 'TSAsExpression':

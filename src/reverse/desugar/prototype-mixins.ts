@@ -1,0 +1,127 @@
+// `Object.assign(Box.prototype, sized)`, where `sized` is an object literal of the file, gives the
+// class copies of the methods: the literal stands in the call, where constructor-functions.ts and
+// `classMixins` read it. `for (var k in sized) Box.prototype[k] = sized[k]` says the same.
+import type * as B from '@babel/types';
+import { plain } from '../array-changes';
+import { declared, type HandFile } from './files';
+import { call, copyOf, find, id, isFunction, keyName, member, rewrite } from './rewrite';
+
+const isLiteral = (n: B.Node | null | undefined): n is B.ObjectExpression =>
+	n?.type === 'ObjectExpression';
+
+const nameOf = (n: B.Node | null | undefined): string => (n?.type === 'Identifier' ? n.name : '');
+
+const ofPrototype = (e: B.Node | undefined): string =>
+	e?.type === 'MemberExpression' && !e.computed && nameOf(e.property) === 'prototype'
+		? nameOf(e.object)
+		: '';
+
+/** `Object.assign(Box.prototype, a, b)`. */
+function assigned(s: B.Node): B.CallExpression | null {
+	const e = s.type === 'ExpressionStatement' ? plain(s.expression) : null;
+	if (e?.type !== 'CallExpression' || e.callee.type !== 'MemberExpression') return null;
+	const { object, property } = e.callee;
+	const isIt = nameOf(object) === 'Object' && nameOf(property) === 'assign';
+	return isIt && ofPrototype(e.arguments[0]) ? e : null;
+}
+
+/** The loop that copies each member, as the call that does. */
+function copied(s: B.Statement): B.Statement {
+	if (s.type !== 'ForInStatement' || s.left.type !== 'VariableDeclaration') return s;
+	const key = nameOf(s.left.declarations[0]?.id);
+	let body: B.Statement | undefined = s.body;
+	while (body?.type === 'BlockStatement' && body.body.length === 1) body = body.body[0];
+	const e = body?.type === 'ExpressionStatement' ? plain(body.expression) : null;
+	if (e?.type !== 'AssignmentExpression' || e.operator !== '=' || !key) return s;
+	const [to, from] = [e.left, plain(e.right)];
+	if (to.type !== 'MemberExpression' || from.type !== 'MemberExpression') return s;
+	const isEach = [to, from].every((m) => m.computed && nameOf(m.property) === key);
+	if (!isEach || !ofPrototype(to.object) || nameOf(from.object) !== nameOf(s.right)) return s;
+	const made = call(member(id('Object'), 'assign'), [to.object, s.right]);
+	return { type: 'ExpressionStatement', expression: made, loc: s.loc } as B.ExpressionStatement;
+}
+
+/** What a prototype gets under a name, as the member of a class. */
+export function memberOf(
+	name: string,
+	value: B.Node,
+	isStatic: boolean,
+): B.ClassBody['body'][number] {
+	const shared = { key: id(name), static: isStatic, computed: false, loc: value.loc };
+	if (value.type === 'FunctionExpression' || value.type === 'ObjectMethod') {
+		const { params, body, async, generator } = value;
+		const kind = value.type === 'ObjectMethod' ? value.kind : 'method';
+		return { ...{ type: 'ClassMethod', kind, params, body, async, generator }, ...shared } as never;
+	}
+	return { ...{ type: 'ClassProperty', value }, ...shared } as never;
+}
+
+/** Writes the literals that prototypes get in the place of their names. */
+export function prototypeMixins({ program }: HandFile): void {
+	program.body = program.body.map(copied);
+	const calls = program.body.flatMap((s) => assigned(s) ?? []);
+	if (!calls.length) return;
+	const literals = new Map<string, B.ObjectExpression>();
+	for (const s of program.body) {
+		const d = declared(s);
+		if (d.type !== 'VariableDeclaration') continue;
+		for (const v of d.declarations) if (isLiteral(v.init)) literals.set(nameOf(v.id), v.init);
+	}
+	const used = new Set<string>();
+	for (const e of calls) {
+		const [to, ...from] = e.arguments;
+		const all = from.map((a) => (isLiteral(a) ? a : literals.get(nameOf(a))));
+		// (A list or an object in it would be the same one for every class.)
+		const isPlain = all.every((o) =>
+			o?.properties.every(
+				(p) =>
+					p.type === 'ObjectMethod' ||
+					(p.type === 'ObjectProperty' &&
+						!p.computed &&
+						(isFunction(p.value) || /^(?:String|Numeric|Boolean|Null)Literal$/.test(p.value.type))),
+			),
+		);
+		if (!isPlain || !to) continue;
+		for (const a of from) used.add(nameOf(a));
+		const last = new Map<string, B.ObjectExpression['properties'][number]>();
+		for (const o of all)
+			for (const p of (copyOf(o as B.Expression) as B.ObjectExpression).properties)
+				last.set(keyName(p) ?? '', p);
+		e.arguments = [to, { type: 'ObjectExpression', properties: [...last.values()] }] as never;
+	}
+	// A literal that only gave its methods away is gone.
+	const names = find(program, (n): n is B.Identifier => n.type === 'Identifier').map((n) => n.name);
+	rewrite(program, (n) => {
+		if (n.type !== 'VariableDeclaration') return undefined;
+		const isIdle = (v: B.VariableDeclarator): boolean =>
+			used.has(nameOf(v.id)) && names.filter((name) => name === nameOf(v.id)).length === 1;
+		if (!n.declarations.some(isIdle)) return undefined;
+		n.declarations = n.declarations.filter((v) => !isIdle(v));
+		return undefined;
+	});
+	program.body = program.body.filter(
+		(s) => !(s.type === 'VariableDeclaration' && !s.declarations.length),
+	);
+}
+
+/** Gives a class the members that `Object.assign(Box.prototype, { ... })` puts on its prototype. */
+export function classMixins({ program }: HandFile): void {
+	const classes = new Map<string, B.ClassDeclaration>();
+	for (const s of program.body) {
+		const d = declared(s);
+		if (d.type === 'ClassDeclaration' && d.id) classes.set(d.id.name, d);
+	}
+	program.body = program.body.filter((s) => {
+		const [to, from] = assigned(s)?.arguments ?? [];
+		const cls = classes.get(ofPrototype(to));
+		if (!cls || !isLiteral(from) || from.properties.some((p) => p.type === 'SpreadElement'))
+			return true;
+		for (const p of from.properties as (B.ObjectMethod | B.ObjectProperty)[]) {
+			const name = keyName(p);
+			if (!name) return true;
+			cls.body.body = cls.body.body.filter((m) => keyName(m) !== name);
+			cls.body.body.push(memberOf(name, p.type === 'ObjectMethod' ? p : p.value, false));
+		}
+		return false;
+	});
+}

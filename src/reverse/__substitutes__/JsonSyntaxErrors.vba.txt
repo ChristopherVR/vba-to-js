@@ -260,7 +260,7 @@ Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Va
     Select Case name
         Case "name": LetAny ReadProperty, value.name
         Case Else
-            LetAny ReadProperty, CallByName(value, name, VbGet)
+            LetAny ReadProperty, CallByName(value, OwnName(name), VbGet)
     End Select
     number = Err.Number
     source = Err.Source
@@ -277,7 +277,7 @@ Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Vari
         If IsRecord(value) Then
             If name = "size" And Not value.Exists(name) Then out = value.Count Else LetAny out, DictGet(value, name)
         Else
-            LetAny out, ReadProperty(value, OwnName(name))
+            LetAny out, ReadProperty(value, name)
         End If
     ElseIf IsEmpty(value) Or IsNull(value) Then
         Err.Raise 91

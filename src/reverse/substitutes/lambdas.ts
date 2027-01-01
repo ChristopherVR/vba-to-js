@@ -388,6 +388,9 @@ export class LambdaWriter {
 		}
 		if (c.type === 'MemberExpression' && this.isMethod(c)) return null;
 		if (c.type === 'MemberExpression' && this.isOpenField(c)) return this.x.text(c);
+		// `handlers[key](x)`, `fns[i](x)`: whatever is there is a function.
+		if (c.type === 'MemberExpression' && c.computed && this.x.types.isUnknown(c))
+			return this.x.sub.unknown.isCalledByName(c) ? null : this.x.text(c);
 		if (c.type === 'MemberExpression' || c.type === 'CallExpression') {
 			const t = this.x.kindOf(c);
 			// `o.add(1)` of an object literal: the item is a function.

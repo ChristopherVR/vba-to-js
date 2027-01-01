@@ -22,7 +22,7 @@ import type { ExpressionWriter } from './expressions';
 import { packedArguments } from './packed-rest';
 import { refusedGlobal } from './substitutes/refusals';
 import { PREC, atom, binaryOut, dateOut, unaryOut, wrap, type Out } from './syntax';
-import { isObject, parametersOf, undefinedArgument } from './object-arguments';
+import { isObject, parametersOf, handedOver, undefinedArgument } from './object-arguments';
 import { isStructured } from './shapes';
 import { heldArray, typeNamed, type VbaType } from './types';
 import { isConstant } from './variables';
@@ -179,7 +179,7 @@ export class CallWriter {
 				return [missing(i)];
 			if (a.type === 'Identifier' && this.ctx.helpers.get(a.name) === 'Missing') return [''];
 			if (a.type === 'SpreadElement') return this.x.sub.spread.argument(a);
-			const text = argument(a as B.Expression);
+			const text = handedOver(this.x, a as B.Expression, argument(a as B.Expression), callee, params, i);
 			const isForObject = byHand && isObject(this.x, params?.[i]);
 			return [isForObject ? this.x.asObject(a, atom(text)).text : text];
 		});

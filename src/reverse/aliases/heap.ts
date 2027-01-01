@@ -54,8 +54,12 @@ export class Heap<E> {
 	/** Lists and objects that may hold one array under two keys. */
 	readonly twice = new Set<string>();
 
+	/** What a test has told about places by their names, until the statement after it ends. */
+	readonly told = new Map<string, (node: string) => boolean>();
+
 	clone(): Heap<E> {
 		const out = new Heap<E>();
+		for (const [k, t] of this.told) out.told.set(k, t);
 		for (const [k, v] of this.cells) out.cells.set(k, v);
 		for (const [k, v] of this.items) out.items.set(k, new Map(v));
 		for (const [k, v] of this.stale) out.stale.set(k, new Map(v));
@@ -397,6 +401,7 @@ export class Heap<E> {
 	/** What holds where two paths meet. `initial` gives what an item not looked at yet holds. */
 	static join<E>(a: Heap<E>, b: Heap<E>, initial: (h: Holder) => Value): Heap<E> {
 		const out = a.clone();
+		out.told.clear();
 		for (const m of b.many) out.many.add(m);
 		for (const t of b.twice) out.twice.add(t);
 		for (const u of b.unsure) out.unsure.add(u);

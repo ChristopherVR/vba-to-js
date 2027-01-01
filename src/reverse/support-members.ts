@@ -37,14 +37,14 @@ Public Function OrUndefined(ByVal value As Variant) As Variant
 End Function`,
 	),
 	ReadProperty: P(
-		['LetAny'],
+		['LetAny', 'OwnName'],
 		`' A member of an object of a class: Empty where the class has none of that name.
 Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Variant
 	Dim number As Long
 	Dim source As String
 	Dim text As String
 	On Error Resume Next
-	LetAny ReadProperty, CallByName(value, name, VbGet)
+	LetAny ReadProperty, CallByName(value, OwnName(name), VbGet)
 	number = Err.Number
 	source = Err.Source
 	text = Err.Description
@@ -65,7 +65,7 @@ Private Function PrivateField(ByVal value As Object, ByVal name As String) As Va
 End Function`,
 	),
 	GetMember: P(
-		['ArrayLength', 'DictGet', 'IsRecord', 'LetAny', 'ReadProperty', 'OwnName'],
+		['ArrayLength', 'DictGet', 'IsRecord', 'LetAny', 'ReadProperty'],
 		`' value.name where the kind of the value is not known: Empty for a key that is not there.
 Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Variant
 	Dim out As Variant
@@ -74,7 +74,7 @@ Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Vari
 		If IsRecord(value) Then
 			If name = "size" And Not value.Exists(name) Then out = value.Count Else LetAny out, DictGet(value, name)
 		Else
-			LetAny out, ReadProperty(value, OwnName(name))
+			LetAny out, ReadProperty(value, name)
 		End If
 	ElseIf IsEmpty(value) Or IsNull(value) Then
 		Err.Raise 91
@@ -292,6 +292,33 @@ Public Function Walked(ByVal value As Variant) As Variant
 	End If
 End Function`,
 	),
+	WithThis: P(
+		['LetAny'],
+		`' A function that is called next, and leaves the object that is its this (f.call(self, x)).
+Public Function WithThis(ByVal f As Variant, ByVal self As Variant) As Variant
+	LetAny thisGiven, self
+	If IsObject(f) Then Set WithThis = f Else WithThis = f
+End Function`,
+		['Private thisGiven As Variant'],
+	),
+	GivenThis: P(
+		['LetAny'],
+		`' The last argument of such a call.
+Public Function GivenThis(ByVal value As Variant, ByVal self As Variant) As Variant
+	LetAny thisGiven, self
+	If IsObject(value) Then Set GivenThis = value Else GivenThis = value
+End Function`,
+		['Private thisGiven As Variant'],
+	),
+	ThisTaken: P(
+		[],
+		`' The object that the call of a function has left for it.
+Public Function ThisTaken() As Variant
+	If IsObject(thisGiven) Then Set ThisTaken = thisGiven Else ThisTaken = thisGiven
+	thisGiven = Empty
+End Function`,
+		['Private thisGiven As Variant'],
+	),
 	CallMemberAll: P(
 		['CallMember', 'LetAny'],
 		`' value.name(...given), with the arguments as one array.
@@ -325,7 +352,7 @@ Public Function CallMember(ByVal value As Variant, ByVal name As String, ParamAr
 	If Not IsObject(value) Then Err.Raise 424
 	If value Is Nothing Then Err.Raise 91
 	Set target = value
-	method = OwnName(name)
+	method = name
 	If IsRecord(value) Then
 		If Not value.Exists(name) Then
 			LetAny out, CollectionCall(value, name, given)
@@ -336,13 +363,13 @@ Public Function CallMember(ByVal value As Variant, ByVal name As String, ParamAr
 		method = "Apply"
 	End If
 	Select Case UBound(args)
-		Case -1: LetAny out, CallByName(target, method, VbMethod)
-		Case 0: LetAny out, CallByName(target, method, VbMethod, args(0))
-		Case 1: LetAny out, CallByName(target, method, VbMethod, args(0), args(1))
-		Case 2: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2))
-		Case 3: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2), args(3))
-		Case 4: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2), args(3), args(4))
-		Case 5: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2), args(3), args(4), args(5))
+		Case -1: LetAny out, CallByName(target, OwnName(method), VbMethod)
+		Case 0: LetAny out, CallByName(target, OwnName(method), VbMethod, args(0))
+		Case 1: LetAny out, CallByName(target, OwnName(method), VbMethod, args(0), args(1))
+		Case 2: LetAny out, CallByName(target, OwnName(method), VbMethod, args(0), args(1), args(2))
+		Case 3: LetAny out, CallByName(target, OwnName(method), VbMethod, args(0), args(1), args(2), args(3))
+		Case 4: LetAny out, CallByName(target, OwnName(method), VbMethod, args(0), args(1), args(2), args(3), args(4))
+		Case 5: LetAny out, CallByName(target, OwnName(method), VbMethod, args(0), args(1), args(2), args(3), args(4), args(5))
 		Case Else: Err.Raise 5, , "A call by name takes at most 6 arguments"
 	End Select
 	If IsObject(out) Then Set CallMember = out Else CallMember = out
@@ -353,7 +380,7 @@ End Function`,
 /** `GetMember` where the keys of an object of a class are listed: its private fields are read too. */
 export function membersWithPrivate(): Record<'GetMember', SupportProcedure> {
 	const p = MEMBER_PROCEDURES['GetMember'] as SupportProcedure;
-	const read = '\t\t\tLetAny out, ReadProperty(value, OwnName(name))';
+	const read = '\t\t\tLetAny out, ReadProperty(value, name)';
 	return {
 		GetMember: {
 			...p,

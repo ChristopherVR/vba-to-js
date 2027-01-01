@@ -73,7 +73,19 @@ Public Sub part1()
         Debug.Print TsSupport.ShowText(c)
     Next
     Debug.Print CStr(TsSupport.ArrayLength(TsSupport.ArrayConcat(TsSupport.Walked(m)))) & " " & CStr(TsSupport.ArrayLength(TsSupport.ArrayConcat(TsSupport.Walked(s), Array(9)))) & " " & CStr(TsSupport.ArrayLength(TsSupport.ArrayConcat(TsSupport.Walked(a)))) & " " & TsSupport.JoinText(TsSupport.ArrayConcat(TsSupport.Walked(t)), "-") & " " & TsSupport.ToText(TsSupport.Length(TsSupport.ArrayConcat(TsSupport.Walked(m)))) & " " & TsSupport.ShowText(TsSupport.ArrayConcat(TsSupport.Walked(s)))
-    Debug.Print TsSupport.ShowText(TsSupport.ArrayConcat(TsSupport.Walked(a))) & " " & TsSupport.ShowText(TsSupport.ArrayConcat(TsSupport.Walked(TsSupport.CallMember(m, "keys")))) & " " & TsSupport.ShowText(TsSupport.ArrayConcat(TsSupport.Walked(TsSupport.CallMember(m, "values")))) & " " & CStr(TsSupport.ArrayLength(TsSupport.ArrayConcat(TsSupport.Walked(TsSupport.CallMember(m, "entries"))))) & " " & TsSupport.ShowText(TsSupport.ArrayConcat(TsSupport.Walked(TsSupport.CallMember(a, "keys")))) & " " & CStr(TsSupport.ArrayLength(TsSupport.ArrayConcat(TsSupport.Walked(TsSupport.CallMember(a, "entries")))))
+    Dim result2 As Variant
+    Dim result As Variant
+    If IsObject(m) Then
+        TsSupport.LetAny result, TsSupport.CallMember(m, "keys")
+    Else
+        TsSupport.LetAny result, TsSupport.CallMember(m, "keys")
+    End If
+    If IsObject(a) Then
+        TsSupport.LetAny result2, TsSupport.CallMember(a, "keys")
+    Else
+        TsSupport.LetAny result2, TsSupport.CallMember(a, "keys")
+    End If
+    Debug.Print TsSupport.ShowText(TsSupport.ArrayConcat(TsSupport.Walked(a))) & " " & TsSupport.ShowText(TsSupport.ArrayConcat(TsSupport.Walked(result))) & " " & TsSupport.ShowText(TsSupport.ArrayConcat(TsSupport.Walked(TsSupport.CallMember(m, "values")))) & " " & CStr(TsSupport.ArrayLength(TsSupport.ArrayConcat(TsSupport.Walked(TsSupport.CallMember(m, "entries"))))) & " " & TsSupport.ShowText(TsSupport.ArrayConcat(TsSupport.Walked(result2))) & " " & CStr(TsSupport.ArrayLength(TsSupport.ArrayConcat(TsSupport.Walked(TsSupport.CallMember(a, "entries")))))
     Dim items As Variant
     items = TsSupport.ValuesOf(m)
     Dim i2 As Long
@@ -126,7 +138,23 @@ End Sub
 Public Sub use(ByVal u As Variant)
     TsSupport.CallMember u, "set", "a", 1
     TsSupport.CallMember u, "set", "b", TsSupport.NewObject("q", 2)
-    Debug.Print TsSupport.ShowText(TsSupport.CallMember(u, "get", "a")) & " " & TsSupport.ShowText(TsSupport.GetMember(TsSupport.CallMember(u, "get", "b"), "q")) & " " & TsSupport.ShowText(TsSupport.CallMember(u, "has", "c")) & " " & TsSupport.ToText(TsSupport.GetMember(u, "size")) & " " & TsSupport.ShowText(TsSupport.CallMember(u, "delete", "a")) & " " & TsSupport.ToText(TsSupport.GetMember(u, "size")) & " " & TsSupport.ShowText(TsSupport.CallMember(u, "keys"))
+    Dim result As Variant
+    Dim kept5 As Variant
+    Dim kept4 As Variant
+    Dim kept3 As Variant
+    Dim kept2 As Variant
+    Dim kept As Variant
+    TsSupport.LetAny kept, TsSupport.CallMember(u, "get", "a")
+    TsSupport.LetAny kept2, TsSupport.GetMember(TsSupport.CallMember(u, "get", "b"), "q")
+    TsSupport.LetAny kept3, TsSupport.CallMember(u, "has", "c")
+    TsSupport.LetAny kept4, TsSupport.GetMember(u, "size")
+    TsSupport.LetAny kept5, TsSupport.CallMember(u, "delete", "a")
+    If IsObject(u) Then
+        TsSupport.LetAny result, TsSupport.CallMember(u, "keys")
+    Else
+        TsSupport.LetAny result, TsSupport.CallMember(u, "keys")
+    End If
+    Debug.Print TsSupport.ShowText(kept) & " " & TsSupport.ShowText(kept2) & " " & TsSupport.ShowText(kept3) & " " & TsSupport.ShowText(kept4) & " " & TsSupport.ShowText(kept5) & " " & TsSupport.ToText(TsSupport.GetMember(u, "size")) & " " & TsSupport.ShowText(result)
 End Sub
 Public Sub part2()
     use New Reg
@@ -572,7 +600,7 @@ Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Va
         Case "size": LetAny ReadProperty, value.size
         Case "q": LetAny ReadProperty, value.q
         Case Else
-            LetAny ReadProperty, CallByName(value, name, VbGet)
+            LetAny ReadProperty, CallByName(value, OwnName(name), VbGet)
     End Select
     number = Err.Number
     source = Err.Source
@@ -589,7 +617,7 @@ Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Vari
         If IsRecord(value) Then
             If name = "size" And Not value.Exists(name) Then out = value.Count Else LetAny out, DictGet(value, name)
         Else
-            LetAny out, ReadProperty(value, OwnName(name))
+            LetAny out, ReadProperty(value, name)
         End If
     ElseIf IsEmpty(value) Or IsNull(value) Then
         Err.Raise 91
@@ -729,7 +757,7 @@ Public Function CallMember(ByVal value As Variant, ByVal name As String, ParamAr
     If Not IsObject(value) Then Err.Raise 424
     If value Is Nothing Then Err.Raise 91
     Set target = value
-    method = OwnName(name)
+    method = name
     If IsRecord(value) Then
         If Not value.Exists(name) Then
             LetAny out, CollectionCall(value, name, given)
@@ -754,13 +782,13 @@ Public Function CallMember(ByVal value As Variant, ByVal name As String, ParamAr
         Case "clear/0": LetAny out, target.clear()
         Case Else
             Select Case UBound(args)
-                Case -1: LetAny out, CallByName(target, method, VbMethod)
-                Case 0: LetAny out, CallByName(target, method, VbMethod, args(0))
-                Case 1: LetAny out, CallByName(target, method, VbMethod, args(0), args(1))
-                Case 2: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2))
-                Case 3: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2), args(3))
-                Case 4: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2), args(3), args(4))
-                Case 5: LetAny out, CallByName(target, method, VbMethod, args(0), args(1), args(2), args(3), args(4), args(5))
+                Case -1: LetAny out, CallByName(target, OwnName(method), VbMethod)
+                Case 0: LetAny out, CallByName(target, OwnName(method), VbMethod, args(0))
+                Case 1: LetAny out, CallByName(target, OwnName(method), VbMethod, args(0), args(1))
+                Case 2: LetAny out, CallByName(target, OwnName(method), VbMethod, args(0), args(1), args(2))
+                Case 3: LetAny out, CallByName(target, OwnName(method), VbMethod, args(0), args(1), args(2), args(3))
+                Case 4: LetAny out, CallByName(target, OwnName(method), VbMethod, args(0), args(1), args(2), args(3), args(4))
+                Case 5: LetAny out, CallByName(target, OwnName(method), VbMethod, args(0), args(1), args(2), args(3), args(4), args(5))
                 Case Else: Err.Raise 5, , "A call by name takes at most 6 arguments"
             End Select
     End Select

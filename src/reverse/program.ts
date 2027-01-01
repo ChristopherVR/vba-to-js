@@ -38,6 +38,8 @@ import { namespaceNames } from './desugar/namespace-names';
 import { splitNamespaces } from './desugar/namespaces';
 import { plainSources } from './exports-file';
 import { PlainExports } from './exports';
+import { nodeModules } from './node-modules';
+import { ownCallbacks } from './own-callbacks';
 import { ProgramInfo } from './program-info';
 import { markClasses } from './desugar/class-origin';
 import { addShownFields } from './substitutes/shown-fields';
@@ -167,8 +169,14 @@ function written(
 	}));
 	for (const f of files) dropExactMembers(f.source.program);
 	flattenPaths(files, resolved.helpersModule);
+	const node = nodeModules(files);
+	if (node) {
+		const bag = bags[0] as DiagnosticBag;
+		files.push({ fileName: node.fileName, source: parseTs(node.source, bag) });
+		bags.push(bag);
+	}
 	// A namespace is a module of its own, which reports what is wrong with its file.
-	const owner = files.map((_, k) => k);
+	const owner = files.map((_, k) => (k < inputs.length ? k : 0));
 	for (const { file, from } of splitNamespaces(
 		files.map((f) => (fileHeader(f.source, resolved.helpersModule).translated ? null : f)),
 	)) {
@@ -214,6 +222,10 @@ function written(
 		byHand.map((f) => f.program),
 		new Set(byHand.filter((f) => f.untyped).map((f) => f.program)),
 	).run();
+	ownCallbacks(
+		program,
+		byHand.map((f) => f.program),
+	);
 	for (const m of program.files) names.reserve(m.name);
 	const generated = new GeneratedModules(names, resolved);
 	if (program.hasToString) generated.support.replace(textsOfObjects());

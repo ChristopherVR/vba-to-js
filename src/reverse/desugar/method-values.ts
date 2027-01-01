@@ -4,7 +4,9 @@
 import type * as B from '@babel/types';
 import { plain } from '../array-changes';
 import { boundMethods } from './bound-methods';
+import { boundTo, calledOn } from './loose-this';
 import type { Project } from './files';
+import { HeldFunctions } from './held-functions';
 import { MethodPatterns } from './method-patterns';
 import { isMember, memberName, Methods, type Access, type Method } from './methods';
 import { replacedMethods } from './replaced-methods';
@@ -21,7 +23,7 @@ import {
 	rewrite,
 	variable,
 } from './rewrite';
-import { Signature } from './signatures';
+import { Signature, type Signed } from './signatures';
 import { support } from './support-call';
 
 /** The same object by the same names. */
@@ -47,8 +49,13 @@ class MethodValues {
 		private readonly methods: Methods,
 		/** The fields that hold a bound method, by the method. */
 		private readonly bound: ReadonlyMap<B.Node, string>,
+		/** The functions that take their `this` from the call. */
+		private readonly loose: ReadonlySet<B.Node>,
+		/** What fields hold that get another function later: reading one gives the function itself. */
+		private readonly fields: ReadonlySet<B.Node>,
 	) {
 		this.patterns = new MethodPatterns(project, methods);
+		this.held = new HeldFunctions(project, methods, loose);
 	}
 
 	apply(): void {
@@ -85,11 +92,13 @@ class MethodValues {
 
 	private readonly refused = new Set<B.Node>();
 	private readonly patterns: MethodPatterns;
+	private readonly held: HeldFunctions;
 
 	/** A function that calls the method of an object. */
 	private value(e: Access, given: B.Expression[] = []): B.Expression | null {
 		const found = this.methods.of(e);
 		if (!found || this.methods.prototype(e.object) || e.object.type === 'Super') return null;
+		if (this.fields.has(found.m)) return null;
 		if (found.optional) {
 			// (The object is named twice here, so it has to be one that a name holds.)
 			const test = this.methods.isSteady(e.object) ? copyOf(e as B.Expression) : null;
@@ -123,6 +132,7 @@ class MethodValues {
 		const c = n.callee;
 		if (isMember(c) && this.methods.isFoundByName(c))
 			return support('CallMember', [c.object, c.property, ...n.arguments]);
+		if (isMember(c) && this.held.isHeld(c)) return this.onHolder(c, n.arguments as B.Expression[]);
 		const how = isMember(c) ? memberName(c) : null;
 		// (A class can have a method `call` of its own.)
 		if (!isMember(c) || how === null || !/^(?:bind|call|apply)$/.test(how)) return null;
@@ -150,7 +160,7 @@ class MethodValues {
 					: [{ type: 'SpreadElement', argument: list }]
 		) as B.Expression[];
 		const found = isMember(f) ? this.methods.of(f) : null;
-		if (!isMember(f) || !found) return this.free(f, how, args, found);
+		if (!isMember(f) || !found) return this.free(f, how, to, args, found);
 		const on = this.receiver(f, to);
 		if (!on) {
 			if (this.methods.prototype(f.object)) this.refused.add(n);
@@ -184,6 +194,7 @@ class MethodValues {
 	private free(
 		f: B.Expression,
 		how: string,
+		to: B.Expression | undefined,
 		args: B.Expression[],
 		found: Method | null,
 	): B.Expression | null {
@@ -192,7 +203,14 @@ class MethodValues {
 		if (this.hasDecorators() || (on && on !== 'other')) return null;
 		if (f.type === 'Identifier' && !this.methods.binding(f)) return null;
 		const signed = found ? null : this.methods.signatureOf(f);
-		if (signed ? usesThis(signed) : found || how === 'bind' || this.hasLoose()) return null;
+		if (
+			!found &&
+			this.loose.size &&
+			!isNothing(to) &&
+			(!signed || this.loose.has(signed as B.Node))
+		)
+			return this.onObject(f, how, to as B.Expression, args, signed);
+		if (signed ? usesThis(signed) : found || how === 'bind') return null;
 		if (how !== 'bind' || !signed) return call(f, args);
 		if (!args.length) return f;
 		const kept: B.Statement[] = [];
@@ -206,6 +224,38 @@ class MethodValues {
 		return kept.length ? enclosed(kept, made) : made;
 	}
 
+	/** A call of a function that takes what it is handed as its `this` (loose-this.ts). */
+	private onObject(
+		f: B.Expression,
+		how: string,
+		to: B.Expression,
+		args: B.Expression[],
+		signed: Signed | null,
+	): B.Expression {
+		if (how !== 'bind') return calledOn(f, to, args);
+		const kept: B.Statement[] = [];
+		const [on, self, ...given] = [f, to, ...args].map((x) => {
+			if (this.methods.isSteady(x)) return x;
+			const local = this.project.names.fresh('given');
+			kept.push(variable('const', local, x));
+			return id(local);
+		}) as [B.Expression, B.Expression, ...B.Expression[]];
+		const made = boundTo(this.project, signed, on, self, given);
+		return kept.length ? enclosed(kept, made) : made;
+	}
+
+	/** `o.greet()` of a function that an object holds, on the object. */
+	private onHolder(c: Access, args: B.Expression[]): B.Expression {
+		const isName = (e: B.Node): boolean =>
+			/^(?:Identifier|ThisExpression)$/.test(e.type) ||
+			(e.type === 'MemberExpression' && !e.computed && isName(e.object));
+		const object = c.object as B.Expression;
+		if (isName(object)) return calledOn(c as B.Expression, copyOf(object), args);
+		const local = this.project.names.fresh('owner');
+		const f = member(id(local), memberName(c) as string);
+		return enclosed([variable('const', local, object)], calledOn(f, id(local), args));
+	}
+
 	private decorated: boolean | null = null;
 
 	private hasDecorators(): boolean {
@@ -214,31 +264,6 @@ class MethodValues {
 			({ program }) => find(program, isOne).length > 0,
 		));
 	}
-
-	private loose: boolean | null = null;
-
-	/** Whether a function of the program that is no method asks for its `this`. */
-	private hasLoose(): boolean {
-		const isLoose = (n: B.Node): n is B.Function =>
-			/^Function(?:Declaration|Expression)$/.test(n.type) && asksForThis(n);
-		return (this.loose ??= this.project.files.some(
-			({ program }) => find(program, isLoose).length > 0,
-		));
-	}
-}
-
-/** Whether a function uses its `this` other than to hand it on: `f.apply(this, args)`. */
-function asksForThis(f: B.Node): boolean {
-	let asks = false;
-	rewrite(f, (n, parent, key) => {
-		if (isFunction(n) && n.type !== 'ArrowFunctionExpression') return false;
-		if (n.type !== 'ThisExpression') return undefined;
-		const c = key === 'arguments' && parent?.type === 'CallExpression' ? parent.callee : null;
-		if (!isMember(c as B.Node) || !/^(?:call|apply|bind)$/.test(memberName(c as Access) ?? ''))
-			asks = true;
-		return undefined;
-	});
-	return asks;
 }
 
 const usesThis = (f: B.Node): boolean =>
@@ -296,8 +321,8 @@ function isValue(parent: B.Node, key: string): boolean {
 }
 
 /** Writes methods that are used as values as functions. */
-export function methodValues(project: Project): void {
-	replacedMethods(project);
+export function methodValues(project: Project, loose: ReadonlySet<B.Node>): void {
+	const fields = replacedMethods(project);
 	const bound = boundMethods(project);
-	new MethodValues(project, new Methods(project), bound).apply();
+	new MethodValues(project, new Methods(project), bound, loose, fields).apply();
 }

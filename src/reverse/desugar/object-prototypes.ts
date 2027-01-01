@@ -4,7 +4,7 @@
 import type * as B from '@babel/types';
 import type { NameAllocator } from '../names-alloc';
 import { plain } from '../array-changes';
-import { memberOf } from './constructor-functions';
+import { memberOf } from './prototype-mixins';
 import type { HandFile } from './files';
 import { find, id, isFunction, keyName, rewrite, variable } from './rewrite';
 

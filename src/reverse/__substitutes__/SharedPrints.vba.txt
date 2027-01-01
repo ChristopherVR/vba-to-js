@@ -67,7 +67,7 @@ Public Sub main()
     TsSupport.ArrayPush copy, 100
     Dim sliced
     sliced = TsSupport.ArraySlice(data.items, 1, 3)
-    Debug.Print CStr(TsSupport.ArrayLength(copy)) & " " & TsSupport.ShowText(sliced) & " " & TsSupport.ShowText(TsSupport.ArrayConcat(data.items, Array(5, 6))) & " " & TsSupport.ShowText(TsSupport.ArrayConcat(Array(0), data)) & " " & CStr(TsSupport.ArrayLength(TsSupport.ArrayConcat(data.items, copy)))
+    Debug.Print CStr(TsSupport.ArrayLength(copy)) & " " & TsSupport.ShowText(sliced) & " " & TsSupport.ShowText(TsSupport.ArrayConcat(data.items, Array(5, 6))) & " " & TsSupport.ShowText(TsSupport.ArrayConcat(Array(0), TsSupport.ListPart(data))) & " " & CStr(TsSupport.ArrayLength(TsSupport.ArrayConcat(data.items, copy)))
     Dim items As Variant
     items = data.items
     Dim current As Variant
@@ -650,6 +650,12 @@ Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) A
     ArrayPush = n
 End Function
 
+' What a.concat(value) adds: the items of an array, or the value itself.
+Public Function ListPart(ByVal value As Variant) As Variant
+    If TypeName(value) = "SharedList" Then value = value.items
+    If IsArray(value) Then ListPart = value Else ListPart = Array(value)
+End Function
+
 ' A new array of the items of each part in turn ([...a, ...b], a.concat(b)): the items of an
 ' array, Collection or Dictionary (its keys), or the value itself.
 Public Function ArrayConcat(ParamArray parts() As Variant) As Variant
@@ -751,12 +757,20 @@ Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal f
 End Function
 
 ' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
-' a string, a boolean only to a boolean, null (Null or Nothing) only to null.
+' a string, a boolean only to a boolean, null (Null or Nothing) only to null. An array of VBA is a
+' copy, so two that hold the same are taken for one.
 Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
+    Dim i As Long
     If IsNullValue(a) Or IsNullValue(b) Then
         SameValue = IsNullValue(a) And IsNullValue(b)
     ElseIf IsObject(a) Or IsObject(b) Then
         If IsObject(a) And IsObject(b) Then SameValue = a Is b
+    ElseIf IsArray(a) And IsArray(b) Then
+        If ArrayLength(a) <> ArrayLength(b) Then Exit Function
+        For i = 0 To ArrayLength(a) - 1
+            If Not SameValue(a(LBound(a) + i), b(LBound(b) + i)) Then Exit Function
+        Next
+        SameValue = True
     ElseIf IsArray(a) Or IsArray(b) Then
         SameValue = False
     ElseIf (VarType(a) = vbString) = (VarType(b) = vbString) And (VarType(a) = vbBoolean) = (VarType(b) = vbBoolean) And IsEmpty(a) = IsEmpty(b) Then

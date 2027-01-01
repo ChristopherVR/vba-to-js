@@ -2,9 +2,11 @@
 // a method, `box.label = 'x'` outside. VBA knows only declared ones, so the class gets them.
 import type * as B from '@babel/types';
 import { plain } from '../array-changes';
+import { returnsValue } from '../function-shape';
 import type { Project } from './files';
 import { membersOf, Receivers, type Holder } from './receivers';
-import { find, id, isFunction, keyName, rewrite, typed } from './rewrite';
+import { copyOf, find, id, isFunction, keyName, rewrite, typed } from './rewrite';
+import { keyword } from './support-call';
 
 /** What every object has. */
 const OF_OBJECTS =
@@ -42,6 +44,7 @@ export function assignedFields(project: Project): void {
 	};
 	const isOpen = project.files.some((f) => f.untyped);
 	const reading: [Class, string][] = [];
+	const asked: [Class, string][] = [];
 	// A class above others first, so that they share its fields.
 	for (const c of [...classes].sort((a, b) => above(a).length - above(b).length))
 		for (const m of [...c.body.body].sort((a, b) => Number(isMade(b)) - Number(isMade(a)))) {
@@ -52,15 +55,38 @@ export function assignedFields(project: Project): void {
 			rewrite({ type: 'File', body: [m] } as unknown as B.Node, (n) => {
 				if (n !== m && (isClass(n) || (isFunction(n) && n.type !== 'ArrowFunctionExpression')))
 					return false;
+				for (const key of filledKeys(n)) declare(c, key, false);
 				const name = n.type === 'AssignmentExpression' ? onThis(n.left) : null;
 				if (name) declare(c, name, top.has(n));
 				// (What only `Object.assign(this, data)` gives the object, or nothing at all.)
 				const read = (isOpen || above(c).some(isFilled)) && isWhole(c) ? onThis(n) : null;
-				if (read && !OF_OBJECTS.test(read)) reading.push([c, read]);
+				if (read && !OF_OBJECTS.test(read)) {
+					reading.push([c, read]);
+					if (isOpen && !has(c, read)) asked.push([c, read]);
+				}
 				return undefined;
 			});
 		}
 	for (const [c, name] of reading) if (!classes.some((k) => has(k, name))) declare(c, name, false);
+	const made = new Set(
+		asked.length
+			? project.files.flatMap(({ program }) =>
+					find(program, (n): n is B.NewExpression => n.type === 'NewExpression').map(
+						(n) => (n.callee as B.Identifier).name as string | undefined,
+					),
+				)
+			: [],
+	);
+	for (const [c, name] of asked) {
+		if (has(c, name)) continue;
+		const below = classes.filter((k) => k !== c && above(k).includes(c));
+		const isAlways = below.every(
+			(k) =>
+				has(k, name) ||
+				(!made.has(k.id?.name) && below.some((d) => d !== k && above(d).includes(k))),
+		);
+		fromBelow(c, name, below, isAlways);
+	}
 	for (const c of classes) holders(c, byName);
 	if (!classes.length) return;
 	const outside: B.MemberExpression[] = [];
@@ -69,7 +95,11 @@ export function assignedFields(project: Project): void {
 		rewrite(program, (n, parent, key) => {
 			if (n.type !== 'MemberExpression' || n.computed || onThis(n)) return;
 			if (key === 'left' && parent?.type === 'AssignmentExpression') outside.push(n);
-			else if (!/^(?:callee|argument|object|left)$/.test(key)) reads.add(n);
+			else if (
+				!/^(?:callee|argument|object)$/.test(key) &&
+				!(key === 'left' && /^(?:Assignment|For)/.test(parent?.type ?? ''))
+			)
+				reads.add(n);
 		});
 	if (!outside.length && !reads.size) return;
 	const receivers = new Receivers(project, true);
@@ -77,9 +107,13 @@ export function assignedFields(project: Project): void {
 		const c = receivers.of(e);
 		return c && c !== 'other' && isClass(c) && isWhole(c) ? c : null;
 	};
+	/** What objects of a kind that nothing tells get: `parts[i].parent = this`. */
+	const unsaid = new Set<string>();
 	for (const { object, property } of outside) {
 		const c = classOf(object);
-		if (c) declare(c, keyName({ key: property } as B.Node) ?? '', false);
+		const name = keyName({ key: property } as B.Node) ?? '';
+		if (c) declare(c, name, false);
+		else if (isOpen && !receivers.of(object)) unsaid.add(name);
 	}
 	// `box.label` of an object that never gets one is undefined.
 	for (const { program } of project.files)
@@ -91,22 +125,68 @@ export function assignedFields(project: Project): void {
 			const c = classOf(object);
 			// (Where no class has it: a test may have told that the object is of another one.)
 			if (!c || classes.some((k) => has(k, name))) return undefined;
-			if (!above(c).some(isFilled)) return id('undefined');
-			declare(c, name, false);
+			if (unsaid.has(name)) declare(above(c).at(-1) as Class, name, false);
+			else if (!above(c).some(isFilled)) return id('undefined');
+			else declare(c, name, false);
 			return undefined;
 		});
 }
 
+/** `this.sound()` and `this.sides` of a class whose subclasses have them: VBA asks the class too. */
+function fromBelow(c: Class, name: string, below: readonly Class[], isAlways: boolean): void {
+	const found = below.flatMap((k) =>
+		k.body.body.flatMap((m) =>
+			keyName(m) === name && !(m as B.ClassMethod).static ? [{ k, m }] : [],
+		),
+	);
+	const [first] = found;
+	if (!first) return;
+	if (found.every(({ m }) => m.type === 'ClassProperty' && !m.value)) {
+		for (const { k, m } of found) k.body.body.splice(k.body.body.indexOf(m), 1);
+		c.body.body.unshift({ ...(first.m as B.ClassProperty), optional: true });
+		return;
+	}
+	const isMethod = (m: B.Node): m is B.ClassMethod =>
+		m.type === 'ClassMethod' && m.kind === 'method';
+	const methods = found.map(({ m }) => m);
+	if (!methods.every(isMethod)) return;
+	const gives = methods.some((m) => !!m.returnType || returnsValue(m));
+	if (gives) for (const m of methods) if (!returnsValue(m)) m.returnType ??= typed(keyword('Any'));
+	const [most] = [...methods].sort((a, b) => b.params.length - a.params.length);
+	const { params, key, returnType } = copyOf(
+		most as B.Node as B.Expression,
+	) as B.Node as B.ClassMethod;
+	c.body.body.push({
+		...{ type: 'TSDeclareMethod', kind: 'method', static: false, computed: false },
+		...(isAlways ? { abstract: true } : { optional: true }),
+		...{
+			key,
+			params,
+			returnType:
+				returnType ??
+				typed(gives ? keyword('Any') : ({ type: 'TSVoidKeyword' } as B.TSVoidKeyword)),
+		},
+	} as unknown as B.TSDeclareMethod);
+}
+
+const isFill = ({ callee: f, arguments: [to] }: B.CallExpression): boolean =>
+	f.type === 'MemberExpression' &&
+	f.object.type === 'Identifier' &&
+	f.object.name === 'Object' &&
+	keyName({ key: f.property } as B.Node) === 'assign' &&
+	to?.type === 'ThisExpression';
+
+/** The names in `Object.assign(this, { type, value })`. */
+const filledKeys = (n: B.Node): string[] =>
+	n.type === 'CallExpression' && isFill(n)
+		? n.arguments.flatMap((a) =>
+				a.type === 'ObjectExpression' ? a.properties.flatMap((p) => keyName(p) ?? []) : [],
+			)
+		: [];
+
 /** Whether `Object.assign(this, data)` gives the objects fields that only the data names. */
 const isFilled = (c: Class): boolean =>
-	find(c, (n): n is B.CallExpression => n.type === 'CallExpression').some(
-		({ callee: f, arguments: [to] }) =>
-			f.type === 'MemberExpression' &&
-			f.object.type === 'Identifier' &&
-			f.object.name === 'Object' &&
-			keyName({ key: f.property } as B.Node) === 'assign' &&
-			to?.type === 'ThisExpression',
-	);
+	find(c, (n): n is B.CallExpression => n.type === 'CallExpression').some(isFill);
 
 /** `Box` of `new Box(...)`. */
 const ofClass = (v: B.Node): string | null =>

@@ -39,7 +39,8 @@ const hasKeys = (e: B.Node): e is B.ObjectExpression =>
 export function commonModules(files: readonly HandFile[], names: NameAllocator): void {
 	const shapes = new Map<string, Shape>();
 	for (const file of files) {
-		const shape = new Exports(file, names).run();
+		const isModule = file.program.body.some((s) => s.type === 'ExportNamedDeclaration');
+		const shape = new Exports(file, names).run() ?? (isModule ? 'named' : null);
 		if (shape) shapes.set(moduleName(file.fileName).toLowerCase(), shape);
 	}
 	if (shapes.size) for (const file of files) imports(file, shapes, names);

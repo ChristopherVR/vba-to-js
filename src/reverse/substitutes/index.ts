@@ -30,6 +30,7 @@ import { SpreadWriter } from './spread';
 import { SupportCalls } from './support-calls';
 import { ErrorSubstitutes } from './try';
 import { TypeTests } from './type-tests';
+import { OwnOrLibrary } from './own-or-library';
 import { UnknownMembers } from './unknown-members';
 
 export class Substitutes {
@@ -55,6 +56,7 @@ export class Substitutes {
 	readonly held: HeldArrays;
 	readonly lent: LentArrays;
 	readonly unknown: UnknownMembers;
+	readonly own: OwnOrLibrary;
 
 	constructor(private readonly x: ExpressionWriter) {
 		this.conditional = new ConditionalWriter(x);
@@ -79,6 +81,7 @@ export class Substitutes {
 		this.held = new HeldArrays(x);
 		this.lent = new LentArrays(x);
 		this.unknown = new UnknownMembers(x);
+		this.own = new OwnOrLibrary(x);
 	}
 
 	private get ctx() {
@@ -242,6 +245,7 @@ export class Substitutes {
 		if (refused) return this.x.unsupported(e, refused);
 		if (this.isOfModule(e.callee)) return null;
 		return (
+			this.own.call(e, true) ??
 			this.support.call(e) ??
 			this.responses.call(e) ??
 			this.locale.call(e) ??
@@ -275,6 +279,7 @@ export class Substitutes {
 		const refused = refusedGlobal(this.x, e.callee);
 		if (refused) return this.discard(this.x.unsupported(e, refused));
 		if (this.isOfModule(e.callee)) return null;
+		if (this.own.call(e, false)) return [];
 		const lines =
 			this.support.callStatement(e) ??
 			this.lambdas.callStatement(e) ??

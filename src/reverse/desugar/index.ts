@@ -27,6 +27,8 @@ import { varScopes } from './var-scopes';
 import { missingArguments } from './missing-arguments';
 import { mixins } from './mixins';
 import { moduleFunctions } from './module-functions';
+import { looseThis } from './loose-this';
+import { moduleObjects } from './module-objects';
 import { modulePatterns } from './module-patterns';
 import { madeReceivers, plainCalls, plainTargets } from './calls';
 import { Project, type HandFile } from './files';
@@ -133,7 +135,10 @@ export function desugar(
 	libraryAliases(project);
 	optionalClassMethods(project);
 	ownThen(project);
-	methodValues(project);
+	moduleObjects(project);
+	methodValues(project, looseThis(project));
+	// (A method that is bound at the top of a file is made by a function of its own.)
+	moduleFunctions(project);
 	voidValues(project);
 	emptyResults(project);
 	mixins(project);
@@ -223,5 +228,14 @@ export function desugar(
 	classFiles(project);
 	const { syntaxError } = errors;
 	const { changesLater, errorDetails: details } = project;
-	return { bases, collections, errorClass, syntaxError, regexps, list, changesLater, errorDetails: details };
+	return {
+		bases,
+		collections,
+		errorClass,
+		syntaxError,
+		regexps,
+		list,
+		changesLater,
+		errorDetails: details,
+	};
 }

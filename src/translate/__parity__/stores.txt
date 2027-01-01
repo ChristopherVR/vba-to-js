@@ -5442,3 +5442,632 @@ north,South,West,new 5 False 2  4
  457 
  32811 
  457 
+=== budget_by_category
+--- M standard
+Option Explicit
+Private Type TLine
+    Name As String
+    Amount As Currency
+    Months(1 To 3) As Double
+End Type
+Private Lines() As TLine
+Private Count As Long
+Private Sub AddLine(ByVal n As String, ByVal a As Currency, ParamArray m() As Variant)
+    Dim i As Long
+    Count = Count + 1
+    ReDim Preserve Lines(1 To Count)
+    With Lines(Count)
+        .Name = n
+        .Amount = a
+        For i = LBound(m) To UBound(m)
+            If i + 1 <= UBound(.Months) Then .Months(i + 1) = m(i)
+        Next i
+    End With
+End Sub
+Private Function Total(ByRef l As TLine) As Double
+    Dim v As Variant
+    For Each v In l.Months
+        Total = Total + v
+    Next v
+    Total = Total + l.Amount
+End Function
+Sub Main()
+    Dim i As Long, copy As TLine, big As Double, who As String
+    AddLine "Rent", 1200.55@, 1, 2, 3
+    AddLine "Food", 300, 10.5
+    AddLine "Fun", -20.125, 1, 1, 1, 1
+    For i = 1 To Count
+        If Total(Lines(i)) > big Then big = Total(Lines(i)): who = Lines(i).Name
+        Debug.Print Lines(i).Name; Tab(10); Format$(Total(Lines(i)), "#,##0.00"); Spc(2); Lines(i).Amount
+    Next i
+    copy = Lines(1)
+    copy.Months(1) = 99
+    Debug.Print who, big, copy.Months(1), Lines(1).Months(1)
+    Erase Lines
+    On Error Resume Next
+    Debug.Print UBound(Lines)
+    Debug.Print Err.Number, Err.Description
+End Sub
+--- prints
+Rent     1,206.55   1200.55 
+Food     310.50   300 
+Fun      -17.13  -20.125 
+Rent           1206.55       99            1 
+ 9            Subscript out of range
+=== queue_class_with_array
+--- M standard
+Option Explicit
+Sub Main()
+    Dim q As New CQueue, x As Variant, n As Long
+    q.Push 1: q.Push "two": q.Push 3.5: q.Push Null
+    Debug.Print q.Count, q.Peek
+    Do Until q.IsEmpty
+        x = q.Pop
+        n = n + 1
+        Select Case VarType(x)
+            Case vbInteger, vbLong: Debug.Print n; "int"; x
+            Case vbString: Debug.Print n; "str "; x
+            Case vbNull: Debug.Print n; "null"
+            Case Else: Debug.Print n; TypeName(x); x
+        End Select
+    Loop
+    On Error GoTo Bad
+    x = q.Pop
+    Debug.Print "never"
+    Exit Sub
+Bad:
+    Debug.Print Err.Number - vbObjectError, Err.Source, Err.Description
+    Resume Again
+Again:
+    Debug.Print Err.Number
+End Sub
+--- CQueue class
+Option Explicit
+Private Head As CNode
+Private Tail As CNode
+Private mCount As Long
+Public Property Get Count() As Long: Count = mCount: End Property
+Public Property Get IsEmpty() As Boolean
+    IsEmpty = Head Is Nothing
+End Property
+Public Property Get Peek() As Variant
+    If Not Head Is Nothing Then Peek = Head.Value
+End Property
+Public Sub Push(ByVal v As Variant)
+    Dim n As CNode
+    Set n = New CNode
+    n.Value = v
+    If Tail Is Nothing Then Set Head = n Else Set Tail.NextNode = n
+    Set Tail = n
+    mCount = mCount + 1
+End Sub
+Public Function Pop() As Variant
+    If Head Is Nothing Then Err.Raise vbObjectError + 513, "CQueue", "Queue is empty"
+    Pop = Head.Value
+    Set Head = Head.NextNode
+    If Head Is Nothing Then Set Tail = Nothing
+    mCount = mCount - 1
+End Function
+--- CNode class
+Option Explicit
+Public Value As Variant
+Public NextNode As CNode
+--- prints
+ 4             1 
+ 1 int 1 
+ 2 str two
+ 3 Double 3.5 
+ 4 null
+ 513          CQueue        Queue is empty
+ 0 
+=== matrix_work
+--- M standard
+Option Explicit
+Option Base 1
+Private Function Mul(a() As Double, b() As Double) As Double()
+    Dim r() As Double, i As Long, j As Long, k As Long
+    ReDim r(UBound(a, 1), UBound(b, 2))
+    For i = 1 To UBound(a, 1): For j = 1 To UBound(b, 2): For k = 1 To UBound(a, 2)
+        r(i, j) = r(i, j) + a(i, k) * b(k, j)
+    Next k, j, i
+    Mul = r
+End Function
+Private Function Det(m() As Double) As Double
+    Dim n As Long, c As Long, i As Long, j As Long, s() As Double, sg As Integer
+    n = UBound(m)
+    If n = 1 Then Det = m(1, 1): Exit Function
+    sg = 1
+    ReDim s(n - 1, n - 1)
+    For c = 1 To n
+        For i = 2 To n
+            For j = 1 To n - 1
+                s(i - 1, j) = m(i, j + IIf(j >= c, 1, 0))
+            Next
+        Next
+        Det = Det + sg * m(1, c) * Det(s)
+        sg = -sg
+    Next
+End Function
+Sub Main()
+    Dim a() As Double, b() As Double, r() As Double, i As Long, j As Long, v As Variant
+    ReDim a(3, 3): ReDim b(3, 2)
+    For i = 1 To 3: For j = 1 To 3: a(i, j) = i * j Mod 4 + i: Next: Next
+    b(1, 1) = 1: b(2, 2) = 2: b(3, 1) = -1
+    r = Mul(a, b)
+    For i = LBound(r) To UBound(r): Debug.Print r(i, 1); r(i, 2): Next
+    Debug.Print Det(a), LBound(Array(1, 2)), UBound(r, 2)
+    v = r
+    v(1, 1) = "x"
+    Debug.Print TypeName(v), TypeName(v(1, 2))
+End Sub
+--- prints
+-2  6 
+ 0  4 
+ 2  10 
+ 32            1             2 
+error 13
+=== visitor_over_shapes
+--- M standard
+Option Explicit
+Sub Main()
+    Dim tree As INode, ev As New CEval, pr As New CPrint
+    Set tree = Bin("+", Num(2), Bin("*", Num(3), Bin("-", Num(10), Num(4))))
+    tree.Accept pr
+    tree.Accept ev
+    Debug.Print pr.Text; " = "; ev.Result
+    Dim nodes As New Collection, n As INode
+    nodes.Add Num(7), "seven"
+    nodes.Add Bin("/", Num(1), Num(0)), "bad"
+    For Each n In nodes
+        On Error Resume Next
+        Err.Clear
+        Set ev = New CEval
+        n.Accept ev
+        If Err.Number <> 0 Then Debug.Print "err"; Err.Number Else Debug.Print "ok"; ev.Result
+        On Error GoTo 0
+    Next
+    Debug.Print TypeName(nodes("seven")), TypeOf nodes("bad") Is CBin, TypeOf nodes("bad") Is INode
+End Sub
+Private Function Num(ByVal v As Double) As INode
+    Dim c As New CNum
+    c.V = v
+    Set Num = c
+End Function
+Private Function Bin(ByVal op As String, a As INode, b As INode) As INode
+    Dim c As CBin
+    Set c = New CBin
+    c.Init op, a, b
+    Set Bin = c
+End Function
+--- INode class
+Public Sub Accept(v As IVisitor)
+End Sub
+--- IVisitor class
+Public Sub VisitNum(n As CNum)
+End Sub
+Public Sub VisitBin(n As CBin)
+End Sub
+--- CNum class
+Option Explicit
+Implements INode
+Public V As Double
+Private Sub INode_Accept(v As IVisitor)
+    v.VisitNum Me
+End Sub
+--- CBin class
+Option Explicit
+Implements INode
+Private mOp As String, mA As INode, mB As INode
+Friend Sub Init(op As String, a As INode, b As INode)
+    mOp = op: Set mA = a: Set mB = b
+End Sub
+Public Property Get Op() As String: Op = mOp: End Property
+Public Property Get A() As INode: Set A = mA: End Property
+Public Property Get B() As INode: Set B = mB: End Property
+Private Sub INode_Accept(v As IVisitor)
+    v.VisitBin Me
+End Sub
+--- CEval class
+Option Explicit
+Implements IVisitor
+Private st(0 To 20) As Double, sp As Integer
+Public Property Get Result() As Double: Result = st(sp - 1): End Property
+Private Sub IVisitor_VisitNum(n As CNum)
+    st(sp) = n.V: sp = sp + 1
+End Sub
+Private Sub IVisitor_VisitBin(n As CBin)
+    n.A.Accept Me: n.B.Accept Me
+    sp = sp - 1
+    Select Case n.Op
+        Case "+": st(sp - 1) = st(sp - 1) + st(sp)
+        Case "-": st(sp - 1) = st(sp - 1) - st(sp)
+        Case "*": st(sp - 1) = st(sp - 1) * st(sp)
+        Case "/": st(sp - 1) = st(sp - 1) / st(sp)
+    End Select
+End Sub
+--- CPrint class
+Option Explicit
+Implements IVisitor
+Public Text As String
+Private Sub IVisitor_VisitNum(n As CNum)
+    Text = Text & n.V
+End Sub
+Private Sub IVisitor_VisitBin(n As CBin)
+    Text = Text & "("
+    n.A.Accept Me
+    Text = Text & n.Op
+    n.B.Accept Me
+    Text = Text & ")"
+End Sub
+--- prints
+(2+(3*(10-4))) =  20 
+ok 7 
+err 11 
+CNum          True          True
+=== cells_by_address
+--- M standard
+Option Explicit
+Private WithEvts As Long
+Sub Main()
+    Dim s As New CSheet, w As New CWatch, k As Variant
+    Set w.Sheet = s
+    s("A1") = 5
+    s("B2") = "x"
+    s("A1") = s("A1") + 1
+    s("Z9") = -1
+    For Each k In s.Keys
+        Debug.Print k; "="; s(k); " ";
+    Next
+    Debug.Print
+    Debug.Print w.Log
+    Set w.Sheet = Nothing
+    s("A1") = 0
+    Debug.Print Len(w.Log), s.Count
+    With s
+        !C3 = 12
+        Debug.Print !C3 + !A1, .Exists("c3"), .Exists("D4")
+    End With
+End Sub
+--- CSheet class
+Option Explicit
+Public Event Change(ByVal Key As String, ByRef NewValue As Variant, ByRef Cancel As Boolean)
+Private d As Object
+Private Sub Class_Initialize()
+    Set d = CreateObject("Scripting.Dictionary")
+    d.CompareMode = vbTextCompare
+End Sub
+Public Property Get Item(ByVal k As String) As Variant
+Attribute Item.VB_UserMemId = 0
+    If d.Exists(k) Then Item = d(k)
+End Property
+Public Property Let Item(ByVal k As String, ByVal v As Variant)
+    Dim c As Boolean
+    RaiseEvent Change(k, v, c)
+    If Not c Then d(k) = v
+End Property
+Public Function Keys() As Variant: Keys = d.Keys: End Function
+Public Function Exists(k As String) As Boolean: Exists = d.Exists(k): End Function
+Public Property Get Count() As Long: Count = d.Count: End Property
+--- CWatch class
+Option Explicit
+Public WithEvents Sheet As CSheet
+Private mLog As String
+Public Property Get Log() As String: Log = mLog: End Property
+Private Sub Sheet_Change(ByVal Key As String, NewValue As Variant, Cancel As Boolean)
+    mLog = mLog & Key & ":" & NewValue & ";"
+    If IsNumeric(NewValue) Then
+        If NewValue < 0 Then Cancel = True Else NewValue = NewValue * 10
+    End If
+End Sub
+--- prints
+A1= 510  B2=x 
+A1:5;B2:x;A1:51;Z9:-1;
+ 22            2 
+ 12           True          False
+=== error_handlers_in_layers
+--- M standard
+Option Explicit
+Private depth As Integer
+Private Function Lvl(ByVal n As Integer) As Integer
+    On Error GoTo H
+    depth = depth + 1
+    If n = 0 Then Err.Raise 1001, "Lvl", "deep"
+    Lvl = Lvl(n - 1) + 1
+Fin:
+    depth = depth - 1
+    Exit Function
+H:
+    If n < 2 Then
+        depth = depth - 1
+        Err.Raise Err.Number + 1, Err.Source & n, Err.Description & n
+    End If
+    Lvl = Err.Number
+    Resume Fin
+End Function
+Private Sub Clean(ByRef r As String)
+    On Error GoTo H
+    Dim a(2) As Integer, i As Integer
+    For i = 0 To 4
+        a(i) = 10 \ (i - 1)
+        r = r & a(i) & ","
+    Next
+    Exit Sub
+H:
+    r = r & "!" & Err.Number
+    If i > 2 Then Exit Sub
+    Resume Next
+End Sub
+Sub Main()
+    Dim s As String, v
+    Debug.Print Lvl(4), depth
+    Clean s
+    Debug.Print s
+    On Error Resume Next
+    v = CInt("x"): Debug.Print Err.Number;
+    v = CByte(256): Debug.Print Err.Number;
+    v = Mid$("a", 0): Debug.Print Err.Number;
+    v = DateSerial(2020, 1, 1) + "q": Debug.Print Err.Number;
+    v = Null & 1: Debug.Print Err.Number; v
+    Err.Clear
+    Dim o As Object
+    o.Foo: Debug.Print Err.Number; Erl
+    Err.Clear
+100 v = 1 / 0
+    Debug.Print Erl, Err.Number
+    On Error GoTo 0
+    Debug.Print Err.Number
+End Sub
+--- prints
+ 1005          0 
+-10,!110,10,!9
+ 13  6  5  13  13 1
+ 91  0 
+ 100           11 
+ 0 
+=== parts_sorted_by_cost
+--- M standard
+Option Explicit
+Public Enum Kind
+    kRaw = 1
+    kMade
+End Enum
+Private Type Part
+    Code As String * 5
+    Qty As Integer
+    Cost As Currency
+    Tags() As String
+End Type
+Private mParts() As Part, mCount As Long
+Private Function AddPart(ByVal code As String, Optional ByVal qty As Integer = 1, Optional cost As Currency, Optional tags As Variant) As Long
+    ReDim Preserve mParts(mCount)
+    With mParts(mCount)
+        .Code = code: .Qty = qty: .Cost = cost
+        If IsMissing(tags) Then ReDim .Tags(0 To 0) Else .Tags = Split(tags, ",")
+    End With
+    AddPart = mCount
+    mCount = mCount + 1
+End Function
+Private Sub SortByCost()
+    Dim i As Long, j As Long, t As Part
+    For i = LBound(mParts) + 1 To UBound(mParts)
+        t = mParts(i): j = i - 1
+        Do While j >= 0
+            If mParts(j).Cost <= t.Cost Then Exit Do
+            mParts(j + 1) = mParts(j): j = j - 1
+        Loop
+        mParts(j + 1) = t
+    Next i
+End Sub
+Sub Main()
+    Dim i As Long, total As Currency
+    AddPart "bolt", 10, 0.255, "m,small"
+    AddPart "washers", cost:=0.05
+    AddPart "gear", 3, 12.5, "made"
+    SortByCost
+    For i = 0 To mCount - 1
+        With mParts(i)
+            total = total + .Qty * .Cost
+            Debug.Print "[" & .Code & "]"; .Qty; .Cost; UBound(.Tags); Join(.Tags, "|")
+        End With
+    Next
+    Debug.Print Format$(total, "#,##0.0000"), Kind.kMade Xor kRaw
+End Sub
+--- prints
+[washe] 1  0.05  0 
+[bolt ] 10  0.255  1 m|small
+[gear ] 3  12.5  0 made
+40.1000        3 
+=== calculator_with_errors
+--- M standard
+Option Explicit
+Private src As String, p As Long
+Private Function Expr() As Double
+    Expr = Term
+    Do
+        Select Case Mid$(src, p, 1)
+            Case "+": p = p + 1: Expr = Expr + Term
+            Case "-": p = p + 1: Expr = Expr - Term
+            Case Else: Exit Do
+        End Select
+    Loop
+End Function
+Private Function Term() As Double
+    Term = Factor()
+    Do While p <= Len(src)
+        If Mid$(src, p, 1) = "*" Then
+            p = p + 1: Term = Term * Factor()
+        ElseIf Mid$(src, p, 1) = "/" Then
+            p = p + 1: Term = Term / Factor()
+        Else
+            Exit Do
+        End If
+    Loop
+End Function
+Private Function Factor() As Double
+    Dim s As Long
+    If Mid$(src, p, 1) = "(" Then
+        p = p + 1: Factor = Expr(): p = p + 1
+    ElseIf Mid$(src, p, 1) = "-" Then
+        p = p + 1: Factor = -Factor()
+    Else
+        s = p
+        Do While Mid$(src, p, 1) Like "[0-9.]": p = p + 1: Loop
+        If s = p Then Err.Raise vbObjectError + 7, "Parser", "Bad char at " & p
+        Factor = Val(Mid$(src, s, p - s))
+    End If
+End Function
+Private Function Calc(ByVal s As String) As Variant
+    On Error GoTo bad
+    src = Replace(s, " ", ""): p = 1
+    Calc = Expr()
+    Exit Function
+bad:
+    Calc = CVErr(2015)
+    Debug.Print Err.Number - vbObjectError; Err.Source; " "; Err.Description
+    Resume Next
+End Function
+Sub Main()
+    Dim v, x
+    For Each v In Array("1+2*3", "(1 + 2) * -3", "10/4-1", "2*", "1/0")
+        x = Calc(v)
+        If IsError(x) Then Debug.Print v; " -> "; CStr(x) Else Debug.Print v; " = "; x
+    Next
+End Sub
+--- prints
+1+2*3 =  7 
+(1 + 2) * -3 = -9 
+10/4-1 =  1.5 
+ 7 Parser Bad char at 3
+2* -> Error 2015
+ 2147221515 VBAProject Division by zero
+1/0 -> Error 2015
+=== board_with_default_item
+--- M standard
+Option Explicit
+Sub Main()
+    Dim b As Board, c As Cell, k
+    Set b = New Board
+    b.Size(2) = 3
+    b("a1") = 5
+    b("b2") = "x"
+    Set c = b.Cells("a1")
+    c.Value = c.Value * 2
+    For Each c In b
+        Debug.Print c.Name; "="; c.Value; TypeName(c.Value)
+    Next
+    Debug.Print b("a1") + 1, b.Size(2), b.Count
+    On Error Resume Next
+    Debug.Print b("zz")
+    Debug.Print Err.Number, Err.Description
+    Err.Clear
+    Set b = Nothing
+    Debug.Print Err.Number
+End Sub
+--- Cell class
+Option Explicit
+Public Name As String
+Private v As Variant
+Public Property Get Value() As Variant
+    Value = v
+End Property
+Public Property Let Value(ByVal x As Variant)
+    v = x
+End Property
+--- Board class
+Option Explicit
+Private items As Collection
+Private sizes(1 To 3) As Long
+Private Sub Class_Initialize()
+    Set items = New Collection
+End Sub
+Private Sub Class_Terminate()
+    Debug.Print "bye"; items.Count
+End Sub
+Public Property Get Item(ByVal key As String) As Variant
+Attribute Item.VB_UserMemId = 0
+    Item = items(key).Value
+End Property
+Public Property Let Item(ByVal key As String, ByVal x As Variant)
+    Dim c As Cell
+    On Error Resume Next
+    Set c = items(key)
+    On Error GoTo 0
+    If c Is Nothing Then
+        Set c = New Cell
+        c.Name = key
+        items.Add c, key
+    End If
+    c.Value = x
+End Property
+Public Property Get Cells(ByVal key As String) As Cell
+    Set Cells = items(key)
+End Property
+Public Property Get Size(ByVal i As Long) As Long
+    Size = sizes(i)
+End Property
+Public Property Let Size(ByVal i As Long, ByVal n As Long)
+    sizes(i) = n * 2
+End Property
+Public Property Get Count() As Long
+    Count = items.Count
+End Property
+Public Function NewEnum() As IUnknown
+Attribute NewEnum.VB_UserMemId = -4
+    Set NewEnum = items.[_NewEnum]
+End Function
+--- prints
+a1= 10 Integer
+b2=xString
+ 11            6             2 
+ 5            Invalid procedure call or argument
+bye 2 
+ 0 
+=== mixed_library_calls
+--- M standard
+Option Explicit
+Option Compare Text
+Private Function Pad(ByVal s, n As Integer) As String
+    Pad = Left$(s & Space$(n), n)
+End Function
+Private Sub Bump(ByRef a() As Long, ParamArray by())
+    Dim i, j
+    For i = LBound(a) To UBound(a)
+        For Each j In by
+            a(i) = a(i) + j
+        Next
+    Next
+End Sub
+Sub Main()
+    Dim a(-1 To 1) As Long, s As String, i As Integer, d As Date, v
+    Bump a, 1, 2&, "3"
+    Debug.Print a(-1); a(0) + a(1)
+    s = "Hello"
+    Mid$(s, 2, 3) = "EYXX"
+    Debug.Print s; "ABC" = "abc"; InStr("xAb", "B"); s Like "h*O"
+    d = DateSerial(2024, 2, 29)
+    Debug.Print Format$(DateAdd("yyyy", 1, d), "yyyy-mm-dd"); DateDiff("ww", d, #12/25/2024#); Weekday(d, vbMonday)
+    For i = 10 To 1 Step -4: Debug.Print Pad(i, 3); "|";: Next
+    Debug.Print
+    v = Filter(Split("apple,Banana,cherry,APRICOT", ","), "ap")
+    Debug.Print Join(v, ";"); UBound(v)
+    Debug.Print Switch(i > 5, "big", i < 0, "neg", True, "other"); Choose(2, "a", "b"); IIf(IsNull(Null & "x"), 1, 2)
+    Debug.Print Hex$(-1); Oct$(64); CLng("&HFF") And Not 15; 7 \ 2; -7 Mod 3; 2 ^ -1
+    Debug.Print StrConv("the quick fox", vbProperCase); StrReverse("abc"); Round(2.5); Round(-3.5); Int(-2.1); Fix(-2.1)
+    GoSub part
+    Debug.Print "after"
+    Exit Sub
+part:
+    Debug.Print "in part"
+    Return
+End Sub
+--- prints
+ 6  12 
+HEYXoTrue 3 True
+2025-02-28 43  4 
+10 |6  |2  |
+apple;APRICOT 1 
+negb 2 
+FFFF100 240  3 -1  0.5 
+The Quick Foxcba 2 -4 -3 -2 
+in part
+after

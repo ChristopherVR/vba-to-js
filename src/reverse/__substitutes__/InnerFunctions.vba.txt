@@ -813,7 +813,7 @@ Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Va
         Case "rows": LetAny ReadProperty, value.rows
         Case "size": LetAny ReadProperty, value.size
         Case Else
-            LetAny ReadProperty, CallByName(value, name, VbGet)
+            LetAny ReadProperty, CallByName(value, OwnName(name), VbGet)
     End Select
     number = Err.Number
     source = Err.Source
@@ -831,7 +831,7 @@ Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Vari
         If IsRecord(value) Then
             If name = "size" And Not value.Exists(name) Then out = value.Count Else LetAny out, DictGet(value, name)
         Else
-            LetAny out, ReadProperty(value, OwnName(name))
+            LetAny out, ReadProperty(value, name)
         End If
     ElseIf IsEmpty(value) Or IsNull(value) Then
         Err.Raise 91
@@ -849,6 +849,13 @@ End Function
 
 ' value.name = item where the kind of the value is not known.
 Public Sub SetMember(ByRef value As Variant, ByVal name As Variant, ByVal item As Variant)
+    If TypeName(value) = "SharedList" Then
+        Dim kept As Variant
+        kept = value.items
+        SetMember kept, name, item
+        value.items = kept
+        Exit Sub
+    End If
     If IsArray(value) Then
         If name = "length" Then ArrayResize value, item Else ArrayPut value, name, item
         Exit Sub

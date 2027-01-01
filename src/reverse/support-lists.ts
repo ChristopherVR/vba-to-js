@@ -26,7 +26,7 @@ const TAKES: Readonly<Record<string, string>> = {
 	},
 	...{ PlainKeys: 'value', PlainValues: 'o', PlainEntries: 'o', PlainObject: 'value' },
 	...{ JoinText: 'items', PromiseJoin: 'items', GroupBy: 'items', NewSet: 'items' },
-	...{ FromEntries: 'pairs', MapFromEntries: 'entries', Concat: 'x' },
+	...{ ListPart: 'value', FromEntries: 'pairs', MapFromEntries: 'entries', Concat: 'x' },
 };
 
 /** Procedures that take an array ByRef, to save the copy: they call themselves with that of a list. */
@@ -49,6 +49,13 @@ const OWN: Readonly<Record<string, (list: ListClass) => string>> = {
 		Exit Function
 	End If`,
 	ArrayFlat: (list) => unwrapped('items', list),
+	SetMember: ({ cls, field }) => `	If TypeName(value) = "${cls}" Then
+		Dim kept As Variant
+		kept = value.${field}
+		SetMember kept, name, item
+		value.${field} = kept
+		Exit Sub
+	End If`,
 };
 
 /** Takes the arrays of the objects that an array holds. */

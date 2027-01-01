@@ -260,7 +260,7 @@ export class SupportLibrary {
 				),
 			...[...this.factories.values()].map((f) => f.procedure),
 		];
-		for (const p of procedures) out.push(...(p.declares ?? []));
+		out.push(...new Set(procedures.flatMap((p) => p.declares ?? [])));
 		for (const p of procedures) {
 			out.push('');
 			for (const l of p.lines) out.push(l.replace(/^\t+/, (t) => indent.repeat(t.length)));

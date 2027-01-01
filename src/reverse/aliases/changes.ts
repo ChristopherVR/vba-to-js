@@ -10,6 +10,7 @@ import { PlaceReader } from './places';
 export abstract class ChangeTracker extends PlaceReader {
 	/** A change of the array `target` is, or (with `value`) a store into the member it is. */
 	protected change(target: B.Node, value: Value | null, how: string, node: B.Node): void {
+		this.s.told.clear();
 		const at = plain(target);
 		let array: B.Node = at;
 		let way: Holder[][];
@@ -45,6 +46,9 @@ export abstract class ChangeTracker extends PlaceReader {
 			way = this.way(at);
 			changed = this.eval(at);
 			for (const n of changed) if (this.kinds.get(n) === 'unknown') this.kinds.set(n, 'array');
+			// (`stack.push(x)` of an object is a method of its class.)
+			if (!/^(?:store|call|length)$/.test(how))
+				changed = new Set([...changed].filter((n) => this.isArray(n)));
 		}
 		if (!changed.size || this.model.isListed(array)) return;
 		// (`xs.push(1)` says that there is an array, and `xs?.push(1)` does not.)

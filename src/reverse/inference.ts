@@ -170,6 +170,7 @@ export class TypeInference {
 				e = this.x.sub.inside.call(e);
 				return this.chained(this.x.calls.resultType(e as unknown as B.CallExpression));
 			case 'CallExpression':
+				if (this.x.sub.own.isOpen(e)) return null;
 				e = this.x.sub.inside.call(e);
 				return this.x.sub.resultType(e) ?? this.x.calls.resultType(e as B.CallExpression);
 			case 'UnaryExpression':

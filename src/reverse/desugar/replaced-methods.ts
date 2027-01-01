@@ -27,6 +27,9 @@ class ReplacedMethods {
 		private readonly methods: Methods,
 	) {}
 
+	/** The functions that fields begin with. */
+	readonly fields = new Set<B.Node>();
+
 	apply(stores: readonly B.AssignmentExpression[]): void {
 		const done = new Set<B.Node>();
 		for (const n of stores) {
@@ -96,17 +99,21 @@ class ReplacedMethods {
 			const { key, loc } = m;
 			const value = { ...m, type: 'ArrowFunctionExpression', expression: false };
 			for (const k of ['key', 'kind', 'computed']) delete (value as Record<string, unknown>)[k];
+			this.fields.add(value as unknown as B.Node);
 			for (const k of Object.keys(m)) delete (m as unknown as Record<string, unknown>)[k];
 			Object.assign(m, { type: 'ObjectProperty', key, loc, value, computed: false });
 		}
 	}
 }
 
-/** Makes fields of the methods that the program gives another function. */
-export function replacedMethods(project: Project): void {
+/** Makes fields of the methods that the program gives another function; gives what objects begin with. */
+export function replacedMethods(project: Project): ReadonlySet<B.Node> {
 	const stores = project.files.flatMap(({ program }) => {
 		const kept = new Set(find(program, isBinding).map((n) => n.expression as B.Node));
 		return find(program, isAssignment).filter((n) => !kept.has(n));
 	});
-	if (stores.length) new ReplacedMethods(project, new Methods(project)).apply(stores);
+	if (!stores.length) return new Set();
+	const replaced = new ReplacedMethods(project, new Methods(project));
+	replaced.apply(stores);
+	return replaced.fields;
 }

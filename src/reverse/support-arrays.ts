@@ -116,6 +116,13 @@ Public Function RestItems(ParamArray items() As Variant) As Variant
 	RestItems = out
 End Function`,
 	),
+	HandOver: P(
+		['LetAny'],
+		`' The value itself, for a ParamArray that Excel would give the place it is in.
+Public Function HandOver(ByVal value As Variant) As Variant
+	LetAny HandOver, value
+End Function`,
+	),
 	GivenItem: P(
 		['ArrayLength', 'LetAny'],
 		`' One argument of a call whose arguments are an array (f(...xs)): missing when there are fewer.
@@ -176,6 +183,13 @@ Public Function ArrayFill(ByRef arr As Variant, ByVal value As Variant, Optional
 		If IsObject(value) Then Set arr(LBound(arr) + i) = value Else arr(LBound(arr) + i) = value
 	Next
 	ArrayFill = arr
+End Function`,
+	),
+	ListPart: P(
+		[],
+		`' What a.concat(value) adds: the items of an array, or the value itself.
+Public Function ListPart(ByVal value As Variant) As Variant
+	If IsArray(value) Then ListPart = value Else ListPart = Array(value)
 End Function`,
 	),
 	ArrayConcat: P(
@@ -319,14 +333,22 @@ Public Function CaseValue(ByVal value As Variant) As Variant
 End Function`,
 	),
 	SameValue: P(
-		['IsNullValue'],
+		['ArrayLength', 'IsNullValue'],
 		`' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to
-' a string, a boolean only to a boolean, null (Null or Nothing) only to null.
+' a string, a boolean only to a boolean, null (Null or Nothing) only to null. An array of VBA is a
+' copy, so two that hold the same are taken for one.
 Public Function SameValue(ByVal a As Variant, ByVal b As Variant) As Boolean
+	Dim i As Long
 	If IsNullValue(a) Or IsNullValue(b) Then
 		SameValue = IsNullValue(a) And IsNullValue(b)
 	ElseIf IsObject(a) Or IsObject(b) Then
 		If IsObject(a) And IsObject(b) Then SameValue = a Is b
+	ElseIf IsArray(a) And IsArray(b) Then
+		If ArrayLength(a) <> ArrayLength(b) Then Exit Function
+		For i = 0 To ArrayLength(a) - 1
+			If Not SameValue(a(LBound(a) + i), b(LBound(b) + i)) Then Exit Function
+		Next
+		SameValue = True
 	ElseIf IsArray(a) Or IsArray(b) Then
 		SameValue = False
 	ElseIf (VarType(a) = vbString) = (VarType(b) = vbString) And (VarType(a) = vbBoolean) = (VarType(b) = vbBoolean) And IsEmpty(a) = IsEmpty(b) Then

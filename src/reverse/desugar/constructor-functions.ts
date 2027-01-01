@@ -5,6 +5,7 @@ import { plain } from '../array-changes';
 import { withoutUtil } from './common-modules';
 import { callable, withNew } from './calls-without-new';
 import { declared, type HandFile } from './files';
+import { classMixins, memberOf, prototypeMixins } from './prototype-mixins';
 import { find, id, isFunction, keyName, member, rewrite } from './rewrite';
 
 type Member = B.MemberExpression;
@@ -29,13 +30,17 @@ interface Change {
 }
 
 export function constructorFunctions(files: readonly HandFile[]): void {
-	for (const file of files) inheriting(file);
+	for (const file of files) {
+		prototypeMixins(file);
+		inheriting(file);
+	}
 	for (const file of files) {
 		unwrap(file);
 		inBody(file.program, file.program);
 		const isBlock = (n: B.Node): n is B.BlockStatement => n.type === 'BlockStatement';
 		for (const b of find(file.program, isBlock)) inBody(b, b);
 		withoutUtil(file);
+		classMixins(file);
 	}
 	withNew(files.map((f) => f.program));
 }
@@ -237,20 +242,6 @@ function classOf(name: string, f: B.FunctionDeclaration): B.ClassDeclaration {
 		...{ type: 'ClassDeclaration', id: id(name), superClass: null, loc: f.loc },
 		body: { type: 'ClassBody', body: [made] },
 	} as unknown as B.ClassDeclaration;
-}
-
-export function memberOf(
-	name: string,
-	value: B.Node,
-	isStatic: boolean,
-): B.ClassBody['body'][number] {
-	const shared = { key: id(name), static: isStatic, computed: false, loc: value.loc };
-	if (value.type === 'FunctionExpression' || value.type === 'ObjectMethod') {
-		const { params, body, async, generator } = value;
-		const kind = value.type === 'ObjectMethod' ? value.kind : 'method';
-		return { ...{ type: 'ClassMethod', kind, params, body, async, generator }, ...shared } as never;
-	}
-	return { ...{ type: 'ClassProperty', value }, ...shared } as never;
 }
 
 /** Writes what a constructor says of its base as `super(...)`, and functions it keeps as arrows. */

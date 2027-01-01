@@ -111,7 +111,8 @@ export class HeldArrays {
 			left: swap(e.left) as B.MemberExpression,
 			right,
 		});
-		const back = `${from} = ${items}`;
+		const { unknown } = x.sub;
+		const back = unknown.takes(held) ? unknown.store(held, items) : `${from} = ${items}`;
 		return `${stored}\n${isArray ? back : `If Not IsObject(${items}) Then ${back}`}`;
 	}
 

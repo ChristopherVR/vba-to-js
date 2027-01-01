@@ -121,7 +121,7 @@ export class ArrayMethods {
 				);
 			case 'concat':
 				return atom(
-					`${this.support.call('ArrayConcat')}(${[xs, list()].filter(Boolean).join(', ')})`,
+					`${this.support.call('ArrayConcat')}(${[xs, ...args.map((a) => this.part(a))].join(', ')})`,
 				);
 			case 'at': {
 				const params = list();
@@ -132,6 +132,17 @@ export class ArrayMethods {
 			default:
 				return null;
 		}
+	}
+
+	/** What `concat` takes: an array gives its items, and an object is one itself. */
+	private part(a: B.Node): string {
+		const e = a as B.Expression;
+		if (a.type === 'SpreadElement' || !this.x.ctx.handwritten) return this.x.calls.args([e]);
+		const t = this.x.kindOf(e);
+		const text = this.x.text(e);
+		if (t?.list || t?.array || isNumber(t?.name ?? '') || t?.name === 'String') return text;
+		if (t?.dict) return `Array(${text})`;
+		return `${this.support.call('ListPart')}(${text})`;
 	}
 
 	/** An array method as a statement, or null. */

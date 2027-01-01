@@ -1,6 +1,7 @@
 // `undefined` as an argument. For a parameter `As Object` it is Nothing, as VBA takes no Empty for an
 // object (error 13); for another that has to be given it is Empty; an optional one is left out.
 import type * as B from '@babel/types';
+import { plain } from './array-changes';
 import type { ExpressionWriter } from './expressions';
 import { declaredFunction } from './function-shape';
 import { annotated } from './params';
@@ -63,4 +64,24 @@ export function isObject(x: ExpressionWriter, written: B.Node | undefined): bool
 	if (p?.type !== 'Identifier' || p.optional) return false;
 	const t = annotated(p, x.ctx);
 	return t.object && !t.list && !t.array && !t.promise;
+}
+
+/**
+ * An item of a Variant, `emit "start", j("id")`: Excel gives the ParamArray of a class's Function
+ * another value for it where a parameter is before that one, so its value is handed over.
+ */
+export function handedOver(
+	x: ExpressionWriter,
+	a: B.Expression,
+	text: string,
+	callee: B.Node | undefined,
+	params: Parameters | null,
+	at: number,
+): string {
+	const first = (params?.length ?? 0) - 1;
+	if (callee?.type !== 'MemberExpression' || first < 1 || at < first) return text;
+	if (params?.at(-1)?.type !== 'RestElement' || plain(a).type !== 'MemberExpression') return text;
+	if (!/^(?!TsSupport\.)[\w.]+\(.*\)$/.test(text)) return text;
+	const isPlain = /^(?:Double|Long|String|Boolean|Date)$/.test(x.types.kindOf(a)?.name ?? '');
+	return isPlain ? `(${text})` : `${x.ctx.generated.support.call('HandOver')}(${text})`;
 }

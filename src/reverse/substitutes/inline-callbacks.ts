@@ -41,9 +41,15 @@ export function immediateFunction(call: B.Node): InlineFunction | null {
 	return isFunctionExpression(callee) && !named(callee) ? callee : null;
 }
 
+const valued = new WeakSet<B.Node>();
+
+/** Says that what a call takes stays a value (own-callbacks.ts). */
+export const markValued = (call: B.Node): void => void valued.add(call);
+export const isValued = (call: B.Node): boolean => valued.has(call);
+
 /** The callback a call to an array method takes, when it is written in place. */
 export function inlineCallback(call: B.Node): InlineFunction | null {
-	if (call.type !== 'CallExpression') return null;
+	if (call.type !== 'CallExpression' || valued.has(call)) return null;
 	const callee = call.callee;
 	if (
 		callee.type !== 'MemberExpression' ||

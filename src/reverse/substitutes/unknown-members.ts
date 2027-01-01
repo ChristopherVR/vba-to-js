@@ -50,9 +50,12 @@ export class UnknownMembers {
 
 	/** Whether an object is one of a class without items, whose `box[name]` is a field. */
 	private isKeyed(from: B.Expression): boolean {
-		const object = plain(from);
-		const cls = object.type === 'ThisExpression' ? this.x.ctx.info.cls : this.x.classOf(object);
-		return !!cls && !this.x.kindOf(object)?.dict && !this.x.kindOf(object)?.list;
+		const object = plain(from) as B.Expression;
+		return !!this.classOf(object) && !this.x.kindOf(object)?.dict && !this.x.kindOf(object)?.list;
+	}
+
+	private classOf(object: B.Expression) {
+		return object.type === 'ThisExpression' ? this.x.ctx.info.cls : this.x.classOf(object);
 	}
 
 	/** `c.count` of a function with properties of its own. */
@@ -103,8 +106,8 @@ export class UnknownMembers {
 	/** `u.f(x)`, as a value and as a statement. */
 	call(e: B.CallExpression): { value: Out; statement: string } | null {
 		const { callee, arguments: args } = e;
-		if (callee.type !== 'MemberExpression' || callee.computed) return null;
-		if (args.length > ARGUMENTS) return null;
+		if (callee.type !== 'MemberExpression' || args.length > ARGUMENTS) return null;
+		if (callee.computed) return this.isCalledByName(callee) ? this.callKeyed(e, callee) : null;
 		const at = this.lookup(callee);
 		if (args.some((a) => a.type === 'SpreadElement'))
 			return at && this.callAll(e, callee, at.object);
@@ -123,6 +126,36 @@ export class UnknownMembers {
 		].join(', ');
 		this.support.named.call((callee.property as B.Identifier).name, args.length);
 		const name = this.support.call('CallMember');
+		return { value: atom(`${name}(${list})`), statement: `${name} ${list}` };
+	}
+
+	/** Whether `u[name]` is a member that is looked up when the program runs. */
+	isCalledByName(c: B.MemberExpression): boolean {
+		if (!this.x.ctx.handwritten || c.object.type === 'Super') return false;
+		if (this.lookup(c)) return true;
+		const t = this.x.kindOf(c.property);
+		return this.isKeyed(c.object) && (!t || t.name === 'Variant');
+	}
+
+	/** `u[name](x)`: a function that an object literal holds, or a method. */
+	private callKeyed(
+		{ arguments: args }: B.CallExpression,
+		callee: B.MemberExpression,
+	): { value: Out; statement: string } {
+		this.note(callee);
+		const isList = args.some((a) => a.type === 'SpreadElement');
+		// (Any of them may be meant: a method, or a field that holds a function.)
+		for (const m of this.classOf(callee.object)?.members.values() ?? [])
+			if (m.kind === 'method' || m.type?.callable)
+				for (let n = isList ? 0 : args.length; n <= (isList ? ARGUMENTS : args.length); n++)
+					this.support.named.call(m.name, n);
+		const elements = args as B.ArrayExpression['elements'];
+		const given = isList
+			? this.x.text({ type: 'ArrayExpression', elements } as B.ArrayExpression)
+			: this.x.calls.args(args, undefined, true);
+		const name = this.support.call(isList ? 'CallMemberAll' : 'CallMember');
+		const at = `${this.x.text(callee.object)}, ${this.x.text(callee.property as B.Expression)}`;
+		const list = given ? `${at}, ${given}` : at;
 		return { value: atom(`${name}(${list})`), statement: `${name} ${list}` };
 	}
 
