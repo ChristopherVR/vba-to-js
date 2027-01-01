@@ -62,6 +62,8 @@ type Hidden = B.ClassProperty | B.TSParameterProperty;
 export const isReplaced = (b: Binding): boolean =>
 	b.uses.some((u) => u.write && !(u.parent as Made).sameArray);
 
+const SIMPLE = /^(?:String|Double|Long|Integer|Boolean)$/;
+
 export class Model {
 	private readonly ids = new Map<Binding, string>();
 	private readonly bindings = new Map<string, Binding>();
@@ -132,6 +134,20 @@ export class Model {
 
 	kind(e: B.Node | null | undefined): Kind | null {
 		return this.kindOf(e ? this.types.of(e) : null);
+	}
+
+	/** Whether an expression is known to give a text, a number or a Boolean. */
+	isSimple(e: B.Node): boolean {
+		const t = this.types.of(e);
+		if (t) return !t.list && !t.array && !t.json && SIMPLE.test(t.name);
+		// `m[1]` of `const m = /^(.)/.exec(x)`, in a function of which the types are not known.
+		const d = e.type === 'MemberExpression' && e.computed ? this.binding(e.object)?.node : null;
+		const call = d?.type === 'VariableDeclarator' && d.init ? plain(d.init) : null;
+		if (call?.type !== 'CallExpression' || call.callee.type !== 'MemberExpression') return false;
+		const { object, property } = call.callee;
+		const name = property.type === 'Identifier' ? property.name : '';
+		const pattern = name === 'exec' ? object : name === 'match' ? call.arguments[0] : null;
+		return pattern?.type === 'RegExpLiteral';
 	}
 
 	/** Null for a basic value, of which nothing is shared. */

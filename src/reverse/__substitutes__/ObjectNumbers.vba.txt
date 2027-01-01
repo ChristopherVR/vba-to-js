@@ -121,8 +121,8 @@ End Function
 Public Function toValue(ByVal cur As String) As Money
     If Not ObjectNumbers.initialised Then ObjectNumbers.Initialise
     Dim rate
-    TsSupport.LetAny rate, TsSupport.DictGet(ObjectNumbers.Money_rates, Me.cur) / TsSupport.DictGet(ObjectNumbers.Money_rates, cur)
-    Set toValue = TsSupport.NewMoney(TsSupport.ToBigInt(TsSupport.JsRound(TsSupport.BigToNumber(cents) * rate)), cur)
+    TsSupport.LetAny rate, TsSupport.OwnValue(TsSupport.DictGet(ObjectNumbers.Money_rates, Me.cur)) / TsSupport.OwnValue(TsSupport.DictGet(ObjectNumbers.Money_rates, cur))
+    Set toValue = TsSupport.NewMoney(TsSupport.ToBigInt(TsSupport.JsRound(TsSupport.BigToNumber(cents) * TsSupport.OwnValue(rate))), cur)
 End Function
 Public Function half() As Double
     If Not ObjectNumbers.initialised Then ObjectNumbers.Initialise
@@ -244,6 +244,14 @@ Public Function JoinText(ByVal items As Variant, ByVal separator As String) As S
             JoinText = JoinText & ObjectText(items(i))
         End If
     Next
+End Function
+
+' What an operation takes of a value: what the valueOf of an object gives.
+Public Function OwnValue(ByVal value As Variant) As Variant
+    Select Case TypeName(value)
+        Case "Money": OwnValue = value.valueOf()
+        Case Else: If IsObject(value) Then Set OwnValue = value Else OwnValue = value
+    End Select
 End Function
 
 ' The number of items of an array (0 for one without bounds yet).

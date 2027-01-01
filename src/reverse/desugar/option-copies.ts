@@ -58,8 +58,8 @@ export function partsByType(
 ): Map<string, () => Property> | null {
 	const at = plain(e);
 	const b = at.type === 'Identifier' ? names?.of(at) : null;
-	if (at.type !== 'Identifier' || b?.kind !== 'parameter') return null;
-	const t = annotationOf(b.node);
+	if (at.type !== 'Identifier' || !b) return null;
+	const t = annotationOf(b.node.type === 'VariableDeclarator' ? b.node.id : b.node);
 	const methods = methodNames(project, t);
 	if (!t || ![...(methods ?? [])].some((m) => replaced.has(m))) return null;
 	if (b.uses.some((u) => u.write) || isStored(project, at.name) || isImplemented(project, t))

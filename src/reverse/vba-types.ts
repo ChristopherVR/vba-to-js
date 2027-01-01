@@ -206,6 +206,20 @@ export function asClause(t: VbaType): string {
 	return ` As ${t.name}${t.fixedStringWidth === undefined ? '' : ` * ${t.fixedStringWidth}`}`;
 }
 
+const NUMBERS = new Set([
+	'Byte',
+	'Integer',
+	'Long',
+	'LongLong',
+	'Single',
+	'Double',
+	'Currency',
+	'Decimal',
+]);
+
+/** Whether a type is one of VBA's numbers. */
+export const isNumber = (name: string): boolean => NUMBERS.has(name);
+
 /** Whether a type is a string type. */
 export const isString = (t: VbaType | null | undefined): boolean =>
 	!!t && !t.array && !t.list && t.name === 'String';

@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.272](./0.1.272) | 2027-01-02 | Classes that a function makes, objects built from functions, valueOf without types     |
 | [0.1.271](./0.1.271) | 2027-01-02 | Objects that copy themselves, defaults with options, calls that ran twice, base64      |
 | [0.1.270](./0.1.270) | 2027-01-02 | Copies and lists of objects that have methods, variables named like an imported file   |
 | [0.1.269](./0.1.269) | 2027-01-02 | Number kinds in Variant items, characters before a text, lists in optional fields      |

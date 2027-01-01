@@ -7788,3 +7788,127 @@ End Sub
  2023  1000.5 
  0  3  24 True 3 
 longerq     . 1000.5 
+=== bank_moves
+--- M standard
+Option Explicit
+Public Const ERR_FUNDS As Long = vbObjectError + 513
+Private log As Collection
+Private Sub Note(ByVal s As String)
+    If log Is Nothing Then Set log = New Collection
+    log.Add s
+End Sub
+Private Function Move(ByVal a As Account, ByVal b As Account, ByVal amt As Currency) As Boolean
+    On Error GoTo Fail
+    a.Withdraw amt
+    b.Deposit amt
+    Move = True
+Done:
+    Note a.Owner & ">" & b.Owner & " " & Format$(amt, "0.00") & " " & Move
+    Exit Function
+Fail:
+    Select Case Err.Number
+        Case ERR_FUNDS: Note "short: " & Err.Description & " from " & Err.Source
+        Case 5: Note "bad amount"
+        Case Else: Note "other " & Err.Number
+    End Select
+    Resume Done
+End Function
+Sub Main()
+    Dim a As New Account, b As Account, v As Variant
+    Set b = New Account
+    a.Owner = "Ann": b.Owner = "Bob"
+    a.Deposit 100.5
+    Debug.Print Move(a, b, 30.25); Move(a, b, 500); Move(b, a, -1)
+    For Each v In log
+        Debug.Print v
+    Next
+    Debug.Print a.Balance; b.Balance; a.History(1); a.History.Count
+End Sub
+--- Account class
+Option Explicit
+Public Owner As String
+Private mBal As Currency
+Private mHist As Collection
+Private Sub Class_Initialize()
+    Set mHist = New Collection
+End Sub
+Public Property Get Balance() As Currency
+    Balance = mBal
+End Property
+Public Property Get History() As Collection
+    Set History = mHist
+End Property
+Public Sub Deposit(ByVal x As Currency)
+    If x <= 0 Then Err.Raise 5
+    mBal = mBal + x
+    mHist.Add "+" & x
+End Sub
+Public Sub Withdraw(ByVal x As Currency)
+    If x <= 0 Then Err.Raise 5
+    If x > mBal Then Err.Raise ERR_FUNDS, "Account", "needs " & (x - mBal)
+    mBal = mBal - x
+    mHist.Add "-" & x
+End Sub
+--- prints
+TrueFalseFalse
+Ann>Bob 30.25 True
+short: needs 429.75 from Account
+Ann>Bob 500.00 False
+bad amount
+Bob>Ann -1.00 False
+ 70.25  30.25 +100.5 2 
+=== queue_items
+--- M standard
+Option Explicit
+Sub Main()
+    Dim q As New Queue, i As Long, v
+    For i = 1 To 5: q.Push i * i: Next
+    Debug.Print q.Pop; q.Pop; q.Count; q(1)
+    q(1) = "x"
+    For Each v In q.Items: Debug.Print v;: Next
+    Debug.Print
+    Do While q.Count: v = q.Pop: Loop
+    On Error Resume Next
+    v = q.Pop
+    Debug.Print v; Err.Number; Err.Description
+    Err.Clear
+    Set v = q.Pop
+    Debug.Print Err.Number; TypeName(v)
+    Dim w As Object: Set w = q
+    w.Push Nothing: w.Push q
+    Debug.Print w.Count; w(2) Is q; IsObject(w.Pop); w.Missing
+    Debug.Print Err.Number
+End Sub
+--- Queue class
+Option Explicit
+Private a() As Variant, n As Long
+Public Sub Push(ByVal v As Variant)
+    n = n + 1
+    ReDim Preserve a(1 To n)
+    If IsObject(v) Then Set a(n) = v Else a(n) = v
+End Sub
+Public Function Pop() As Variant
+    Dim i As Long
+    If n = 0 Then Err.Raise vbObjectError + 1, "Queue", "empty"
+    If IsObject(a(1)) Then Set Pop = a(1) Else Pop = a(1)
+    For i = 2 To n
+        If IsObject(a(i)) Then Set a(i - 1) = a(i) Else a(i - 1) = a(i)
+    Next
+    n = n - 1
+    If n Then ReDim Preserve a(1 To n) Else Erase a
+End Function
+Public Property Get Count() As Long: Count = n: End Property
+Public Property Get Items() As Variant: Items = a: End Property
+Public Property Get Item(ByVal i As Long) As Variant
+Attribute Item.VB_UserMemId = 0
+    If IsObject(a(i)) Then Set Item = a(i) Else Item = a(i)
+End Property
+Public Property Let Item(ByVal i As Long, ByVal v As Variant)
+    a(i) = v
+End Property
+--- prints
+ 1  4  3  9 
+x 16  25 
+ 25 -2147221503 empty
+-2147221503 Long
+ 438 

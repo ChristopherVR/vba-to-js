@@ -1,6 +1,7 @@
 // Numbers and `Math` as VBA's: `Math.floor` is `Int`, `Math.round` is `TsSupport.JsRound` and
 // `Math.max` is `TsSupport.MaxOf`; `parseInt`, `Number`, `isNaN` and the
 // `Number.` functions; `n.toFixed(d)` is `Format$`, `n.toString(radix)` is `CStr`, `Hex$` or `Oct$`.
+import { isNumber } from '../vba-types';
 import type * as B from '@babel/types';
 import { plain } from '../array-changes';
 import type { ExpressionWriter } from '../expressions';
@@ -8,19 +9,7 @@ import type { VbaType } from '../types';
 import { atom, binaryOut, unaryOut, type Out } from '../syntax';
 import { operand } from './value-of';
 
-const NUMBERS = new Set([
-	'Byte',
-	'Integer',
-	'Long',
-	'LongLong',
-	'Single',
-	'Double',
-	'Currency',
-	'Decimal',
-]);
-
-/** Whether a type is one of VBA's numbers. */
-export const isNumber = (name: string): boolean => NUMBERS.has(name);
+export { isNumber };
 
 /** `Math.f(x)` that is a VBA function of the same argument. */
 const MATH: Readonly<Record<string, string>> = {
@@ -102,7 +91,8 @@ export class NumberFunctions {
 		}
 	}
 
-	math(e: B.CallExpression, name: string, args: readonly B.Expression[]): Out {
+	math(e: B.CallExpression, name: string, given: readonly B.Expression[]): Out {
+		const args = given.map((g) => (g.type === ('SpreadElement' as string) ? g : operand(this.x, g)));
 		const a = (i: number): Out => this.x.write(args[i] as B.Expression);
 		const fn = MATH[name];
 		if (fn) return atom(`${fn}(${a(0).text})`);

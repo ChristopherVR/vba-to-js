@@ -158,7 +158,7 @@ export abstract class ExpressionFlow extends ChangeTracker {
 				const part = this.part(e);
 				const object = this.eval(e.object);
 				if (e.computed) this.eval(e.property);
-				if (!part) return NOTHING;
+				if (!part || this.model.isSimple(e)) return NOTHING;
 				const held = this.read(object, part.step, e);
 				// `if (!Array.isArray(o[k])) o[k] = [o[k]]`: what the test has just told.
 				const test = this.s.told.size ? this.s.told.get(placeName(e) ?? '') : undefined;

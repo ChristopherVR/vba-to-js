@@ -7,7 +7,7 @@ import { declared, moduleName, type HandFile, type Project } from './files';
 import { nameOf } from './name-index';
 import { asMethod, usesThis } from './object-members';
 import { optionsIn, partsByType } from './option-copies';
-import { copyOf, find, id, isFunction, keyName, member, rewrite } from './rewrite';
+import { copyOf, find, id, keyName, member, rewrite } from './rewrite';
 import { Bindings, type Binding } from './steps/bindings';
 
 type Property = B.ObjectExpression['properties'][number];
@@ -49,14 +49,12 @@ export function assigned(n: B.Node): B.ObjectExpression | null {
 /** A method that says `this`. */
 const isOwn = (p: B.Node): boolean => p.type === 'ObjectMethod' && usesThis(p);
 
-/** The names that a copy gives other functions after a source. */
+/** The names that a copy gives other values after a source. */
 const functionsAfter = (o: B.ObjectExpression, source: B.Node): ReadonlySet<string> =>
 	new Set(
-		o.properties.slice(o.properties.indexOf(source as Property) + 1).flatMap((p) => {
-			const isOne =
-				p.type === 'ObjectMethod' || (p.type === 'ObjectProperty' && isFunction(p.value));
-			return isOne ? [keyName(p) ?? ''] : [];
-		}),
+		o.properties
+			.slice(o.properties.indexOf(source as Property) + 1)
+			.flatMap((p) => (p.type === 'SpreadElement' ? [] : [keyName(p) ?? ''])),
 	);
 
 class ObjectCopies {
@@ -95,9 +93,12 @@ class ObjectCopies {
 			}
 			const names = this.names.get(file);
 			let shape = this.shapeOf(file, p.argument);
-			if (!shape) {
-				replaced = functionsAfter(o, p);
-				shape = partsByType(this.project, names, p.argument, replaced);
+			const isMethod = (make: () => Property): boolean => make().type === 'ObjectMethod';
+			if (!shape || ![...shape.values()].some(isMethod)) {
+				const after = functionsAfter(o, p);
+				const byType = partsByType(this.project, names, p.argument, after);
+				if (byType) replaced = after;
+				shape = byType ?? shape;
 			}
 			const options = shape ? null : optionsIn(this.project, names, p.argument);
 			if (options) {

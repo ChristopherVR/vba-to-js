@@ -10,6 +10,7 @@ import { annotate, interfaceNamed, valueType } from './annotations';
 import { spanOf } from '../source';
 import type { HandFile, Project } from './files';
 import { fittingType } from './fitting';
+import { givenMethods, type GivenMethod } from './given-methods';
 import { find, id, isFunction, keyName, member, rewrite, run, self, store } from './rewrite';
 import {
 	asMethod,
@@ -123,6 +124,9 @@ export class ObjectClasses {
 					? (asMethod(p) ?? p)
 					: p,
 			);
+		const givers = declared
+			? givenMethods(this.project, this.file.program, o, this.context(o, around))
+			: new Set<string>();
 		const methods = o.properties.filter((p): p is B.ObjectMethod => p.type === 'ObjectMethod');
 		const known = bodyOf(this.project, this.context(o, around));
 		if (!methods.length && !(known && isActing(known))) return null;
@@ -181,6 +185,7 @@ export class ObjectClasses {
 			fn,
 			contracts.map((d) => d.id.name),
 			owner,
+			givers,
 		);
 	}
 
@@ -310,6 +315,7 @@ export class ObjectClasses {
 		fn: B.Function | null,
 		contracts: readonly string[],
 		owner: Owner | null,
+		givers: ReadonlySet<string>,
 	): B.Expression {
 		const base = own?.name ?? contracts[0] ?? 'Object';
 		const { names } = this.project;
@@ -341,7 +347,7 @@ export class ObjectClasses {
 				field(
 					keyName(p) as string,
 					p.value as B.Expression,
-					false,
+					givers.has(keyName(p) as string),
 					valueType(p.value, this.project),
 				);
 		for (const [local, { binding, uses }] of used) {
@@ -384,7 +390,7 @@ export class ObjectClasses {
 			type: 'ClassDeclaration',
 			id: id(name),
 			superClass: null,
-			body: { type: 'ClassBody', body, ofLiteral: partsOf(o) },
+			body: { type: 'ClassBody', body, ofLiteral: partsOf(o, givers) },
 			...(contracts.length && {
 				implements: contracts.map((c) => ({
 					type: 'TSExpressionWithTypeArguments',
@@ -400,14 +406,14 @@ export class ObjectClasses {
 	}
 }
 
-function partsOf(o: B.ObjectExpression): LiteralPart[] {
+function partsOf(o: B.ObjectExpression, hidden: ReadonlySet<string>): LiteralPart[] {
 	const parts = new Map<string, string | null>();
 	for (const p of o.properties) {
 		const name = p.type === 'SpreadElement' ? null : keyName(p);
-		if (name === null || p.type === 'SpreadElement') continue;
+		if (name === null || hidden.has(name) || p.type === 'SpreadElement') continue;
 		const before = parts.get(name);
 		if (p.type === 'ObjectProperty') parts.set(name, isFunction(p.value) ? called(name) : null);
-		else if (p.kind === 'method') parts.set(name, called(name));
+		else if (p.kind === 'method') parts.set(name, called((p as GivenMethod).given ?? name));
 		else if (before === '[Getter]' || before === '[Setter]') parts.set(name, '[Getter/Setter]');
 		else parts.set(name, p.kind === 'get' ? '[Getter]' : '[Setter]');
 	}

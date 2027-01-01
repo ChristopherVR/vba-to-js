@@ -92,6 +92,14 @@ Public Function HasKey(ByVal value As Variant, ByVal key As Variant) As Boolean
 	End If
 End Function`,
 	),
+	// (A program whose classes have a `valueOf` gives the text: `substitutes/value-of.ts`.)
+	OwnValue: P(
+		[],
+		`' What an operation takes of a value.
+Public Function OwnValue(ByVal value As Variant) As Variant
+	If IsObject(value) Then Set OwnValue = value Else OwnValue = value
+End Function`,
+	),
 	HasMember: P(
 		[],
 		`' Whether an object has a member of this name (key in value).
