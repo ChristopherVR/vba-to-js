@@ -26,6 +26,28 @@ import { isPlainValue } from './vba-types';
 
 const lower = (s: string): string => s.toLowerCase();
 
+/** Whether a look for a key may find nothing: `m[k]`, or what is said to be undefined at times. */
+const mayLack = (e: B.Node): boolean =>
+	e.type === 'TSAsExpression'
+		? mayLack(e.expression) ||
+			(e.typeAnnotation.type === 'TSUnionType' &&
+				e.typeAnnotation.types.some((t) => t.type === 'TSUndefinedKeyword'))
+		: (e.type === 'MemberExpression' && e.computed) ||
+			(e.type === 'TSNonNullExpression' && mayLack(e.expression));
+
+/** Whether a text is one look for a key that may not be there, and nothing after it. */
+function isLookup(text: string): boolean {
+	const head = /^\w+\.(?:DictGet|GetMember)\(/.exec(text)?.[0];
+	if (!head) return false;
+	const rest = text.slice(head.length).replace(/"[^"]*"/g, '');
+	let depth = 1;
+	for (let i = 0; i < rest.length; i++) {
+		if (rest[i] === '(') depth++;
+		else if (rest[i] === ')' && --depth === 0) return i === rest.length - 1;
+	}
+	return false;
+}
+
 const hex = (c: string): string => c.charCodeAt(0).toString(16).padStart(4, '0');
 
 export class ExpressionWriter {
@@ -365,7 +387,14 @@ export class ExpressionWriter {
 		const t = this.ctx.handwritten && e.type === 'Identifier' ? this.kindOf(e) : null;
 		const isHeld = t?.name === 'Variant' && !!t.base && !t.list;
 		const isObject = this.isObject(e) || e.type === 'ConditionalExpression';
-		if (!isHeld && !(isObject && this.mayMiss(e))) return out;
+		// (`heap.pop()` of a generic class gives a record in a Variant, which may be undefined.)
+		const at = bare(e);
+		const isCall = at.type === 'CallExpression' || at.type === 'OptionalCallExpression';
+		const of = this.ctx.handwritten && isCall ? this.kindOf(at) : null;
+		const isOpen = of?.name === 'Variant' && !!of.dict && !of.list && !of.array;
+		// (`m[k] as Rule | undefined`: what a key that is not there gives is Empty.)
+		const isFound = this.ctx.handwritten && mayLack(e) && isLookup(out.text);
+		if (!isHeld && !isOpen && !isFound && !(isObject && this.mayMiss(e))) return out;
 		return atom(`${this.ctx.generated.support.call('ObjectOf')}(${out.text})`);
 	}
 

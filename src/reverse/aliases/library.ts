@@ -36,9 +36,9 @@ export abstract class LibraryFlow extends ExpressionFlow {
 				return first;
 			}
 			case 'from': {
-				const fn = e.arguments[1];
-				if (fn && isFunction(fn)) return made('array', this.walk(fn, [this.items(first)]));
-				return made('array', this.items(first));
+				const [from, fn] = e.arguments;
+				const items = from ? this.itemsOf(from, first) : NOTHING;
+				return made('array', fn && isFunction(fn) ? this.walk(fn, [items]) : items);
 			}
 			default:
 				for (const v of args) this.deep(v);

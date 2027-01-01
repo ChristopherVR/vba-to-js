@@ -153,6 +153,12 @@ export function sharedLists(project: Project, unshown: Unshown | null): string |
 		return !!b && b.fn !== null && b.uses.some((u) => u.fns[0] !== b.fn);
 	}
 
+	/** Whether an array is changed through the name of a parameter itself. */
+	function isChanged(name: B.Identifier): boolean {
+		const b = places.binding(name);
+		return !!b && [...places.changes.values()].some((c) => places.binding(c.array) === b);
+	}
+
 	/** Writes the types a node gives to what holds a shared array. */
 	function annotate(n: B.Node): void {
 		if (isFunction(n)) {
@@ -172,6 +178,9 @@ export function sharedLists(project: Project, unshown: Unshown | null): string |
 				if (target.typeAnnotation) types.annotate(target, given);
 				else if (untyped.has(given.root) && !given.root.isObject)
 					target.typeAnnotation = typed(types.list(given));
+				// (What is joined here may be more than what comes in, so only what has to be a list.)
+				else if (!given.root.isObject && types.isShared(given) && isChanged(target))
+					target.typeAnnotation = typed(types.maybeList(given));
 			});
 			return;
 		}

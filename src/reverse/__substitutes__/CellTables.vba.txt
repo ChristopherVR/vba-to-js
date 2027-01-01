@@ -408,7 +408,7 @@ Friend Function TsLambdagroupLambda(ByVal arg As Variant) As Variant
     Dim k As Variant
     TsSupport.LetAny k, arg(0)
     Dim v As Variant
-    TsSupport.LetAny v, arg(1)
+    v = arg(1)
     TsLambdagroupLambda = Array(k, TsSupport.NewTable(v))
 End Function
 

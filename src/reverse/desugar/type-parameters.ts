@@ -5,10 +5,55 @@ import { ANY } from './annotations';
 import type { Generic } from '../shapes';
 import type { ObjectLiteralType } from '../types';
 import type { Project } from './files';
-import { copyOf, id, rewrite } from './rewrite';
+import { copyOf, find, id, rewrite } from './rewrite';
 
 export function typeParameters(project: Project): void {
+	defaults(project);
 	for (const { program } of project.files) erase(program, true);
+}
+
+const named = (t: B.Node): string | null =>
+	t.type === 'TSTypeReference' && t.typeName.type === 'Identifier' ? t.typeName.name : null;
+
+/** A copy of a type with others in place of some of its parts, which are not looked into again. */
+export function substituted(t: B.TSType, to: (n: B.Node) => B.TSType | undefined): B.TSType {
+	const root = { type: 'File', node: copyOf(t) } as unknown as B.Node & { node: B.TSType };
+	const made = new Set<B.Node>();
+	rewrite(root, (n) => {
+		if (made.has(n)) return false;
+		const next = to(n);
+		if (!next) return undefined;
+		const own = copyOf(next);
+		for (const x of find(own, (_): _ is B.Node => true)) made.add(x);
+		return own;
+	});
+	return root.node;
+}
+
+/** `Result<number>` of `type Result<T, E = string>` is `Result<number, string>`. */
+function defaults(project: Project): void {
+	const all = new Map<string, readonly B.TSTypeParameter[]>();
+	for (const { program } of project.files)
+		rewrite(program, (n) => {
+			if (!/^(?:ClassDeclaration|TSInterfaceDeclaration|TSTypeAliasDeclaration)$/.test(n.type))
+				return;
+			const { id: name, typeParameters: own } = n as B.TSInterfaceDeclaration;
+			if (name && own?.params.some((p) => p.default)) all.set(name.name, own.params);
+		});
+	if (!all.size) return;
+	for (const { program } of project.files)
+		rewrite(program, (n) => {
+			if (n.type !== 'TSTypeReference' || n.typeName.type !== 'Identifier') return;
+			const wanted = all.get(n.typeName.name);
+			const given = [...(n.typeParameters?.params ?? [])];
+			if (!wanted || given.length >= wanted.length) return;
+			for (const p of wanted.slice(given.length)) {
+				if (!p.default) return;
+				const names = declared({ type: 'TSTypeParameterDeclaration', params: [...wanted] });
+				given.push(substituted(p.default, (r) => given[names.indexOf(named(r) ?? '')]));
+			}
+			n.typeParameters = { type: 'TSTypeParameterInstantiation', params: given } as never;
+		});
 }
 
 /** Replaces the type parameters inside `root`, where `keep` remembering what members of classes said. */

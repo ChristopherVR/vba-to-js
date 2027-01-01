@@ -165,7 +165,7 @@ Public Sub main()
     Debug.Print TsSupport.ShowText(env.history) & " " & TsSupport.ShowText(mapped2) & " " & TsSupport.JsonText(env.history)
 End Sub
 
-Public Sub TsLambdamainLambda(ByVal r As Variant)
+Public Sub TsLambdamainLambda(ByVal r As SharedList)
     Debug.Print Join(r.items, "|")
     If TsSupport.ArrayItem(r.items, 0) = "x" Then
         Dim items As Variant

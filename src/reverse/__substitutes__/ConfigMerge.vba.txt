@@ -207,7 +207,7 @@ Private Sub setValue(ByVal o As Object, ByVal path As String, ByVal value As Var
         If Not TsSupport.IsTruthy(isPlain(TsSupport.DictGet(cur, k))) Then
             Set cur(k) = TsSupport.NewObject()
         End If
-        Set cur = TsSupport.DictGet(cur, k)
+        Set cur = TsSupport.ObjectOf(TsSupport.DictGet(cur, k))
     Next
     If IsObject(value) Then Set cur(last) = value Else cur(last) = value
 End Sub

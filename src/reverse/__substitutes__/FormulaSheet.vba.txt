@@ -408,18 +408,18 @@ End Function
 
 Friend Function TsLambdadumpLambda(ByVal arg As Variant) As Variant
     Dim k As Variant
-    TsSupport.LetAny k, arg(0)
+    k = arg(0)
     Dim c As Variant
-    TsSupport.LetAny c, arg(1)
+    Set c = arg(1)
     Dim subject As Variant
     Dim value2 As Variant
-    TsSupport.LetAny subject, TsSupport.GetMember(c, "error")
+    subject = TsSupport.DictGet(c, "error")
     If TsSupport.IsNullish(subject) Then
-        TsSupport.LetAny value2, TsSupport.GetMember(c, "value")
+        TsSupport.LetAny value2, c("value")
     Else
-        TsSupport.LetAny value2, subject
+        value2 = subject
     End If
-    TsLambdadumpLambda = TsSupport.ObjectText(k) & "=" & TsSupport.ObjectText(value2)
+    TsLambdadumpLambda = k & "=" & TsSupport.ObjectText(value2)
 End Function
 ' ==== TsError.cls
 VERSION 1.0 CLASS
@@ -822,7 +822,6 @@ Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Va
     Select Case name
         Case "value": LetAny ReadProperty, value.value
         Case "raw": LetAny ReadProperty, value.raw
-        Case "error": LetAny ReadProperty, value.error
         Case Else
             LetAny ReadProperty, CallByName(value, name, VbGet)
     End Select

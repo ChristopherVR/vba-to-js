@@ -263,7 +263,7 @@ Public Sub main()
         Else
             TsSupport.LetAny choice, TsSupport.DictGet(r, "error")
         End If
-        Debug.Print TsSupport.ShowText(choice)
+        Debug.Print TsSupport.ToText(choice)
     Next
     Debug.Print TsSupport.ShowText(shortest(Array(Array("a", "b", -1)), "a", "b"))
 End Sub
@@ -557,9 +557,9 @@ End Sub
 
 Friend Function TsLambdawalkLambda(ByVal arg As Variant, ByVal arg2 As Variant) As Variant
     Dim a As Variant
-    TsSupport.LetAny a, arg(0)
+    a = arg(0)
     Dim b As Variant
-    TsSupport.LetAny b, arg2(0)
+    b = arg2(0)
     TsLambdawalkLambda = IIf(a < b, -1, 1)
 End Function
 ' ==== SharedList.cls

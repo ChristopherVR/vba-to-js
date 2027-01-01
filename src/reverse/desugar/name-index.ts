@@ -109,6 +109,11 @@ export class NameIndex {
 		return found.length === 1 ? (found[0] as B.Function) : null;
 	}
 
+	/** What `for (const x of xs)` goes through, by the declarator of `x`. */
+	listOf(d: B.Node): B.Node | null {
+		return this.loops.get(d) ?? null;
+	}
+
 	/** The one getter with a name. */
 	getter(name: string): B.Function | null {
 		const found = (this.methods.get(name) ?? []).filter((f) => (f as B.ClassMethod).kind === 'get');

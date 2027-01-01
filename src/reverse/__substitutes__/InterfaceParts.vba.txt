@@ -140,7 +140,7 @@ Public Sub optionalValue()
         End If
         Debug.Print TsSupport.ToText(value) & " " & TsSupport.ToText(l.hasClose) & " " & TsSupport.ToText(Not l.hasSize) & " " & TsSupport.ShowText(l)
     Next
-    Dim m As Sink
+    Dim m As Object
     Set m = New Plain
     m.closeValue
     Dim subject2 As Variant
@@ -224,7 +224,7 @@ Public logs As Variant
 Private Sub Class_Initialize()
     Set clock = New ClockClass
 End Sub
-Public Sub Init(ByVal onValue As Object, ByVal extra As Log)
+Public Sub Init(ByVal onValue As Object, ByVal extra As Object)
     Set onValue2 = onValue
     logs = Array(extra, New LogClass)
 End Sub

@@ -15,10 +15,12 @@ import { moduleMetadata } from './module-metadata';
 import type { LambdaSite } from './lambda-site';
 import { NameAllocator } from './names-alloc';
 import type { PlannedProcedure } from './output';
+import { heldMe } from './me-arguments';
 import type { ResolvedReverseOptions } from './options';
 import type { ProcedureSpec } from './procedure-spec';
 import type { ModuleInfo, ProgramInfo } from './program-info';
 import { spanOf } from './source';
+import { SupportLibrary } from './support';
 import type { VbaType } from './types';
 import { VbaWriter, type CapturedLine } from './writer';
 
@@ -78,6 +80,12 @@ export class ModuleContext {
 		readonly generated: GeneratedModules,
 	) {
 		this.writer = new VbaWriter(options.indent, options.newline);
+		if (info.handwritten && this.isClass) {
+			const { support } = generated;
+			const many = (name: string): number | null =>
+				SupportLibrary.manyFrom(name) ?? program.restAt.get(name) ?? null;
+			this.writer.rewrite = (line) => heldMe(line, many, () => support.call('ObjectOf'));
+		}
 		this.comments = new CommentCursor(info.comments, info.source.lines);
 		const dialect = moduleMetadata(info.source.program);
 		this.basic = !!dialect?.basic && !options.vbaOnly;

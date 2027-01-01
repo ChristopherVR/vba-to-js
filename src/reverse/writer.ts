@@ -42,9 +42,12 @@ export class VbaWriter {
 		private readonly newline: string,
 	) {}
 
+	/** What a line becomes before it is written. */
+	rewrite: (line: string) => string = (line) => line;
+
 	/** Writes one line at the current depth (a label or pragma line can ask for column 1). */
 	line(written: string, atColumnOne = false): void {
-		const text = atColumnOne ? written : legalStart(written);
+		const text = atColumnOne ? written : legalStart(this.rewrite(written));
 		if (LINE_BREAK.test(text)) throw new InvalidVbaOutput('a generated line contains a line break');
 		const capture = this.captures.at(-1);
 		if (capture) {

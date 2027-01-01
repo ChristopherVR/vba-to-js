@@ -5,6 +5,7 @@ import type * as B from '@babel/types';
 import { spanOf } from '../../source';
 import type { HandFile } from '../files';
 import { block, call, find, id, isFunction, isNode, member, rewrite } from '../rewrite';
+import { awaitedType } from './awaited';
 import { changes } from './captures';
 import { code, expression, statement } from './code';
 import { exitsOf, finishBefore } from './exits';
@@ -292,6 +293,7 @@ export class Consumers {
 		const named = this.keeps(file, n.right);
 		const steps = named ?? project.names.fresh('steps');
 		const item = this.item(file, n.left, steps, kind);
+		awaitedType(item, n.body);
 		const shared = this.shared(file, n.right);
 		const exits = exitsOf(n.body, label);
 		const closes = this.closes(kind);

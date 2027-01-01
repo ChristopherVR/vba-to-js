@@ -250,7 +250,7 @@ Public Function TsLambdapivotLambda(ByVal env As TableQueriesEnv, ByVal arg As V
     Dim region As Variant
     TsSupport.LetAny region, arg(0)
     Dim rs As Variant
-    TsSupport.LetAny rs, arg(1)
+    rs = arg(1)
     Dim items As Variant
     items = env.months
     Dim mapped As Variant
@@ -540,14 +540,14 @@ Public Function TsLambdamainLambda(ByVal arg As Variant) As Variant
     Dim p As Variant
     TsSupport.LetAny p, arg(0)
     Dim rs As Variant
-    TsSupport.LetAny rs, arg(1)
+    rs = arg(1)
     Dim kept3 As Double
     Dim kept2 As Double
-    Dim kept As Variant
-    TsSupport.LetAny kept, TsSupport.GetMember(rs, "length")
+    Dim kept As Double
+    kept = TsSupport.ArrayLength(rs)
     kept2 = sum(rs, TsSupport.MakeFunction(New TableQueriesFn, 10, Nothing))
     kept3 = sum(rs, TsSupport.MakeFunction(New TableQueriesFn, 11, Nothing))
-    Set TsLambdamainLambda = TsSupport.NewObject("p", p, "n", kept, "qty", kept2, "avg", kept3 / TsSupport.GetMember(rs, "length"))
+    Set TsLambdamainLambda = TsSupport.NewObject("p", p, "n", kept, "qty", kept2, "avg", kept3 / TsSupport.ArrayLength(rs))
 End Function
 
 Public Function TsLambdamainLambda2(ByVal r As Variant) As Variant
@@ -1128,7 +1128,6 @@ Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Va
         Case "region": LetAny ReadProperty, value.region
         Case "qty": LetAny ReadProperty, value.qty
         Case "price": LetAny ReadProperty, value.price
-        Case "length": LetAny ReadProperty, value.length
         Case "product": LetAny ReadProperty, value.product
         Case Else
             LetAny ReadProperty, CallByName(value, name, VbGet)

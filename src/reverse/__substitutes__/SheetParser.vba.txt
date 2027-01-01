@@ -102,7 +102,7 @@ Public Sub Initialise()
     Set fns = TsSupport.NewObject("SUM", TsSupport.MakeFunction(New SheetParserFn, 1, Nothing), "MAX", TsSupport.MakeFunction(New SheetParserFn, 2, Nothing), "LEN", TsSupport.MakeFunction(New SheetParserFn, 3, Nothing), "IF", TsSupport.MakeFunction(New SheetParserFn, 4, Nothing), "CONCAT", TsSupport.MakeFunction(New SheetParserFn, 5, Nothing))
 End Sub
 
-Public Function TsLambdaSheetParserLambda(ByVal xs As Variant) As Variant
+Public Function TsLambdaSheetParserLambda(ByRef xs As Variant) As Variant
     If Not initialised Then Initialise
     Dim result As Variant
     Dim i2 As Long
@@ -117,7 +117,7 @@ Public Function TsLambdaSheetParserLambda(ByVal xs As Variant) As Variant
     TsLambdaSheetParserLambda = result
 End Function
 
-Public Function TsLambdaSheetParserLambda2(ByVal xs As Variant) As Variant
+Public Function TsLambdaSheetParserLambda2(ByRef xs As Variant) As Variant
     If Not initialised Then Initialise
     Dim value2 As Variant
     TsSupport.LetAny value2, TsSupport.MaxOf(xs)
@@ -144,7 +144,7 @@ Public Function TsLambdaSheetParserLambda4(ByVal arg As Variant) As Variant
     If IsObject(value2) Then Set TsLambdaSheetParserLambda4 = value2 Else TsLambdaSheetParserLambda4 = value2
 End Function
 
-Public Function TsLambdaSheetParserLambda5(ByVal xs As Variant) As Variant
+Public Function TsLambdaSheetParserLambda5(ByRef xs As Variant) As Variant
     If Not initialised Then Initialise
     TsLambdaSheetParserLambda5 = TsSupport.JoinText(xs, "")
 End Function

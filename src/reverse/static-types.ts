@@ -207,7 +207,9 @@ export class StaticTypes {
 			case 'NewExpression': {
 				if (e.callee.type !== 'Identifier') return null;
 				const cls = this.program.classes.get(lower(e.callee.name));
-				return cls ? objectOf(e.callee.name, argumentsOf(e)) : initialType(e, this.program);
+				return cls
+					? objectOf(e.callee.name, argumentsOf(e))
+					: initialType(e, this.program, (n) => this.of(n));
 			}
 			default:
 				return initialType(e as B.Expression, this.program, (n) => this.of(n));
@@ -255,6 +257,12 @@ export class StaticTypes {
 			if (name === 'entries' && from?.dict)
 				return listType(tupleType([typeNamed('String'), valuesOf(from)]));
 			return name === 'assign' || name === 'freeze' ? from : null;
+		}
+		if (callee.object.type === 'Identifier' && callee.object.name === 'Array' && name === 'from') {
+			const [, fn] = e.arguments;
+			return listType(
+				(fn ? isFunction(fn) && this.result(fn) : iteratedOf(this.of(first))) || VARIANT,
+			);
 		}
 		const object = this.of(callee.object);
 		if (!object) return null;

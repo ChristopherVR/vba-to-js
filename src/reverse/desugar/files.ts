@@ -59,10 +59,14 @@ export class Project {
 
 	/** What a type alias stands for. */
 	aliasNamed(name: string): B.TSType | null {
+		return this.aliasOf(name)?.typeAnnotation ?? null;
+	}
+
+	aliasOf(name: string): B.TSTypeAliasDeclaration | null {
 		for (const { program } of this.files)
 			for (const s of program.body) {
 				const d = declared(s);
-				if (d.type === 'TSTypeAliasDeclaration' && d.id.name === name) return d.typeAnnotation;
+				if (d.type === 'TSTypeAliasDeclaration' && d.id.name === name) return d;
 			}
 		return null;
 	}

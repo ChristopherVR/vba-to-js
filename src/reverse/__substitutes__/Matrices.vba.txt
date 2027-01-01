@@ -209,17 +209,17 @@ End Function
 
 Public Function TsLambdastatsLambda(ByVal arg As Variant, ByVal arg2 As Variant) As Variant
     Dim a As Variant
-    TsSupport.LetAny a, arg(0)
+    a = arg(0)
     Dim i As Variant
     TsSupport.LetAny i, arg(1)
     Dim b As Variant
-    TsSupport.LetAny b, arg2(0)
+    b = arg2(0)
     Dim j As Variant
     TsSupport.LetAny j, arg2(1)
     Dim value As Variant
     TsSupport.LetAny value, j - i
     If Not TsSupport.IsTruthy(value) Then
-        TsSupport.LetAny value, a - b
+        value = a - b
     End If
     If IsObject(value) Then Set TsLambdastatsLambda = value Else TsLambdastatsLambda = value
 End Function
@@ -232,7 +232,7 @@ Public Sub main()
     Debug.Print CStr(Matrix_of(Array(Array(2, 0, 1), Array(1, 3, 2), Array(1, 1, 1))).det) & " " & CStr(Matrix_of(Array(Array(0, 1), Array(1, 0))).det) & " " & CStr(Matrix_of(Array(Array(1, 2), Array(2, 4))).det)
     Dim s As Object
     Set s = stats(Array(4, 8, 15, 16, 23, 42, 8))
-    Debug.Print TsSupport.ShowText(s("n")) & " " & Format$(s("mean"), "0.000") & " " & TsSupport.ShowText(s("median")) & " " & Format$(s("sd"), "0.0000") & " " & TsSupport.ShowText(s("mode"))
+    Debug.Print TsSupport.ShowText(s("n")) & " " & Format$(s("mean"), "0.000") & " " & TsSupport.ShowText(s("median")) & " " & Format$(s("sd"), "0.0000") & " " & CStr(s("mode"))
     Dim mean As Variant
     TsSupport.LetAny mean, s("mean")
     Dim others As Variant

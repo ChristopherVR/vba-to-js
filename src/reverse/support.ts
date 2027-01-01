@@ -72,6 +72,17 @@ const PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
 export const isSupportName = (name: string): boolean => SUPPORT_NAMES.has(name.toLowerCase());
 const SUPPORT_NAMES = new Set(Object.keys(PROCEDURES).map((n) => n.toLowerCase()));
 
+/** The procedures that end in a ParamArray, and the place of it. */
+const MANY = new Map(
+	Object.entries(PROCEDURES).flatMap(([name, { lines }]) => {
+		const head = lines.find((l) => /^P\w+ (?:Function|Sub) /.test(l)) ?? '';
+		const at = head.indexOf('ParamArray');
+		return at < 0
+			? []
+			: [[name.toLowerCase(), head.slice(0, at).split(',').length - 1] as [string, number]];
+	}),
+);
+
 export class SupportLibrary {
 	private moduleName: string | null = null;
 	private readonly used = new Set<string>();
@@ -155,6 +166,11 @@ export class SupportLibrary {
 		const { lines = [] } = Object.hasOwn(PROCEDURES, procedure) ? PROCEDURES[procedure]! : {};
 		const head = lines.find((l) => l.startsWith('Public ')) ?? '';
 		return head.includes(',') || head.includes('ParamArray');
+	}
+
+	/** Where the ParamArray of a procedure begins, by its name in lower case. */
+	static manyFrom(procedure: string): number | null {
+		return MANY.get(procedure) ?? null;
 	}
 
 	private use(procedure: string): void {

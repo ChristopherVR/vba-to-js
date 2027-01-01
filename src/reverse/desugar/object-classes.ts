@@ -9,6 +9,7 @@ import { analyseCaptures, type Binding, type CaptureAnalysis } from '../substitu
 import { annotate, interfaceNamed, valueType } from './annotations';
 import { spanOf } from '../source';
 import type { HandFile, Project } from './files';
+import { fittingType } from './fitting';
 import { find, id, isFunction, keyName, member, rewrite, run, self, store } from './rewrite';
 import {
 	asMethod,
@@ -237,8 +238,10 @@ export class ObjectClasses {
 	}
 
 	/** The type the place of the literal gives it: an annotation, or what the function returns. */
-	private context(o: B.Node, around: readonly B.Node[]): B.TSType | null {
-		return placeType(this.project, o, around);
+	private context(o: B.ObjectExpression, around: readonly B.Node[]): B.TSType | null {
+		const said = placeType(this.project, o, around);
+		const isOpen = !said || /^TS(?:Any|Unknown)Keyword$/.test(said.type);
+		return isOpen && !this.chosen ? (fittingType(this.project, o) ?? said) : said;
 	}
 
 	/** The interface with methods or accessors a type names, which VBA writes as a class to implement. */

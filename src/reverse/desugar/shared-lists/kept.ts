@@ -55,9 +55,16 @@ const isSplit = (f: B.Node): boolean =>
 		(n) => !isFunction(n),
 	).length > 0;
 
+/** Whether a name is for a part of a parameter: `({ out }) => { out.push(1); }`. */
+function isTakenOut({ kind, node }: Binding): boolean {
+	const p = node.type === 'AssignmentPattern' ? node.left : node;
+	return kind === 'parameter' && /^(?:Object|Array)Pattern$/.test(p.type);
+}
+
 /** The arrays that a kept function changes and that something else has too. */
 export function changedLater(project: Project, places: Places): Set<Cell> {
 	const out = new Set<Cell>();
+	const changed = new Set([...places.changes.values()].map(({ cell }) => cell.root));
 	for (const { program } of project.files) {
 		const kept = keptFunctions(program, places);
 		const isKept = (b: Binding): boolean =>
@@ -72,7 +79,21 @@ export function changedLater(project: Project, places: Places): Set<Cell> {
 				const at = plain(change.array);
 				const own = at.type === 'Identifier' ? places.binding(at) : null;
 				// (A field says too little: other objects have one of that name.)
-				if (own && isKept(own) && [...root.holders].some((h) => h !== own)) out.add(root);
+				if (
+					own &&
+					(isKept(own) || (kept.has(f) && isTakenOut(own))) &&
+					[...root.holders].some((h) => h !== own)
+				)
+					out.add(root);
+			}
+		// `hooks.forEach((h) => h(log))`: an object that keeps `log` hands over a copy of it, so what
+		// changes the list there, through the name of a parameter, changes only that.
+		for (const c of find(program, (n): n is B.CallExpression => n.type === 'CallExpression'))
+			for (const a of c.arguments) {
+				const own = a.type === 'Identifier' ? places.binding(a) : null;
+				if (!own || !isKept(own)) continue;
+				const { root } = places.of(a);
+				if (changed.has(root) && [...root.holders].some((h) => h !== own)) out.add(root);
 			}
 	}
 	return out;

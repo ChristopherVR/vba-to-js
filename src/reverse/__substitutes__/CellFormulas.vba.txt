@@ -622,7 +622,7 @@ Private Sub Class_Initialize()
     Set functions = TsSupport.NewObject("SUM", TsSupport.MakeFunction(New SheetFn, 1, Nothing, Me), "MAX", TsSupport.MakeFunction(New SheetFn, 2, Nothing, Me), "COUNT", TsSupport.MakeFunction(New SheetFn, 3, Nothing, Me), "LEN", TsSupport.MakeFunction(New SheetFn, 4, Nothing, Me), "UPPER", TsSupport.MakeFunction(New SheetFn, 5, Nothing, Me))
 End Sub
 
-Friend Function TsLambdaInitializeLambda(ByVal a As Variant) As Variant
+Friend Function TsLambdaInitializeLambda(ByRef a As Variant) As Variant
     Dim result As Variant
     Dim i As Long
     result = 0
@@ -636,7 +636,7 @@ Friend Function TsLambdaInitializeLambda(ByVal a As Variant) As Variant
     TsLambdaInitializeLambda = result
 End Function
 
-Friend Function TsLambdaInitializeLambda2(ByVal a As Variant) As Variant
+Friend Function TsLambdaInitializeLambda2(ByRef a As Variant) As Variant
     Dim value2 As Variant
     Dim mapped As Variant
     Dim result As Variant
@@ -650,7 +650,7 @@ Friend Function TsLambdaInitializeLambda2(ByVal a As Variant) As Variant
     If IsObject(value2) Then Set TsLambdaInitializeLambda2 = value2 Else TsLambdaInitializeLambda2 = value2
 End Function
 
-Friend Function TsLambdaInitializeLambda3(ByVal a As Variant) As Variant
+Friend Function TsLambdaInitializeLambda3(ByRef a As Variant) As Variant
     Dim kept As Variant
     Dim result As Boolean
     Dim i As Long

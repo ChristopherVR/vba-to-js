@@ -6,7 +6,8 @@ import type { Project } from '../files';
 import { find, isFunction } from '../rewrite';
 import { Cell } from './cell';
 import { libraryCall, READS } from './library';
-import { CHANGES, isListMethod, making, method } from './methods';
+import { Maps } from './maps';
+import { CHANGES, isListMethod, making, method, pairs } from './methods';
 import { fieldName, Patterns } from './patterns';
 
 type Call = B.CallExpression | B.OptionalCallExpression | B.NewExpression;
@@ -20,8 +21,11 @@ export class Places extends Patterns {
 	/** The tests with `===` or `indexOf`, and what they tell apart. */
 	readonly compared = new Map<B.Node, readonly Cell[]>();
 
+	private readonly maps: Maps;
+
 	constructor(project: Project) {
 		super(project);
+		this.maps = new Maps(project, (e) => this.binding(e));
 		const programs = project.files.map((f) => f.program);
 		for (const p of programs)
 			for (const c of find(p, (n): n is B.ClassDeclaration => n.type === 'ClassDeclaration'))
@@ -52,16 +56,26 @@ export class Places extends Patterns {
 		return own.join(this.value(e));
 	}
 
+	/** What walking a value gives: the items of a list, the pairs of a Map. */
+	private items(e: B.Node): Cell {
+		return this.walked(e).item;
+	}
+
+	private walked(e: B.Node): Cell {
+		const cell = this.of(e);
+		return this.maps.is(e) ? pairs(cell.item) : cell;
+	}
+
 	/** Statements and declarations; what an expression is comes with `of`. */
 	private node(n: B.Node): void {
 		if (isFunction(n)) this.func(n);
 		switch (n.type) {
 			case 'VariableDeclarator':
 				if (n.init) this.pattern(n.id, this.of(n.init));
-				else if (this.loops.has(n)) this.pattern(n.id, this.of(this.loops.get(n) as B.Node).item);
+				else if (this.loops.has(n)) this.pattern(n.id, this.items(this.loops.get(n) as B.Node));
 				return;
 			case 'ForOfStatement':
-				if (n.left.type !== 'VariableDeclaration') this.pattern(n.left, this.of(n.right).item);
+				if (n.left.type !== 'VariableDeclaration') this.pattern(n.left, this.items(n.right));
 				return;
 			case 'ClassProperty':
 			case 'ClassPrivateProperty':
@@ -153,7 +167,7 @@ export class Places extends Patterns {
 			case 'ArrayExpression': {
 				const made = making(e);
 				for (const x of e.elements)
-					if (x) made.item.join(x.type === 'SpreadElement' ? this.of(x.argument).item : this.of(x));
+					if (x) made.item.join(x.type === 'SpreadElement' ? this.items(x.argument) : this.of(x));
 				return made;
 			}
 			case 'ObjectExpression':
@@ -194,6 +208,10 @@ export class Places extends Patterns {
 				const name = fieldName(p.key, p.computed);
 				if (name !== null) this.named.push([made, this.field(name).join(value)]);
 				else made.item.join(value);
+			} else if (p.kind === 'method') {
+				const name = fieldName(p.key, p.computed);
+				if (name !== null) this.named.push([made, this.field(name).join(this.function(p))]);
+				else made.item.join(this.function(p));
 			}
 		}
 		return made;
@@ -232,6 +250,8 @@ export class Places extends Patterns {
 		const name = fieldName(callee.property, callee.computed);
 		const on = plain(callee.object);
 		const known = on.type === 'Identifier' && !this.binding(on) ? on.name : null;
+		if (known === 'Array' && nodes[0] && nodes[0].type !== 'SpreadElement' && name === 'from')
+			args[0] = this.walked(nodes[0]);
 		if (known) return libraryCall(e, `${known}.${name}`, args);
 		if (name === null) return this.invoke(this.of(callee), args, spread);
 		const isDeclared = this.fields.has(name) || this.methods.has(name);
@@ -267,7 +287,9 @@ export class Places extends Patterns {
 		if (name === 'Array') return making(e);
 		const made = new Cell();
 		const [first] = args;
-		if (first && /^(?:Weak)?Map$/.test(name)) made.item.join(first.item.item);
+		const [from] = e.arguments;
+		if (name === 'Map' && from && this.maps.is(from)) made.item.join(this.of(from).item);
+		else if (first && /^(?:Weak)?Map$/.test(name)) made.item.join(first.item.item);
 		else if (first && /^(?:Weak)?Set$/.test(name)) made.item.join(first.item);
 		else if (name === 'Promise') return first?.parameter(0).parameter(0) ?? made;
 		else for (const a of args) a.keep(true);

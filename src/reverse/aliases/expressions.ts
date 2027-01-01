@@ -7,6 +7,15 @@ import { ChangeTracker } from './changes';
 
 /** What expressions give. */
 export abstract class ExpressionFlow extends ChangeTracker {
+	/** The pair of a key and a value that walking a Map gives. */
+	protected abstract pair(e: B.Node, value: Value): string;
+
+	/** What walking a value gives: `[...m]` of a Map has its pairs. */
+	protected itemsOf(e: B.Node, value = this.eval(e)): Value {
+		const items = this.items(value);
+		return this.model.kind(e) === 'map' ? new Set([this.pair(e, items)]) : items;
+	}
+
 	/** What `if (items)` finds for a parameter, where the call tells; null when it does not. */
 	protected truth(test: B.Node): boolean | null {
 		const e = plain(test);
@@ -128,11 +137,7 @@ export abstract class ExpressionFlow extends ChangeTracker {
 				return this.eval(e.type === 'AwaitExpression' ? e.argument : e.expression);
 			case 'ArrayExpression': {
 				const items = e.elements.map((x) =>
-					!x
-						? NOTHING
-						: x.type === 'SpreadElement'
-							? this.items(this.eval(x.argument))
-							: this.eval(x),
+					!x ? NOTHING : x.type === 'SpreadElement' ? this.itemsOf(x.argument) : this.eval(x),
 				);
 				const node = this.make(e, 'array');
 				const known = !e.elements.some((x) => x?.type === 'SpreadElement');

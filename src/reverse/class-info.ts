@@ -9,6 +9,7 @@ import {
 	bothShapes,
 	collectionOf,
 	fieldsShape,
+	iteratedOf,
 	joinTypes,
 	isPlain,
 	isStructured,
@@ -74,7 +75,7 @@ export function initialType(
 		case 'ArrayExpression': {
 			// What a number or a text is may change: only the objects inside tell something.
 			const items = v.elements.map((e) =>
-				e?.type === 'SpreadElement' ? part(read(e.argument)?.list) : inside(e),
+				e?.type === 'SpreadElement' ? iteratedOf(read(e.argument)) : inside(e),
 			);
 			const pairs = pairsOf(v, inside);
 			const item = pairs ?? (items.length ? items.reduce(joinTypes) : null);

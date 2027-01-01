@@ -251,7 +251,7 @@ Public Function knap(ByRef items As Variant, ByVal cap As Double) As Double
         Dim c As Long
         For c = cap To w Step -1
             Dim value As Variant
-            TsSupport.LetAny value, TsSupport.MaxOf(best(c), TsSupport.Add(best(c - w), v))
+            TsSupport.LetAny value, TsSupport.MaxOf(best(c), best(c - w) + v)
             If IsObject(value) Then Set best(c) = value Else best(c) = value
         Next
     Next

@@ -40,6 +40,7 @@ import {
 } from './types';
 
 export type { ClassInfo, MemberInfo } from './class-info';
+import { restPlaces } from './me-arguments';
 import { wideInterfaces } from './wide-interfaces';
 
 export interface ModuleInfo {
@@ -130,6 +131,8 @@ export class ProgramInfo implements TypeNames {
 	private readonly bases: Bases;
 	/** The interfaces that say less than the classes that implement them. */
 	private readonly wide: ReadonlySet<string>;
+	/** Where the rest parameter of each function with one is (me-arguments.ts). */
+	readonly restAt = new Map<string, number>();
 	/** The classes that extend Map, Set or Array, and hold one. */
 	readonly collections: Collections;
 	/** The class of errors that are objects, in a program that has them. */
@@ -157,6 +160,7 @@ export class ProgramInfo implements TypeNames {
 				source.program && !fileHeader(source, helpersModule).translated ? [source.program] : [],
 			),
 		);
+		for (const { source } of files) if (source.program) restPlaces(source.program, this.restAt);
 		// Pass 1: the names of classes, records and enums, which the types below depend on.
 		for (const f of files) {
 			const handwritten = !fileHeader(f.source, helpersModule).translated;

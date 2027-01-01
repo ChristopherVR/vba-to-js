@@ -7,7 +7,7 @@ import type { Cell } from './cell';
 const LISTS = /^(?:Readonly)?Array$/;
 /** Types whose last argument is what is in them, and those that stand for what they hold. */
 const HOLDS =
-	/^(?:Readonly)?(?:Map|Set)$|^Weak(?:Map|Set)$|^(?:Record|Iterable|Iterator|IterableIterator|Generator)$/;
+	/^(?:Readonly)?(?:Map|Set)$|^Weak(?:Map|Set)$|^Record$|^(?:Async)?(?:Iterable|Iterator|IterableIterator|Generator)$/;
 const WRAPS = /^(?:Promise|Awaited|Readonly|NonNullable|Required|Partial)$/;
 
 const any = (): B.TSType => ({ type: 'TSAnyKeyword' }) as B.TSType;
@@ -128,7 +128,7 @@ export class ListTypes {
 			return this.listOf(args[0] ?? any(), cell);
 		}
 		if (HOLDS.test(name))
-			return inside(/^(?:Generator|Iterator)$/.test(name) ? 0 : last, cell.item);
+			return inside(/^(?:Async)?(?:Generator|Iterator)$/.test(name) ? 0 : last, cell.item);
 		if (WRAPS.test(name)) return inside(0, cell);
 		const alias = depth < 4 && !args.length ? this.aliasNamed(name) : null;
 		if (!alias || /^TS(?:TypeLiteral|FunctionType)$/.test(alias.type)) return t;

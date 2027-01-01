@@ -28,6 +28,15 @@ function membersOf(d: B.ClassDeclaration): string[] {
 	});
 }
 
+type Marked = B.TSInterfaceDeclaration & { takesOthers?: true };
+
+/** An interface that also takes objects of classes that do not name it. */
+export const markWide = (d: B.TSInterfaceDeclaration): void => {
+	(d as Marked).takesOthers = true;
+};
+
+export const isMarkedWide = (d: B.TSInterfaceDeclaration): boolean => !!(d as Marked).takesOthers;
+
 export function wideInterfaces(programs: readonly B.Program[]): ReadonlySet<string> {
 	const interfaces = new Map<string, B.TSInterfaceDeclaration>();
 	const classes: B.ClassDeclaration[] = [];
@@ -38,6 +47,7 @@ export function wideInterfaces(programs: readonly B.Program[]): ReadonlySet<stri
 			else if (d.type === 'ClassDeclaration' && d.implements?.length) classes.push(d);
 		}
 	const wide = new Set<string>();
+	for (const [name, d] of interfaces) if (isMarkedWide(d)) wide.add(lower(name));
 	for (const d of classes) {
 		const own = membersOf(d);
 		for (const i of d.implements ?? []) {

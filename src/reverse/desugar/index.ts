@@ -39,6 +39,8 @@ import { importedConstants } from './imported-constants';
 import { globals } from './globals';
 import { generators } from './generators';
 import { basesOf, dropDeclarations, fieldsFirst, Inheritance, type Bases } from './inherit';
+import { contextualLists } from './contextual-lists';
+import { fittingClasses } from './fitting';
 import { implementedBases, interfaceBases } from './interface-bases';
 import { OwnClass } from './own-class';
 import { notNumbers } from './not-numbers';
@@ -65,6 +67,7 @@ import { tupleSpreads } from './tuple-spreads';
 import { typedArrays } from './typed-arrays';
 import { typeParameters } from './type-parameters';
 import { libraryTypes } from './type-names';
+import { emptyResults, voidValues } from './void-values';
 import type { NameAllocator } from '../names-alloc';
 
 export { moduleName, type HandFile } from './files';
@@ -97,6 +100,8 @@ export function desugar(
 		return { bases: new Map(), collections: new Map(), errorClass: null, regexps: {} };
 	const project = new Project(files, names);
 	plainHeads(project);
+	voidValues(project);
+	emptyResults(project);
 	mixins(project);
 	asyncStreams(project);
 	typedArrays(project);
@@ -107,6 +112,7 @@ export function desugar(
 	hiddenNames(project);
 	tupleSpreads(project);
 	restMethods(project);
+	contextualLists(project);
 	const list = unshown === 'none' ? null : sharedLists(project, unshown);
 	project.listClass = list;
 	defaultPatterns(project);
@@ -165,6 +171,7 @@ export function desugar(
 	new OwnClass(project, classes).apply();
 	statics.again();
 	classValues(project, classes);
+	fittingClasses(project, classes);
 	implementedBases(project, classes);
 	optionalParameters(project, classes);
 	optionalMembers(project, classes);

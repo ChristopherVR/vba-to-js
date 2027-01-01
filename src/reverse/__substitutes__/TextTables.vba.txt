@@ -272,11 +272,11 @@ End Function
 
 Public Function TsLambdatopLambda(ByVal arg As Variant, ByVal arg2 As Variant) As Variant
     Dim a As Variant
-    TsSupport.LetAny a, arg(0)
+    a = arg(0)
     Dim x As Variant
     TsSupport.LetAny x, arg(1)
     Dim b As Variant
-    TsSupport.LetAny b, arg2(0)
+    b = arg2(0)
     Dim y As Variant
     TsSupport.LetAny y, arg2(1)
     Dim value As Variant

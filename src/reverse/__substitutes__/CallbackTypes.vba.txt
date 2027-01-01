@@ -99,9 +99,8 @@ Public Function make() As Object
     Set make = TsSupport.MakeFunction(New CallbackTypesFn, 3, Nothing)
 End Function
 
-Public Function TsLambdamakeLambda(ByVal q As Variant, ByVal xs As Variant) As Variant
+Public Function TsLambdamakeLambda(ByVal q As Variant, ByRef xs As Variant) As Variant
     If Not initialised Then Initialise
-    If IsMissing(xs) And TypeName(xs) = "Error" Then xs = Empty
     TsLambdamakeLambda = q.Count & ":" & TsSupport.ObjectText(TsSupport.ArrayAt(xs, -1))
 End Function
 
@@ -238,9 +237,8 @@ Private Sub Initialise()
     Set table = TsSupport.NewObject("z", TsSupport.MakeFunction(New CallbackTypesFn, 11, Nothing))
 End Sub
 
-Public Function TsLambdaCallbackTypesLambda(ByVal q As Variant, ByVal xs As Variant) As Variant
+Public Function TsLambdaCallbackTypesLambda(ByVal q As Variant, ByRef xs As Variant) As Variant
     If Not initialised Then Initialise
-    If IsMissing(xs) And TypeName(xs) = "Error" Then xs = Empty
     Dim value3 As Variant
     Dim subject As Variant
     Dim value2 As Variant
@@ -259,9 +257,8 @@ Public Function TsLambdaCallbackTypesLambda2(ByVal q As Variant) As Variant
     TsLambdaCallbackTypesLambda2 = CStr(q.Count)
 End Function
 
-Public Function TsLambdaCallbackTypesLambda3(ByVal q As Variant, ByVal xs As Variant) As Variant
+Public Function TsLambdaCallbackTypesLambda3(ByVal q As Variant, ByRef xs As Variant) As Variant
     If Not initialised Then Initialise
-    If IsMissing(xs) And TypeName(xs) = "Error" Then xs = Empty
     Dim mapped As Variant
     Dim result As Double
     Dim i As Long

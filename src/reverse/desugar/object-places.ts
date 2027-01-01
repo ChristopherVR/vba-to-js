@@ -149,6 +149,22 @@ function valueOf(t: B.TSType | null): B.TSType | null {
 	return index ? annotationOf(index) : itemOf(t);
 }
 
+/** What an alias without type parameters stands for. */
+function through(project: Project, t: B.TSType | null, depth = 0): B.TSType | null {
+	if (t?.type !== 'TSTypeReference' || t.typeName.type !== 'Identifier') return t;
+	const alias = depth < 9 && !t.typeParameters ? project.aliasNamed(t.typeName.name) : null;
+	return alias ? through(project, alias, depth + 1) : t;
+}
+
+/** The type of a function that an interface declares as a method. */
+const signatureType = (m: B.TSMethodSignature): B.TSType =>
+	({
+		type: 'TSFunctionType',
+		parameters: m.parameters,
+		typeAnnotation: m.typeAnnotation,
+		typeParameters: m.typeParameters,
+	}) as B.TSFunctionType;
+
 /** The type of what a list or a Map is given: `users.push({ ... })`, `this.byName.set(k, { ... })`. */
 function storedType(
 	{ callee: c }: B.CallExpression | B.NewExpression,
@@ -202,7 +218,9 @@ function given(project: Project, o: B.Node, around: Around, depth = 0): B.TSType
 			if (holder?.type !== 'ObjectExpression' || parent.computed) return null;
 			const t = given(project, holder, outer.slice(0, -1), depth + 1);
 			const m = membersOf(project, t).find((x) => keyName(x) === keyName(parent));
-			return m?.type === 'TSPropertySignature' ? present(annotationOf(m)) : null;
+			if (m?.type === 'TSMethodSignature') return signatureType(m);
+			if (m) return m.type === 'TSPropertySignature' ? present(annotationOf(m)) : null;
+			return present(valueOf(through(project, t)));
 		}
 		case 'ClassProperty':
 			return present(annotationOf(parent));
