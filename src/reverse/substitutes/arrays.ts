@@ -61,6 +61,7 @@ export class ArrayMethods {
 			case 'splice':
 			case 'fill':
 				return receiver?.list ? receiver : listType();
+			case 'at':
 			case 'pop':
 			case 'shift': {
 				// Nothing is left of an empty array: undefined, which no String, Double or object holds.

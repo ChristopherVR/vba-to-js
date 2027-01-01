@@ -430,7 +430,7 @@ export class TypeInference {
 
 	/** What an optional chain gives: undefined when a value before `?.` is missing. */
 	private chained(t: VbaType | null): VbaType | null {
-		if (t?.dict && this.ctx.handwritten) return maybe(t);
+		if (this.ctx.handwritten && (t?.dict || (t?.object && !t.array && !t.list))) return maybe(t);
 		if (!t || !this.ctx.handwritten || t.object || t.array || t.list || t.name === 'Variant')
 			return t;
 		return { ...t, missing: true };

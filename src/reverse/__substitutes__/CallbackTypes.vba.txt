@@ -101,7 +101,7 @@ End Function
 
 Public Function TsLambdamakeLambda(ByVal q As Variant, ByRef xs As Variant) As Variant
     If Not initialised Then Initialise
-    TsLambdamakeLambda = q.Count & ":" & TsSupport.ObjectText(TsSupport.ArrayAt(xs, -1))
+    TsLambdamakeLambda = q.Count & ":" & TsSupport.ToText(TsSupport.ArrayAt(xs, -1))
 End Function
 
 Public Sub part2()
@@ -214,7 +214,7 @@ Public Sub part7()
     b.value = 5
     Debug.Print TsSupport.ShowText(b.value)
     Set b.value = p
-    Debug.Print TsSupport.ToText(same(b.value, p)) & " " & TsSupport.ToText(same(p, TsSupport.NewPlace(3))) & " " & TsSupport.ToText(same(1, 1)) & " " & TsSupport.ToText(same("a", 1)) & " " & TsSupport.ToText(other(p, p)) & " " & TsSupport.ToText(b.value Is p)
+    Debug.Print TsSupport.ToText(same(b.value, p)) & " " & TsSupport.ToText(same(p, TsSupport.NewPlace(3))) & " " & TsSupport.ToText(same(1, 1)) & " " & TsSupport.ToText(same("a", 1)) & " " & TsSupport.ToText(other(p, p)) & " " & TsSupport.ToText(TsSupport.SameValue(b.value, p))
     Dim u As Variant
     Set u = p
     If IsObject(u) Then Set b.value = u Else b.value = u

@@ -151,6 +151,16 @@ export class OperatorWriter {
 		return at.type === 'MemberExpression' && this.x.sub.collections.json.isLoose(at);
 	}
 
+	/** Whether one side of `a === b` may hold a number or a text, which `Is` refuses. */
+	private mayBeValue(e: B.BinaryExpression | B.LogicalExpression): boolean {
+		if (!this.x.ctx.handwritten) return false;
+		return [e.left as B.Expression, e.right].some((n) => {
+			if (this.x.isObject(n) || this.x.types.isForeign(n)) return false;
+			const t = this.x.kindOf(n);
+			return !!t && !t.nul;
+		});
+	}
+
 	binary(at: B.BinaryExpression | B.LogicalExpression): Out {
 		const e = ofValues(this.x, at);
 		if (e.left.type === 'PrivateName')
@@ -189,11 +199,12 @@ export class OperatorWriter {
 				const negated = e.operator.startsWith('!');
 				const bool = (n: B.Node): boolean => this.x.kindOf(n)?.name === 'Boolean';
 				if (negated && bool(e.left) && bool(e.right)) return binaryOut('Xor', l, r);
-				if (this.x.isObject(e.left) || this.x.isObject(e.right)) {
+				const objects = [e.left as B.Expression, e.right].filter((n) => this.x.isObject(n));
+				if (objects.length === 2 || (objects.length && !this.mayBeValue(e))) {
 					const is = binaryOut('Is', this.x.asObject(e.left, l), this.x.asObject(e.right, r));
 					return negated ? unaryOut('Not', is) : is;
 				}
-				if (this.isLoose(e.left, e.right) || this.isLoose(e.right, e.left)) {
+				if (objects.length || this.isLoose(e.left, e.right) || this.isLoose(e.right, e.left)) {
 					const same = this.x.ctx.generated.support.call('SameValue');
 					const out = atom(`${same}(${l.text}, ${r.text})`);
 					return negated ? unaryOut('Not', out) : out;

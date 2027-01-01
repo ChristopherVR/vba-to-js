@@ -8,7 +8,7 @@ import { translateModules, type TranslateOptions, type VbaModuleInput } from '..
 import { moduleKinds, type VbaFile } from './module-kind';
 import { USAGE, UsageError, parseArgs, type CliCommand } from './args';
 import { CodePage } from './code-page';
-import { collectFiles, readText, UnsafePathError, vbaModuleName, writeText } from './files';
+import { belowCommonFolder, collectFiles, readText, UnsafePathError, vbaModuleName, writeText } from './files';
 
 /** Where the CLI prints. */
 export interface CliOutput {
@@ -154,8 +154,11 @@ function translate(cmd: CliCommand): Result {
 }
 
 function reverse(cmd: CliCommand): Result {
-	const inputs = collectFiles(cmd.inputs, ['.ts']).map((path): TsModuleInput => ({
-		fileName: basename(path),
+	const paths = collectFiles(cmd.inputs, ['.ts']);
+	// (With their folders, which the imports name.)
+	const names = belowCommonFolder(paths);
+	const inputs = paths.map((path, i): TsModuleInput => ({
+		fileName: names[i] ?? basename(path),
 		source: readText(path, codePage(cmd)),
 	}));
 	const options: ReverseOptions = cmd.helpers ? { helpersModule: cmd.helpers } : {};

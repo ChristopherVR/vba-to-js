@@ -272,7 +272,14 @@ export class ConditionalWriter {
 		const t = this.x.temp('value', type);
 		this.x.before(() => {
 			this.st.emit(`${t} = Empty`);
-			this.chain(e, (node) => this.st.emit(this.x.store(t, node, this.x.text(node), type)));
+			this.chain(e, (node) => {
+				// (`x?.find(k)` of a function that gives Nothing for undefined.)
+				const isOpen = this.x.ctx.handwritten && !!this.x.kindOf(node)?.undef;
+				const text = this.x.valueText(node);
+				this.st.emit(
+					isOpen ? `${this.support.call('LetAny')} ${t}, ${text}` : this.x.store(t, node, text, type),
+				);
+			});
 		});
 		return atom(t);
 	}

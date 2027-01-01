@@ -60,7 +60,7 @@ export class OwnClass {
 	}
 
 	apply(): void {
-		for (const { node, name } of this.classes) this.within(node.body, name);
+		for (const { node, name } of this.classes) this.within(node.body, name, !!node.abstract);
 		for (const { program } of this.project.files) {
 			// A function that is no class is called without `new`.
 			rewrite(program, (n) => {
@@ -71,11 +71,14 @@ export class OwnClass {
 		}
 	}
 
-	private within(body: B.ClassBody, name: string): void {
+	private within(body: B.ClassBody, name: string, isAbstract: boolean): void {
 		for (const m of body.body) {
 			const inside = (n: B.Node): boolean => n !== m && bindsThis(n);
 			rewrite({ type: 'File', m } as unknown as B.Node, (n) => {
 				if (inside(n)) return false;
+				// No object is of an abstract class: what it would make is made by those that extend it.
+				if (isAbstract && n.type === 'NewExpression' && isConstructor(bare(n.callee)))
+					return { type: 'NullLiteral', loc: n.loc ?? null } as B.NullLiteral;
 				if (n.type === 'BinaryExpression' && /^[!=]==?$/.test(n.operator)) {
 					const sides = [bare(n.left), bare(n.right)];
 					const own = sides.findIndex((s) => isNewTarget(s) || isConstructor(s));

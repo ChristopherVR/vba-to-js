@@ -302,7 +302,7 @@ Friend Sub TsLambdaonLambda(ByVal env As EmitterEnv)
     For i = LBound(items) To UBound(items)
         Dim g As Variant
         TsSupport.LetAny g, items(i)
-        result = Not g Is env.f
+        result = Not TsSupport.SameValue(g, env.f)
         If result Then TsSupport.ArrayPush kept, items(i)
     Next
     all(TsSupport.ToText(env.k)) = kept

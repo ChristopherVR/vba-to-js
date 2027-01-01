@@ -7,6 +7,7 @@ import type * as B from '@babel/types';
 import { OPERATOR_OF_HELPER } from '../bridge/names';
 import { checkpoint } from './order/checkpoint';
 import type { StatementWriter } from './statements';
+import type { VbaType } from './types';
 
 const JS_COMPARE: Readonly<Record<string, string>> = {
 	'===': '=',
@@ -136,21 +137,37 @@ export class SelectWriter {
 	/**
 	 * A subject that may be null or undefined, which `Case 0` and `Case ""` must not fit: as a value
 	 * that fits no case. Where a case asks for null, or for 5 of what may be "5", as a variable that
-	 * each case compares.
+	 * each case compares; so are objects.
 	 */
 	private mayBeNothing(s: B.SwitchStatement): { text?: string; each?: B.Expression } | null {
 		if (!this.st.ctx.handwritten) return null;
 		const t = this.x.kindOf(s.discriminant);
-		const mayMiss = !t || t.nul || t.plain || (t.missing && !t.object);
-		if (!mayMiss || this.x.types.isForeign(s.discriminant)) return null;
+		// `Case` compares values: objects are compared with Is.
+		const holds = (of: VbaType | null): boolean =>
+			!of || of.object === true || (of.name === 'Variant' && !of.array);
+		const mayBeObject = (e: B.Node): boolean => {
+			if (/Literal$/.test(e.type) || (e.type === 'Identifier' && e.name === 'undefined'))
+				return false;
+			const { statics, constantEnums } = this.x.ctx.program;
+			if (/Literal$/.test(statics.constantValue(e)?.type ?? '')) return false;
+			const owner = e.type === 'MemberExpression' ? e.object : null;
+			if (owner?.type === 'Identifier' && constantEnums.has(owner.name.toLowerCase())) return false;
+			const t = this.x.kindOf(e as B.Expression);
+			return holds(t);
+		};
+		const isSame = holds(t) && s.cases.some((c) => !!c.test && mayBeObject(c.test));
+		const mayMiss = !t || t.name === 'Variant' || t.nul || t.plain || (t.missing && !t.object);
+		if (!(mayMiss || isSame) || this.x.types.isForeign(s.discriminant)) return null;
 		const isNothing = (e: B.Node | null | undefined): boolean =>
 			e?.type === 'NullLiteral' || (e?.type === 'Identifier' && e.name === 'undefined');
 		const text = this.x.text(s.discriminant);
-		const isEach = s.cases.some(
-			(c) =>
-				!!c.test &&
-				(isNothing(c.test) || (t?.mixed && this.x.operators.isLoose(s.discriminant, c.test))),
-		);
+		const isEach =
+			isSame ||
+			s.cases.some(
+				(c) =>
+					!!c.test &&
+					(isNothing(c.test) || (t?.mixed && this.x.operators.isLoose(s.discriminant, c.test))),
+			);
 		if (!isEach) return { text: `${this.st.ctx.generated.support.call('CaseValue')}(${text})` };
 		if (this.x.isVariable(s.discriminant, text)) return { each: s.discriminant };
 		const subject = this.x.temp('selected', null);

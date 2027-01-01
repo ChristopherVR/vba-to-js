@@ -138,7 +138,7 @@ Public Function exec(ByRef code As Variant, Optional ByVal limit As Variant = 10
         TsSupport.LetAny op, TsSupport.ArrayItem(parts, 0)
         Dim arg As Variant
         TsSupport.LetAny arg, TsSupport.ArrayItem(parts, 1)
-        Select Case op
+        Select Case TsSupport.CaseValue(op)
             Case Push
                 Dim items As Variant
                 items = env.st
@@ -877,6 +877,17 @@ Public Function ElementIndex(ByVal index As Variant, ByVal size As Long, ByVal f
     If fromEnd And position < 0 Then position = size + position
     ElementIndex = -1
     If position >= 0 And position < size Then ElementIndex = position
+End Function
+
+' What a Select Case compares: undefined and null, as Null, fit no Case.
+Public Function CaseValue(ByVal value As Variant) As Variant
+    If IsObject(value) Then
+        CaseValue = Null
+    ElseIf IsEmpty(value) Or IsArray(value) Then
+        CaseValue = Null
+    Else
+        CaseValue = value
+    End If
 End Function
 
 ' Whether two values are equal as TypeScript's === tells: objects by identity, a string only to

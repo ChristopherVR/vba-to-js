@@ -138,7 +138,7 @@ export class CallbackWriter {
 			case 'findLast': {
 				// Undefined when there is none, which only a Variant (or an Object) holds.
 				const item = t?.list && part(t.list);
-				return item && (item.dict || item.list) ? maybe(item) : null;
+				return item && (item.object || item.dict || item.list) ? maybe(item) : null;
 			}
 			default:
 				return null;

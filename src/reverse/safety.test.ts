@@ -148,9 +148,10 @@ describe('generated module validation', () => {
 
 describe('module names', () => {
 	it('reports two files with the same module name instead of failing', () => {
+		const named = '// @vba Attribute VB_Name = "Util"\n';
 		const r = reverseModules([
-			{ fileName: 'a/Util.ts', source: 'export function A() {}\n' },
-			{ fileName: 'b/util.ts', source: 'export function B() {}\n' },
+			{ fileName: 'a/Util.ts', source: `${named}export function A() {}\n` },
+			{ fileName: 'b/util.ts', source: `${named}export function B() {}\n` },
 		]);
 		expect(r.modules.map((m) => m.fileName)).toEqual(['Util.bas']);
 		expect(r.diagnostics.map((d) => d.code)).toEqual(['name']);

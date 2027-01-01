@@ -121,7 +121,7 @@ Public Function Part_first(ByVal kind As Object) As Object
             Exit For
         End If
     Next
-    Set Part_first = found
+    Set Part_first = TsSupport.ObjectOf(found)
 End Function
 
 Public Function fails(ByVal run As Object, Optional ByVal kind As Variant) As String

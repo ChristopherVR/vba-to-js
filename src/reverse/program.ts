@@ -10,6 +10,7 @@ import { withoutWaiting } from './async';
 import { restoreOrder } from './first';
 import { ModuleContext } from './context';
 import { fileHeader } from './file-header';
+import { flattenPaths } from './file-paths';
 import { GeneratedModules } from './generated';
 import { legalNames, type Planned } from './legal-names';
 import { ModuleWriter } from './module';
@@ -140,6 +141,7 @@ function written(
 		source: parseTs(i.source, bags[k] as DiagnosticBag),
 	}));
 	for (const f of files) dropExactMembers(f.source.program);
+	flattenPaths(files, resolved.helpersModule);
 	// A namespace is a module of its own, which reports what is wrong with its file.
 	const owner = files.map((_, k) => k);
 	for (const { file, from } of splitNamespaces(

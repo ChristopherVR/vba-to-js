@@ -2,6 +2,7 @@
 // own in VBA) or a file that imports them. Such a variable is Public, and whoever uses one whose
 // value the module's initialiser sets calls the initialiser first.
 import type * as B from '@babel/types';
+import type { Starting } from './desugar/start-code';
 import { declarationOf } from './file-header';
 import type { ModuleInfo } from './program-info';
 import { isConstantText } from './syntax';
@@ -26,6 +27,27 @@ export class ModuleUses {
 			if (!home.handwritten || home.kind !== 'standard' || home.only) continue;
 			const variables = topLevel(home);
 			for (const user of files) if (user !== home) this.use(home, variables, user);
+		}
+		this.load();
+	}
+
+	/** A file with code that runs when it is loaded is loaded before those that import it. */
+	private load(): void {
+		const homes = this.files.filter((m) => m.handwritten && m.kind === 'standard' && !m.only);
+		const loading = new Set(
+			homes.filter((m) => [...topLevel(m).values()].some((v) => (v as Starting).starts)),
+		);
+		for (let size = -1; loading.size !== size && loading.size > 0;) {
+			size = loading.size;
+			for (const user of homes)
+				for (const home of importedBy(user, homes)) {
+					if (!loading.has(home) || home === user) continue;
+					loading.add(user);
+					const calls = this.calls.get(user) ?? [];
+					if (calls.includes(home)) continue;
+					this.called.add(home);
+					this.calls.set(user, [...calls, home]);
+				}
 		}
 	}
 
@@ -66,6 +88,16 @@ export class ModuleUses {
 		this.calls.set(user, [...(this.calls.get(user) ?? []), home]);
 	}
 }
+
+/** The modules of a program that a file loads. */
+const importedBy = (user: ModuleInfo, homes: readonly ModuleInfo[]): ModuleInfo[] =>
+	(user.source.program?.body ?? []).flatMap((s) => {
+		const from =
+			/^(?:Import|ExportAll|ExportNamed)Declaration$/.test(s.type) &&
+			(s as B.ImportDeclaration).importKind !== 'type' &&
+			(s as B.ImportDeclaration).source;
+		return from ? homes.filter((m) => lower(m.name) === moduleOf(from.value)) : [];
+	});
 
 type Variable = B.VariableDeclarator & { constant?: boolean };
 

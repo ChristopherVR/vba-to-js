@@ -36,6 +36,15 @@ export function collectFiles(inputs: readonly string[], extensions: readonly str
 	return found;
 }
 
+/** The files as paths below the folder that holds them all, with `/`. */
+export function belowCommonFolder(paths: readonly string[]): string[] {
+	const all = paths.map((p) => resolve(p).split(/[\\/]/));
+	const first = all[0] ?? [];
+	let common = 0;
+	while (all.every((p) => common < p.length - 1 && p[common] === first[common])) common++;
+	return all.map((p) => p.slice(common).join('/'));
+}
+
 /** A text file, as UTF-8 when it is valid UTF-8 and in the code page otherwise. */
 export function readText(path: string, page: CodePage): string {
 	const bytes = readFileSync(path);

@@ -352,6 +352,7 @@ export class ExpressionWriter {
 	 */
 	private setValue(target: string, value: B.Node, text: string): string {
 		const at = bare(value);
+		if (this.ctx.handwritten && at.type === 'Identifier' && at.name === 'undefined') return 'Nothing';
 		const isItem = at.type === 'MemberExpression' && at.computed && text.endsWith(')');
 		if (this.ctx.handwritten && isItem && /^\w+\./.test(target) && !target.endsWith(')'))
 			if (!this.kindOf(at.object)?.dict && !/^\w*Support\./.test(text))
@@ -371,6 +372,7 @@ export class ExpressionWriter {
 	private mayMiss(e: B.Node, t: VbaType | null = this.kindOf(e)): boolean {
 		if (!this.ctx.handwritten) return false;
 		if (e.type === 'Identifier' && e.name === 'undefined') return true;
+		if (/^Optional(?:Member|Call)Expression$/.test(bare(e).type)) return true;
 		if (e.type === 'ConditionalExpression')
 			return this.mayMiss(e.consequent) || this.mayMiss(e.alternate);
 		return !!t?.missing || !!this.kindOf(e)?.missing;
@@ -396,7 +398,10 @@ export class ExpressionWriter {
 		const isOpen = of?.name === 'Variant' && !!of.dict && !of.list && !of.array;
 		// (`m[k] as Rule | undefined`: what a key that is not there gives is Empty.)
 		const isFound = this.ctx.handwritten && mayLack(e) && isLookup(out.text);
-		if (!isHeld && !isOpen && !isFound && !(isObject && this.mayMiss(e))) return out;
+		// (A call of which nothing is known.)
+		const isUnknown =
+			this.ctx.handwritten && isCall && !of && /^\w*Support\.(?!New)/.test(out.text);
+		if (!isHeld && !isOpen && !isFound && !isUnknown && !(isObject && this.mayMiss(e))) return out;
 		return atom(`${this.ctx.generated.support.call('ObjectOf')}(${out.text})`);
 	}
 

@@ -96,7 +96,7 @@ Public Sub main()
         TsSupport.LetAny result2, r.items()(0)
         If IsObject(result2) Then Set mapped2(i3 - LBound(picked)) = result2 Else mapped2(i3 - LBound(picked)) = result2
     Next
-    Debug.Print TsSupport.ObjectText(TsSupport.ArrayAt(TsSupport.StrSplit(TsSupport.ObjectText(t), vbLf), -1)) & " " & TsSupport.ShowText(mapped2)
+    Debug.Print TsSupport.ToText(TsSupport.ArrayAt(TsSupport.StrSplit(TsSupport.ObjectText(t), vbLf), -1)) & " " & TsSupport.ShowText(mapped2)
     Dim items6 As Variant
     items6 = t.rows.items
     Dim result3 As Variant

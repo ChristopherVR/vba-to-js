@@ -39,7 +39,7 @@ Private Function entries() As String
 End Function
 Private Function apply(ByVal o As Variant, ByVal a As Double, ByVal b As Double) As Variant
     If Not initialised Then Initialise
-    Select Case o
+    Select Case TsSupport.CaseValue(o)
         Case Op_Add
             apply = add(a, b)
         Case Op_Sub
@@ -546,6 +546,17 @@ Public Function NewArray(ByVal n As Long) As Variant
     out = Array()
     If n > 0 Then ReDim out(0 To n - 1)
     NewArray = out
+End Function
+
+' What a Select Case compares: undefined and null, as Null, fit no Case.
+Public Function CaseValue(ByVal value As Variant) As Variant
+    If IsObject(value) Then
+        CaseValue = Null
+    ElseIf IsEmpty(value) Or IsArray(value) Then
+        CaseValue = Null
+    Else
+        CaseValue = value
+    End If
 End Function
 
 ' n.toFixed(digits), where the digits are not constant.
