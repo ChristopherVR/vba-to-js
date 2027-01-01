@@ -163,7 +163,9 @@ export function main(): void {
 		expect(text).toMatch(/JobsStart[\s\S]*= 4\n[\s\S]*JobsRun\n\s+main = /);
 	});
 
-	it('warns where an async function that is not awaited cannot be divided at its awaits', () => {
+	const early = /started without being awaited, and VBA runs it to its end/;
+
+	it('divides an async function that is not awaited at an await in a switch', () => {
 		const result =
 			reverse(`const wait = (): Promise<void> => new Promise((ok) => setTimeout(ok, 1));
 async function job(n: number): Promise<void> {
@@ -177,9 +179,28 @@ export function main(): void {
 	void job(1);
 	console.log('main');
 }`);
-		expect(messages(result, 'warning')).toMatch(
-			/started without being awaited, and VBA runs it to its end/,
-		);
+		expect(messages(result, 'warning')).not.toMatch(early);
+	});
+
+	it('warns where an async function that is not awaited cannot be divided at its awaits', () => {
+		const result =
+			reverse(`const wait = (): Promise<void> => new Promise((ok) => setTimeout(ok, 1));
+class Jobs {
+	#active = 0;
+	async job(): Promise<void> {
+		this.#active++;
+		try {
+			await wait();
+		} finally {
+			this.#active--;
+		}
+	}
+}
+export function main(): void {
+	void new Jobs().job();
+	console.log('main');
+}`);
+		expect(messages(result, 'warning')).toMatch(early);
 	});
 
 	it('never writes code that runs text, a shell or the VBA project', () => {

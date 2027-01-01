@@ -8,7 +8,8 @@
 //                                     });
 //
 // A loop becomes a closure that calls itself, and a `try` gives each part a handler. What has no
-// such form (a label, a `switch`, a `finally` around an `await`) throws `NotDivided`.
+// such form (a label, a `switch`, a `finally` around an `await`) throws `NotDivided`, and is written
+// as a generator (suspend-steps.ts).
 import type * as B from '@babel/types';
 import type { NameAllocator } from '../names-alloc';
 import {
@@ -24,10 +25,9 @@ import {
 	store,
 	variable,
 } from './rewrite';
+import { NotDivided } from './not-divided';
 import { arrow, support } from './support-call';
 import { operands, waits } from './suspend-shape';
-
-export class NotDivided extends Error {}
 
 type Statements = readonly B.Statement[];
 

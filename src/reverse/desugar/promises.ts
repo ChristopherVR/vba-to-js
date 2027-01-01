@@ -24,7 +24,9 @@ import { block, copyOf, exported, find, giveBack, id, isFunction, rewrite, typed
 import { entries, entry, touching } from './promise-entries';
 import { PromiseCalls, TIMERS } from './promise-calls';
 import { arrow, support, typeRef } from './support-call';
-import { Divider, NotDivided } from './suspend';
+import { NotDivided } from './not-divided';
+import { Divider } from './suspend';
+import { StepDriver } from './suspend-steps';
 
 export function promises(project: Project): void {
 	const names = new AsyncNames(project);
@@ -75,12 +77,14 @@ class Promises {
 	/** The name of a routine's other form, when it has both. */
 	private readonly second = new Map<string, string>();
 	private readonly calls: PromiseCalls;
+	private readonly driver: StepDriver;
 
 	constructor(
 		private readonly project: Project,
 		private readonly names: AsyncNames,
 	) {
 		this.calls = new PromiseCalls(project, names, (key) => this.startedName(key));
+		this.driver = new StepDriver(project);
 	}
 
 	run(): void {
@@ -210,21 +214,39 @@ class Promises {
 		node.async = false;
 		if (node.returnType) node.returnType = typed(typeRef(' Promise'));
 		let whole: B.ArrowFunctionExpression;
+		let before: B.Statement[] = [];
 		try {
 			// Tried on a copy, as a body that cannot be divided stays as it is.
 			new Divider(new NameAllocator()).divide(copyOf(statements));
 			whole = new Divider(this.project.names).divide(statements);
 		} catch (error) {
 			if (!(error instanceof NotDivided)) throw error;
-			file.bag.warning(
-				'semantics',
-				'This async function is started without being awaited, and VBA runs it to its end at once: what it does after its first await comes earlier than in TypeScript. A switch, a label, a finally or a loop inside a try around an await is why; await the call, or move the await out of it',
-				spanOf(f),
-			);
-			whole = arrow([id(this.project.names.fresh('promise'))], block(statements));
+			const steps = this.steps(file, f, statements);
+			before = steps?.before ?? [];
+			if (!steps)
+				file.bag.warning(
+					'semantics',
+					'This async function is started without being awaited, and VBA runs it to its end at once: what it does after its first await comes earlier than in TypeScript. An await next to super or a #private member, in a form that needs an object of its own, is why; await the call, or move the await out of it',
+					spanOf(f),
+				);
+			whole = steps?.start ?? arrow([id(this.project.names.fresh('promise'))], block(statements));
 		}
-		node.body = block([giveBack(support('PromiseStart', [whole]))]);
+		node.body = block([...before, giveBack(support('PromiseStart', [whole]))]);
 		if ('expression' in node) node.expression = false;
+	}
+
+	/** The function as steps, or null where they have no form either. */
+	private steps(
+		file: HandFile,
+		f: B.Function,
+		statements: readonly B.Statement[],
+	): ReturnType<StepDriver['divide']> | null {
+		try {
+			return this.driver.divide(file, f, statements);
+		} catch (error) {
+			if (error instanceof NotDivided) return null;
+			throw error;
+		}
 	}
 
 	/** Declarations without a body: an interface's and an abstract class's methods. */

@@ -5,6 +5,7 @@
 // the program does with it goes to `items` when it is written (substitutes/held-collections.ts).
 import type * as B from '@babel/types';
 import { annotationOf } from '../annotations';
+import { plain } from '../../array-changes';
 import { declared, type Project } from '../files';
 import { exported, find, id, isFunction, rewrite, typed } from '../rewrite';
 import { code } from '../steps/code';
@@ -34,17 +35,31 @@ function isGeneric(project: Project, places: Places, n: B.Node): boolean {
 			),
 		),
 	);
-	return [n.left, n.right].some((side) => {
-		const at = side.type === 'Identifier' ? places.binding(side)?.node : null;
-		const own = at?.type === 'VariableDeclarator' ? at.id : at;
-		const t = annotationOf(own?.type === 'AssignmentPattern' ? own.left : own);
-		const named = (x: B.Node): x is B.TSTypeReference =>
-			x.type === 'TSTypeReference' &&
-			x.typeName.type === 'Identifier' &&
-			parameters.has(x.typeName.name);
-		const members = t?.type === 'TSUnionType' ? t.types : t ? [t] : [];
-		return members.some(named);
-	});
+	const isNamed = (t: B.Node | null | undefined): boolean =>
+		t?.type === 'TSUnionType'
+			? t.types.some(isNamed)
+			: t?.type === 'TSTypeReference' &&
+				t.typeName.type === 'Identifier' &&
+				parameters.has(t.typeName.name);
+	/** What a value is declared as; for a variable that says nothing, what it starts with. */
+	const typeOf = (e: B.Node, depth = 0): B.Node | null => {
+		if (depth > 4) return null;
+		const at = plain(e);
+		if (at.type === 'Identifier') {
+			const from = places.binding(at)?.node;
+			const own = from?.type === 'VariableDeclarator' ? from.id : from;
+			const t = annotationOf(own?.type === 'AssignmentPattern' ? own.left : own);
+			if (t || from?.type !== 'VariableDeclarator' || from.id.type !== 'Identifier')
+				return t ?? null;
+			return from.init ? typeOf(from.init, depth + 1) : null;
+		}
+		if (at.type === 'CallExpression') {
+			const f = typeOf(at.callee, depth + 1);
+			return f?.type === 'TSFunctionType' ? (f.typeAnnotation?.typeAnnotation ?? null) : null;
+		}
+		return null;
+	};
+	return [n.left, n.right].some((side) => isNamed(typeOf(side)));
 }
 
 /** The arrays to share: those that the given changes are of. */
@@ -155,7 +170,8 @@ export function sharedLists(project: Project, unshown: Unshown | null): string |
 				if (target.type !== 'Identifier') return;
 				const given = cell.parameter(i);
 				if (target.typeAnnotation) types.annotate(target, given);
-				else if (untyped.has(given.root)) target.typeAnnotation = typed(types.list(given));
+				else if (untyped.has(given.root) && !given.root.isObject)
+					target.typeAnnotation = typed(types.list(given));
 			});
 			return;
 		}
@@ -165,7 +181,8 @@ export function sharedLists(project: Project, unshown: Unshown | null): string |
 					const cell = places.variable(n.id);
 					if (!cell) return;
 					if (n.id.typeAnnotation) types.annotate(n.id, cell);
-					else if (n.init && isCaptured(n.id) && types.isShared(cell))
+					// (Fields of one name are one place, so an object can be there as well.)
+					else if (n.init && !cell.root.isObject && isCaptured(n.id) && types.isShared(cell))
 						n.id.typeAnnotation = typed(types.maybeList(cell));
 				}
 				return;

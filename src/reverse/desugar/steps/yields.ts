@@ -63,13 +63,11 @@ export abstract class Yields extends Flow {
 			case 'NewExpression': {
 				const { callee } = e;
 				if (callee.type === 'MemberExpression' && !hasYield(callee.property)) {
-					const [object, ...args] = this.parts([
-						callee.object as B.Expression,
-						...(e.arguments as B.Expression[]),
-					]);
+					const receiver = this.receiver(callee.object as B.Expression);
+					const args = this.parts(e.arguments as B.Expression[]);
 					return {
 						...e,
-						callee: { ...callee, object: object as B.Expression },
+						callee: { ...callee, object: receiver },
 						arguments: args,
 					} as B.CallExpression;
 				}
@@ -134,8 +132,25 @@ export abstract class Yields extends Flow {
 		});
 	}
 
+	/**
+	 * What a method is called on, or a member is set of, after the yield. An array stays where it is,
+	 * as the method or the statement would change a copy.
+	 */
+	protected receiver(e: B.Expression): B.Expression {
+		if (hasYield(e) || !this.site.mayBeList(e)) return this.keep(this.value(e), true);
+		const path = (at: B.Expression): B.Expression | null => {
+			if (at.type === 'Identifier' || at.type === 'ThisExpression') return at;
+			if (at.type !== 'MemberExpression') return null;
+			const object = path(at.object as B.Expression);
+			if (!object || !at.computed) return object && { ...at, object };
+			return { ...at, object, property: this.keep(at.property as B.Expression, true) };
+		};
+		return path(e) ?? this.keep(e, true);
+	}
+
 	protected keep(e: B.Expression, needed: boolean): B.Expression {
 		if (!needed || /Literal$/.test(e.type) || e.type === 'ThisExpression') return e;
+		if (isPlace(e) && this.site.isList(e)) return e;
 		if (this.site.fixed(e)) return e;
 		const field = this.site.field('kept', 'any');
 		this.set(field, e);
@@ -147,7 +162,7 @@ export abstract class Yields extends Flow {
 		if (left.type === 'MemberExpression') {
 			left = {
 				...left,
-				object: this.keep(this.value(left.object as B.Expression), true),
+				object: this.receiver(left.object as B.Expression),
 				...(left.computed && {
 					property: this.keep(this.value(left.property as B.Expression), true),
 				}),
@@ -183,7 +198,8 @@ export abstract class Yields extends Flow {
 			this.close({ is: 'if', test: member(self(), failing), yes: thrown, no: next });
 			this.at = thrown;
 			this.set(failing, expression('false'));
-			this.close({ is: 'throw', value: expression('new Error(this.$failure)', { failure }) });
+			const error = this.site.keepsErrors ? 'this.$failure' : 'new Error(this.$failure)';
+			this.close({ is: 'throw', value: expression(error, { failure }) });
 			this.catchers.push(then);
 			this.at = next;
 		}
@@ -251,7 +267,7 @@ export abstract class Yields extends Flow {
 				`this.$more = $next;
 				while (this.$more) {
 					this.$thrown = undefined;
-					try { $turn } catch (error) { this.$thrown = (error as Error).message; }
+					try { $turn } catch (error) { this.$thrown = ${this.site.keepsErrors ? 'error' : '(error as Error).message'}; }
 					if (this.$thrown === undefined) this.$more = $next2;
 					else this.$more = $steps.$fail(this.$thrown);
 				}`,

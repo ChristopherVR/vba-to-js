@@ -197,6 +197,10 @@ export class ModuleContext {
 	}
 }
 
+/** Names of the JavaScript library, which a variable of another case does not hide. */
+const GLOBAL =
+	/^(?:console|Math|JSON|Object|Array|Number|String|Boolean|Date|Promise|Symbol|Reflect|Proxy|Intl|BigInt|RegExp|(?:Weak)?(?:Map|Set)|\w*Error|isNaN|isFinite|parseInt|parseFloat|structuredClone|globalThis|setTimeout|Infinity|NaN)$/;
+
 /** The kind of VBA procedure being written. */
 export type ProcedureKind = 'Sub' | 'Function' | 'Property Get' | 'Property Let' | 'Property Set';
 
@@ -274,7 +278,9 @@ export class ProcedureContext {
 		const found = local ?? this.module.globals.get(key);
 		// `const color = Color.Red`: another name in TypeScript, and the same one in VBA.
 		const { enums, constantEnums } = this.module.program;
-		const isOther = this.module.handwritten && (enums.has(key) || constantEnums.has(key));
+		// (`JSON.parse(json)`: the variable does not hide the library.)
+		const isOther =
+			this.module.handwritten && (GLOBAL.test(name) || enums.has(key) || constantEnums.has(key));
 		return found && isOther && !this.spelled(found, name) ? undefined : found;
 	}
 

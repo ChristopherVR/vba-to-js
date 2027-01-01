@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.238](./0.1.238) | 2027-01-01 | Async functions with an await in any statement, errors in generators, compared lists.  |
 | [0.1.237](./0.1.237) | 2027-01-01 | Any text in VBA modules, statements of more than one line, code pages, normalize.      |
 | [0.1.236](./0.1.236) | 2027-01-01 | Setters that take null, jumps out of try/finally, parseInt with a base, CallByName.    |
 | [0.1.235](./0.1.235) | 2027-01-01 | Namespaces, endless generators as values, Object.is and strings.raw.                   |

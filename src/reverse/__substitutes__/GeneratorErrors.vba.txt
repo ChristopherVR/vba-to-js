@@ -1,0 +1,1090 @@
+' warning substitute 2:1 Visual Basic has Stop as a word of its own: the type is StopClass
+' warning substitute 24:1 VBA cannot suspend a procedure: the generator makes an object of the class SafeSteps, whose moveNext runs to the next yield
+' warning substitute 16:1 VBA cannot suspend a procedure: the generator makes an object of the class GridSteps, whose moveNext runs to the next yield
+' warning substitute 10:2 VBA cannot suspend a procedure: the generator makes an object of the class BoxFillSteps, whose moveNext runs to the next yield
+' warning substitute 2:20 VBA classes have no inheritance: StopClass is written with the members of TsError, and a variable declared as TsError is an Object
+' warning substitute 1:1 VBA classes have no inheritance: TsRangeError is written with the members of TsError, and a variable declared as TsError is an Object
+' warning substitute 1:1 VBA classes have no inheritance: TsTypeError is written with the members of TsError, and a variable declared as TsError is an Object
+' warning substitute 2:1 A VBA class is a module of its own: StopClass is written as a class module beside this one
+' warning substitute 8:1 A VBA class is a module of its own: Box is written as a class module beside this one
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewGridSteps makes the GridSteps and calls its Init
+' warning substitute 44:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' warning substitute 48:35 An increment used as a value is written as a statement before this one
+' warning substitute 53:11 VBA's New takes no arguments: TsSupport.NewStopClass makes the StopClass and calls its Init2
+' warning substitute 56:11 VBA's New takes no arguments: TsSupport.NewTsRangeError makes the TsRangeError and calls its Init3
+' warning substitute 58:2 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init4
+' warning substitute 66:11 VBA's New takes no arguments: TsSupport.NewTsTypeError makes the TsTypeError and calls its Init5
+' warning substitute 24:1 A VBA class is a module of its own: SafeSteps is written as a class module beside this one
+' warning substitute 16:1 A VBA class is a module of its own: GridSteps is written as a class module beside this one
+' warning substitute 10:2 A VBA class is a module of its own: BoxFillSteps is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: IteratorStep is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: TsError is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: TsRangeError is written as a class module beside this one
+' warning substitute 1:1 A VBA class is a module of its own: TsTypeError is written as a class module beside this one
+' warning substitute 3:14 A parameter property is a field, set by the constructor
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 3:2 VBA's New takes no arguments: the constructor is Init2, and new StopClass(...) is a support function that makes the object and calls it
+' warning substitute 9:2 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewBoxFillSteps makes the BoxFillSteps and calls its Init6
+' warning substitute 1:1 try/catch is On Error GoTo with labels; the catch variable holds the error's Description
+' warning substitute 28:9 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
+' warning substitute 1:1 throw is TsSupport.ThrowValue: an error (number vbObjectError + 513) whose Source is the class and whose Description is the message; catch gets the object itself (reported at its first use in the module)
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewTsError makes the TsError and calls its Init4
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init7
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init7
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init7
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init, and new GridSteps(...) is a support function that makes the object and calls it
+' warning substitute 1:1 throw is TsSupport.ThrowValue: an error (number vbObjectError + 513) whose Source is the class and whose Description is the message; catch gets the object itself (reported at its first use in the module)
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init7
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init7
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init7
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init6, and new BoxFillSteps(...) is a support function that makes the object and calls it
+' warning substitute 1:1 throw is TsSupport.ThrowValue: an error (number vbObjectError + 513) whose Source is the class and whose Description is the message; catch gets the object itself (reported at its first use in the module)
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init7
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init7
+' warning substitute 1:1 VBA's New takes no arguments: TsSupport.NewIteratorStep makes the IteratorStep and calls its Init7
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init7, and new IteratorStep(...) is a support function that makes the object and calls it
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init4, and new TsError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init3, and new TsRangeError(...) is a support function that makes the object and calls it
+' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
+' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init5, and new TsTypeError(...) is a support function that makes the object and calls it
+' ==== GeneratorErrors.bas
+Attribute VB_Name = "GeneratorErrors"
+Public Function grid(ByVal rows As Double) As GridSteps
+    Set grid = TsSupport.NewGridSteps(rows)
+End Function
+Public Function safe() As SafeSteps
+    Set safe = New SafeSteps
+End Function
+Public Sub main()
+    Dim box As Box
+    Set box = New Box
+    Dim f As BoxFillSteps
+    Set f = box.fill
+    f.takeNext
+    f.takeNext 5
+    Debug.Print TsSupport.ShowText(f.takeNext(6)) & " " & TsSupport.ShowText(box.items)
+    Dim g As GridSteps
+    Set g = grid(2)
+    Dim n As Double
+    n = 1
+    Dim step As IteratorStep
+    Set step = g.takeNext
+    Do Until step.done
+        Dim old As Double
+        old = n
+        n = n + 1
+        Set step = g.takeNext(old)
+    Loop
+    Debug.Print TsSupport.ShowText(step.value)
+    Dim s As SafeSteps
+    Set s = safe
+    Debug.Print TsSupport.ShowText(s.takeNext.value) & " " & TsSupport.ShowText(s.takeThrow(TsSupport.NewStopClass(3)).value) & " " & TsSupport.ShowText(s.takeNext.value) & " " & TsSupport.ShowText(s.takeNext.value) & " " & TsSupport.ShowText(s.takeThrow(TsSupport.NewTsRangeError("far")).value)
+    On Error GoTo Catch
+    s.takeNext
+    On Error GoTo 0
+    GoTo Tried
+Catch:
+    Dim e2 As Variant
+    Dim eMessage As String
+    eMessage = Err.Description
+    If Not TsSupport.TakeThrown(e2, Err.Number, Err.Source, eMessage) Then Set e2 = TsSupport.NewTsError(eMessage)
+    Resume Caught
+Caught:
+    On Error GoTo 0
+    Debug.Print TsSupport.ToText(TsSupport.IsInstance(e2, "TsRangeError")) & " " & e2.message & " " & e2.name
+Tried:
+    Dim t As SafeSteps
+    Set t = safe
+    t.takeNext
+    Debug.Print TsSupport.ShowText(t.takeThrow(TsSupport.NewTsTypeError("no")).value) & " " & TsSupport.ShowText(t.takeReturn("left").value) & " " & TsSupport.ShowText(t.takeNext.value) & " " & TsSupport.ToText(t.takeNext.done)
+End Sub
+' ==== StopClass.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "StopClass"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+' Generators that take values into lists, and errors that keep their class.
+Public code As Double
+Public name As String
+Public message As String
+
+Private Sub Class_Initialize()
+    name = "Error"
+End Sub
+Public Sub Init2(ByVal codeValue As Double)
+    code = codeValue
+    TsErrorConstructor "stop " & codeValue
+    name = "Stop"
+End Sub
+Public Function toString() As String
+    If message = "" Then
+        toString = name
+        Exit Function
+    End If
+    toString = name & ": " & message
+End Function
+Private Sub TsErrorConstructor(Optional ByVal message As Variant)
+    If IsMissing(message) Then message = Empty
+    Me.message = message
+End Sub
+' ==== Box.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "Box"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public items As Variant
+Public Function fill() As BoxFillSteps
+    Set fill = TsSupport.NewBoxFillSteps(Me)
+End Function
+
+Private Sub Class_Initialize()
+    items = Array()
+End Sub
+' ==== SafeSteps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "SafeSteps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private pending As Variant
+Private after As Double
+Private e As Variant
+Private pending2 As Variant
+Private after2 As Double
+Public current As Variant
+Public sent As Variant
+Private state As Double
+Private handler As Double
+Private failure As Variant
+Private closing As Boolean
+Private failing As Boolean
+Public returned As Variant
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        On Error GoTo Catch
+        Select Case at
+            Case 0
+                handler = 4
+                current = "a"
+                state = 5
+                moveNext = True
+                Exit Function
+            Case 1
+                handler = 0
+                handler = 11
+                current = "b"
+                state = 13
+                moveNext = True
+                Exit Function
+            Case 2
+                handler = 0
+                TsSupport.LetAny pending, failure
+                after = 8
+                at = 3
+            Case 3
+                current = "finally"
+                state = 9
+                moveNext = True
+                Exit Function
+            Case 4
+                handler = 2
+                TsSupport.LetAny e, failure
+                Dim choice As String
+                If TsSupport.IsInstance(e, "StopClass") Then
+                    choice = "Stop " & TsSupport.ObjectText(e.code)
+                Else
+                    choice = e.name
+                End If
+                current = choice
+                state = 7
+                moveNext = True
+                Exit Function
+            Case 5
+                If failing Then
+                    failing = False
+                    TsSupport.ThrowValue failure
+                End If
+                If closing Then
+                    closing = False
+                    after = 6
+                    handler = 0
+                    at = 3
+                Else
+                    after = 1
+                    handler = 0
+                    at = 3
+                End If
+            Case 6
+                handler = 0
+                TsSupport.LetAny current, returned
+                moveNext = False
+                Exit Function
+            Case 7
+                If failing Then
+                    failing = False
+                    TsSupport.ThrowValue failure
+                End If
+                If closing Then
+                    closing = False
+                    after = 6
+                    handler = 0
+                    at = 3
+                Else
+                    after = 1
+                    handler = 0
+                    at = 3
+                End If
+            Case 8
+                handler = 0
+                TsSupport.ThrowValue pending
+            Case 9
+                at = after
+            Case 10
+                handler = 0
+                current = "end"
+                moveNext = False
+                Exit Function
+            Case 11
+                handler = 0
+                TsSupport.LetAny pending2, failure
+                after2 = 14
+                at = 12
+            Case 12
+                current = "again"
+                state = 15
+                moveNext = True
+                Exit Function
+            Case 13
+                If failing Then
+                    failing = False
+                    TsSupport.ThrowValue failure
+                End If
+                If closing Then
+                    closing = False
+                    after2 = 6
+                    handler = 0
+                    at = 12
+                Else
+                    after2 = 10
+                    handler = 0
+                    at = 12
+                End If
+            Case 14
+                handler = 0
+                TsSupport.ThrowValue pending2
+            Case 15
+                at = after2
+            Case Else
+                current = Empty
+                moveNext = False
+                Exit Function
+        End Select
+        On Error GoTo 0
+        GoTo Tried
+Catch:
+        Dim error2 As Variant
+        Dim errorMessage As String
+        Dim errorNumber As Long
+        errorNumber = Err.Number
+        errorMessage = Err.Description
+        If Not TsSupport.TakeThrown(error2, errorNumber, Err.Source, errorMessage) Then Set error2 = TsSupport.NewTsError(errorMessage)
+        Resume Caught
+Caught:
+        On Error GoTo 0
+        If handler = 0 Then
+            TsSupport.ThrowValue error2, errorNumber
+        End If
+        TsSupport.LetAny failure, error2
+        at = handler
+Tried:
+    Loop
+End Function
+Public Function finish() As Boolean
+    Select Case state
+        Case 5, 7, 13
+            closing = True
+            finish = moveNext
+            Exit Function
+    End Select
+    state = -1
+    TsSupport.LetAny current, returned
+End Function
+Public Function fail(ByVal message As Variant) As Boolean
+    Select Case state
+        Case 5, 7, 13
+            TsSupport.LetAny failure, message
+            failing = True
+            fail = moveNext
+            Exit Function
+    End Select
+    state = -1
+    TsSupport.ThrowValue message
+End Function
+Public Function takeNext(Optional ByVal value As Variant) As IteratorStep
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
+    TsSupport.LetAny sent, value
+    Dim more As Boolean
+    more = moveNext
+    Set takeNext = TsSupport.NewIteratorStep(Not more, current)
+End Function
+Public Function takeReturn(Optional ByVal value As Variant) As IteratorStep
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
+    TsSupport.LetAny returned, value
+    Dim more As Boolean
+    more = finish
+    Set takeReturn = TsSupport.NewIteratorStep(Not more, current)
+End Function
+Public Function takeThrow(ByVal message As Variant) As IteratorStep
+    Dim more As Boolean
+    more = fail(message)
+    Set takeThrow = TsSupport.NewIteratorStep(Not more, current)
+End Function
+' ==== GridSteps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "GridSteps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private rows As Double
+Private out As Variant
+Private y As Double
+Public current As Variant
+Public sent As Variant
+Private state As Double
+Public returned As Variant
+
+Private Sub Class_Initialize()
+    out = Array()
+End Sub
+Public Sub Init(ByVal rowsGiven As Double)
+    rows = rowsGiven
+End Sub
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Do
+        Select Case at
+            Case 0
+                out = Array()
+                y = 0
+                at = 1
+            Case 1
+                If y < rows Then
+                    current = y
+                    sent = Empty
+                    state = 2
+                    moveNext = True
+                    Exit Function
+                End If
+                current = Join(out, " ")
+                moveNext = False
+                Exit Function
+            Case 2
+                TsSupport.ArrayPut out, y, sent
+                current = y + 10
+                sent = Empty
+                state = 3
+                moveNext = True
+                Exit Function
+            Case 3
+                TsSupport.ArrayPush out, sent
+                y = y + 1
+                at = 1
+            Case Else
+                current = Empty
+                moveNext = False
+                Exit Function
+        End Select
+    Loop
+End Function
+Public Function finish() As Boolean
+    state = -1
+    TsSupport.LetAny current, returned
+End Function
+Public Function fail(ByVal message As Variant) As Boolean
+    state = -1
+    TsSupport.ThrowValue message
+End Function
+Public Function takeNext(Optional ByVal value As Variant) As IteratorStep
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
+    TsSupport.LetAny sent, value
+    Dim more As Boolean
+    more = moveNext
+    Set takeNext = TsSupport.NewIteratorStep(Not more, current)
+End Function
+Public Function takeReturn(Optional ByVal value As Variant) As IteratorStep
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
+    TsSupport.LetAny returned, value
+    Dim more As Boolean
+    more = finish
+    Set takeReturn = TsSupport.NewIteratorStep(Not more, current)
+End Function
+Public Function takeThrow(ByVal message As Variant) As IteratorStep
+    Dim more As Boolean
+    more = fail(message)
+    Set takeThrow = TsSupport.NewIteratorStep(Not more, current)
+End Function
+' ==== BoxFillSteps.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "BoxFillSteps"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Private owner As Box
+Public current As Variant
+Public sent As Variant
+Private state As Double
+Public returned As Variant
+Public Sub Init6(ByVal ownerGiven As Box)
+    Set owner = ownerGiven
+End Sub
+Public Function moveNext() As Boolean
+    Dim at As Double
+    at = state
+    state = -1
+    Select Case at
+        Case 0
+            current = "first"
+            sent = Empty
+            state = 1
+            moveNext = True
+        Case 1
+            Dim items2 As Variant
+            items2 = owner.items
+            TsSupport.ArrayPush items2, sent
+            owner.items = items2
+            current = "second"
+            sent = Empty
+            state = 2
+            moveNext = True
+        Case 2
+            Dim items3 As Variant
+            items3 = owner.items
+            TsSupport.ArrayPut items3, 1, sent
+            owner.items = items3
+            current = TsSupport.ArrayLength(owner.items)
+            moveNext = False
+        Case Else
+            current = Empty
+            moveNext = False
+    End Select
+End Function
+Public Function finish() As Boolean
+    state = -1
+    TsSupport.LetAny current, returned
+End Function
+Public Function fail(ByVal message As Variant) As Boolean
+    state = -1
+    TsSupport.ThrowValue message
+End Function
+Public Function takeNext(Optional ByVal value As Variant) As IteratorStep
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
+    TsSupport.LetAny sent, value
+    Dim more As Boolean
+    more = moveNext
+    Set takeNext = TsSupport.NewIteratorStep(Not more, current)
+End Function
+Public Function takeReturn(Optional ByVal value As Variant) As IteratorStep
+    If IsMissing(value) And TypeName(value) = "Error" Then value = Empty
+    TsSupport.LetAny returned, value
+    Dim more As Boolean
+    more = finish
+    Set takeReturn = TsSupport.NewIteratorStep(Not more, current)
+End Function
+Public Function takeThrow(ByVal message As Variant) As IteratorStep
+    Dim more As Boolean
+    more = fail(message)
+    Set takeThrow = TsSupport.NewIteratorStep(Not more, current)
+End Function
+' ==== IteratorStep.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "IteratorStep"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public value As Variant
+Public done As Boolean
+Public Sub Init7(ByVal doneGiven As Boolean, Optional ByVal valueGiven As Variant)
+    If IsMissing(valueGiven) And TypeName(valueGiven) = "Error" Then valueGiven = Empty
+    TsSupport.LetAny value, valueGiven
+    done = doneGiven
+End Sub
+' ==== TsError.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "TsError"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public name As String
+Public message As String
+
+Private Sub Class_Initialize()
+    name = "Error"
+End Sub
+Public Sub Init4(Optional ByVal message As Variant)
+    If IsMissing(message) Then message = Empty
+    Me.message = message
+End Sub
+Public Function toString() As String
+    If message = "" Then
+        toString = name
+        Exit Function
+    End If
+    toString = name & ": " & message
+End Function
+' ==== TsRangeError.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "TsRangeError"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public message As String
+Public name As String
+
+Private Sub Class_Initialize()
+    name = "RangeError"
+End Sub
+Public Sub Init3(Optional ByVal message As Variant)
+    If IsMissing(message) Then message = Empty
+    Me.message = message
+End Sub
+Public Function toString() As String
+    If message = "" Then
+        toString = name
+        Exit Function
+    End If
+    toString = name & ": " & message
+End Function
+' ==== TsTypeError.cls
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "TsTypeError"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Public message As String
+Public name As String
+
+Private Sub Class_Initialize()
+    name = "TypeError"
+End Sub
+Public Sub Init5(Optional ByVal message As Variant)
+    If IsMissing(message) Then message = Empty
+    Me.message = message
+End Sub
+Public Function toString() As String
+    If message = "" Then
+        toString = name
+        Exit Function
+    End If
+    toString = name & ": " & message
+End Function
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+Private shownDepth As Long
+
+' Whether a value is an object of one of the classes named (instanceof a class others extend).
+Public Function IsInstance(ByVal value As Variant, ParamArray classes() As Variant) As Boolean
+    Dim i As Long
+    For i = LBound(classes) To UBound(classes)
+        If TypeName(value) = classes(i) Then IsInstance = True
+    Next
+End Function
+
+' Stores a value of any kind: with Set when it is an object.
+Public Sub LetAny(ByRef target As Variant, ByVal value As Variant)
+    If IsObject(value) Then
+        Set target = value
+    Else
+        target = value
+    End If
+End Sub
+
+' A Scripting.Dictionary holding the key and value pairs given ({ a: 1, b: 2 }, new Map(...)).
+Public Function NewObject(ParamArray pairs() As Variant) As Object
+    Dim d As Object, i As Long
+    Set d = CreateObject("Scripting.Dictionary")
+    For i = LBound(pairs) To UBound(pairs) - 1 Step 2
+        If IsObject(pairs(i + 1)) Then
+            Set d(pairs(i)) = pairs(i + 1)
+        Else
+            d(pairs(i)) = pairs(i + 1)
+        End If
+    Next
+    Set NewObject = d
+End Function
+
+' A value as text, as TypeScript writes it: true and false, undefined and null, an array's items
+' joined by commas, [object Object] for an object.
+Public Function ToText(ByVal value As Variant) As String
+    Dim i As Long
+    If IsObject(value) Then
+        If value Is Nothing Then ToText = "null" Else ToText = "[object Object]"
+    ElseIf IsArray(value) Then
+        For i = LBound(value) To UBound(value)
+            If i > LBound(value) Then ToText = ToText & ","
+            If IsObject(value(i)) Then
+                If Not value(i) Is Nothing Then ToText = ToText & ObjectText(value(i))
+            ElseIf Not IsEmpty(value(i)) And Not IsNull(value(i)) Then
+                ToText = ToText & ObjectText(value(i))
+            End If
+        Next
+    ElseIf IsEmpty(value) Then
+        ToText = "undefined"
+    ElseIf IsNull(value) Then
+        ToText = "null"
+    ElseIf VarType(value) = vbBoolean Then
+        If value Then ToText = "true" Else ToText = "false"
+    Else
+        ToText = CStr(value)
+    End If
+End Function
+
+' Whether a value is a function value.
+Public Function IsFunction(ByVal value As Variant) As Boolean
+End Function
+
+' What console.log prints of a value: a text as it is, an array or an object with its parts.
+Public Function ShowText(ByVal value As Variant, Optional ByVal kind As String) As String
+    shownDepth = 0
+    If IsObject(value) Then
+        ShowText = ShowValue(value, 0, 0, kind)
+    ElseIf VarType(value) = vbString Then
+        ShowText = value
+    Else
+        ShowText = ShowValue(value, 0, 0, kind)
+    End If
+End Function
+
+' A value inside what console.log prints. Below the third level only the kind of an object is said.
+Private Function ShowValue(ByVal value As Variant, ByVal depth As Long, ByVal indent As Long, Optional ByVal kind As String) As String
+    Dim parts() As String, label As String, opening As String, closing As String, brk As String
+    Dim fields As Object, key As Variant, size As Long, n As Long, i As Long, total As Long, isNumbers As Boolean
+    If IsObject(value) Then
+        If value Is Nothing Then
+            ShowValue = "null"
+            Exit Function
+        ElseIf IsFunction(value) Then
+            ShowValue = "[Function (anonymous)]"
+            Exit Function
+        End If
+        opening = "{"
+        closing = "}"
+        If TypeName(value) = "Dictionary" Then
+            Set fields = value
+            label = IIf(kind = "", "Object", kind)
+            If kind <> "" Then opening = kind & "(" & fields.Count & ") {"
+        Else
+            Set fields = ShowFields(value, label)
+            If fields Is Nothing Then
+                If label = "Error" Then ShowValue = value.toString() Else ShowValue = ToText(value)
+                If label = "Error" And depth > 0 Then ShowValue = "[" & ShowValue & "]"
+                Exit Function
+            End If
+            If label <> "Object" Then opening = label & " {"
+        End If
+        size = fields.Count
+    ElseIf IsArray(value) Then
+        label = "Array"
+        opening = "["
+        closing = "]"
+        size = ArrayLength(value)
+    Else
+        Select Case VarType(value)
+            Case vbString: ShowValue = ShowQuoted(value, indent)
+            Case vbDate: ShowValue = IsoText(value)
+            Case vbDecimal: ShowValue = CStr(value) & "n"
+            Case Else: ShowValue = ToText(value)
+        End Select
+        Exit Function
+    End If
+    If size = 0 Then
+        ShowValue = opening & closing
+        Exit Function
+    ElseIf depth > 2 Then
+        ShowValue = "[" & label & "]"
+        Exit Function
+    End If
+    shownDepth = depth
+    n = size
+    If n > 100 And (label = "Array" Or kind <> "") Then n = 101
+    ReDim parts(1 To n)
+    If label = "Array" Then
+        isNumbers = True
+        For i = 1 To size
+            If i <= 100 Then parts(i) = ShowValue(value(LBound(value) + i - 1), depth + 1, indent + 2)
+            If isNumbers Then isNumbers = IsShownNumber(value(LBound(value) + i - 1))
+        Next
+    Else
+        i = 0
+        For Each key In fields.Keys
+            i = i + 1
+            If i > 100 And kind <> "" Then Exit For
+            If kind = "Set" Then
+                parts(i) = ShowValue(key, depth + 1, indent + 2)
+            ElseIf kind = "Map" Then
+                parts(i) = ShowValue(key, depth + 1, indent + 2) & " => "
+                parts(i) = parts(i) & ShowValue(fields(key), depth + 1, indent + 2)
+            Else
+                If key Like "*[!A-Za-z0-9_]*" Or key Like "[0-9]*" Or key = "" Then parts(i) = ShowQuoted(key, 0) Else parts(i) = key
+                parts(i) = parts(i) & ": " & ShowValue(fields(key), depth + 1, indent + 2)
+            End If
+        Next
+    End If
+    If n = 101 And size > 100 And (label = "Array" Or kind <> "") Then parts(101) = "... " & size - 100 & " more item" & IIf(size > 101, "s", "")
+    If label = "Array" And n > 6 Then ShowColumns parts, IIf(size > 100, 100, n), indent, isNumbers
+    If shownDepth - depth < 3 And UBound(parts) = n Then
+        ShowValue = Join(parts, ", ")
+        total = Len(ShowValue) + indent + Len(opening) + 12
+        If total <= 80 And InStr(ShowValue, vbLf) = 0 Then
+            ShowValue = opening & " " & ShowValue & " " & closing
+            Exit Function
+        End If
+    End If
+    brk = vbLf & Space$(indent)
+    ShowValue = opening & brk & "  " & Join(parts, "," & brk & "  ") & brk & closing
+End Function
+
+' Whether console.log puts an item to the right of its column.
+Private Function IsShownNumber(ByVal value As Variant) As Boolean
+    If IsObject(value) Or IsArray(value) Then Exit Function
+    Select Case VarType(value)
+        Case vbByte, vbInteger, vbLong, vbSingle, vbDouble, vbCurrency, vbDecimal: IsShownNumber = True
+    End Select
+End Function
+
+' Puts more than six items of an array in columns, a row in each part, where they are short enough.
+Private Sub ShowColumns(ByRef parts() As String, ByVal n As Long, ByVal indent As Long, ByVal isNumbers As Boolean)
+    Dim rows() As String, widths(0 To 14) As Long, total As Long, longest As Long, wide As Double
+    Dim columns As Long, i As Long, column As Long, r As Long, part As String
+    For i = 1 To n
+        total = total + Len(parts(i)) + 2
+        If Len(parts(i)) > longest Then longest = Len(parts(i))
+    Next
+    If (longest + 2) * 3 + indent >= 80 Then Exit Sub
+    If total / (longest + 2) <= 5 And longest > 6 Then Exit Sub
+    wide = longest - 1 - Sqr(longest + 2 - total / UBound(parts))
+    If wide < 1 Then wide = 1
+    columns = Int(Sqr(2.5 * wide * n) / wide + 0.5)
+    If columns > Int((80 - indent) / (longest + 2)) Then columns = Int((80 - indent) / (longest + 2))
+    If columns > 12 Then columns = 12
+    If columns <= 1 Then Exit Sub
+    For i = 1 To n
+        column = (i - 1) Mod columns
+        If Len(parts(i)) > widths(column) Then widths(column) = Len(parts(i))
+    Next
+    ReDim rows(1 To (n + columns - 1) \ columns + UBound(parts) - n)
+    For i = 1 To n
+        column = (i - 1) Mod columns
+        r = (i - 1) \ columns + 1
+        part = parts(i)
+        If isNumbers Then part = Space$(widths(column) - Len(part)) & part
+        If column < columns - 1 And i < n Then
+            part = part & ", "
+            If Not isNumbers Then part = part & Space$(widths(column) + 2 - Len(part))
+        End If
+        rows(r) = rows(r) & part
+    Next
+    If UBound(parts) > n Then rows(UBound(rows)) = parts(UBound(parts))
+    parts = rows
+End Sub
+
+' A text inside what console.log prints: 'a', or "it's". A long one of several lines has a line each.
+' (After vbNullChar it is no text of the program: [Function: f].)
+Private Function ShowQuoted(ByVal value As String, ByVal indent As Long) As String
+    Dim q As String, c As String, i As Long, code As Long, lines As Variant
+    If Left$(value, 1) = vbNullChar Then
+        ShowQuoted = Mid$(value, 2)
+        Exit Function
+    End If
+    If Len(value) > 16 And Len(value) > 76 - indent And InStr(value, vbLf) > 0 Then
+        lines = Split(value, vbLf)
+        For i = 0 To UBound(lines)
+            If i < UBound(lines) Then
+                ShowQuoted = ShowQuoted & ShowQuoted(lines(i) & vbLf, -1000000)
+                If i < UBound(lines) - 1 Or lines(UBound(lines)) <> "" Then ShowQuoted = ShowQuoted & " +" & vbLf & Space$(indent + 2)
+            ElseIf lines(i) <> "" Then
+                ShowQuoted = ShowQuoted & ShowQuoted(lines(i), -1000000)
+            End If
+        Next
+        Exit Function
+    End If
+    q = "'"
+    If InStr(value, "'") > 0 Then
+        If InStr(value, """") = 0 Then
+            q = """"
+        ElseIf InStr(value, "`") = 0 And InStr(value, "${") = 0 Then
+            q = "`"
+        End If
+    End If
+    For i = 1 To Len(value)
+        c = Mid$(value, i, 1)
+        code = AscW(c)
+        If c = "\" Or (c = "'" And q = "'") Then
+            c = "\" & c
+        ElseIf code >= 0 And code < 32 Or code = 127 Then
+            Select Case code
+                Case 8 To 13: c = "\" & Mid$("btnvfr", code - 7, 1)
+                Case Else: c = "\x" & Right$("0" & Hex$(code), 2)
+            End Select
+        End If
+        ShowQuoted = ShowQuoted & c
+    Next
+    ShowQuoted = q & ShowQuoted & q
+End Function
+
+' The fields of an object of a class of the program, or Nothing for another object.
+Private Function ShowFields(ByVal value As Object, ByRef label As String) As Object
+    label = TypeName(value)
+    Select Case label
+        Case "Box"
+            Set ShowFields = NewObject("items", value.items)
+        Case "IteratorStep"
+            label = "Object"
+            Set ShowFields = NewObject("value", value.value, "done", value.done)
+        Case "StopClass", "TsError", "TsRangeError", "TsTypeError"
+            label = "Error"
+        Case "SafeSteps", "GridSteps", "BoxFillSteps"
+            label = "Object [Generator]"
+            Set ShowFields = NewObject()
+    End Select
+End Function
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' Appends items to an array (xs.push(a, b)) and gives back its new length.
+Public Function ArrayPush(ByRef arr As Variant, ParamArray items() As Variant) As Long
+    Dim n As Long, i As Long
+    If Not IsArray(arr) Then arr = Array()
+    n = ArrayLength(arr)
+    For i = LBound(items) To UBound(items)
+        If n = 0 Then
+            ReDim arr(0 To 0)
+        Else
+            ReDim Preserve arr(LBound(arr) To UBound(arr) + 1)
+        End If
+        n = n + 1
+        If IsObject(items(i)) Then
+            Set arr(UBound(arr)) = items(i)
+        Else
+            arr(UBound(arr)) = items(i)
+        End If
+    Next
+    ArrayPush = n
+End Function
+
+' Stores an item (xs[i] = value), making the array longer when it has no such item yet.
+Public Sub ArrayPut(ByRef arr As Variant, ByVal index As Long, ByVal value As Variant)
+    If index >= ArrayLength(arr) Then ArrayResize arr, index + 1
+    If IsObject(value) Then Set arr(LBound(arr) + index) = value Else arr(LBound(arr) + index) = value
+End Sub
+
+' Gives an array n items (xs.length = n): the last ones go, or Empty ones are added.
+Public Sub ArrayResize(ByRef arr As Variant, ByVal n As Long)
+    If n = 0 Then
+        arr = Array()
+    ElseIf ArrayLength(arr) = 0 Then
+        ReDim arr(0 To n - 1)
+    Else
+        ReDim Preserve arr(LBound(arr) To LBound(arr) + n - 1)
+    End If
+End Sub
+
+' Raises an error that carries a value (throw value). TakeThrown gives a handler the value.
+Public Sub ThrowValue(ByVal value As Variant, Optional ByVal number As Long = 0)
+    Dim source As String, description As String
+    If number = 0 Then number = vbObjectError + 513
+    source = TypeName(value)
+    description = ErrorText(value)
+    ErrorHeld True, value, number, source, description
+    Err.Raise number, source, description
+End Sub
+
+' Whether the error a handler has comes from ThrowValue; target is then the value thrown.
+Public Function TakeThrown(ByRef target As Variant, ByVal number As Long, ByVal source As String, ByVal description As String) As Boolean
+    TakeThrown = ErrorHeld(False, target, number, source, description)
+End Function
+
+' Keeps the value being thrown, or gives it back (once) for the error that carries it.
+Private Function ErrorHeld(ByVal keep As Boolean, ByRef value As Variant, ByVal number As Long, ByVal source As String, ByVal description As String) As Boolean
+    Static held As Variant, heldNumber As Long, heldSource As String, heldDescription As String
+    If keep Then
+        If IsObject(value) Then Set held = value Else held = value
+        heldNumber = number
+        heldSource = source
+        heldDescription = description
+    Else
+        ' (CallByName gives error 440 for each error of what it calls.)
+        If heldNumber <> 0 And (number = 440 Or (number = heldNumber And source = heldSource And description = heldDescription)) Then
+            If IsObject(held) Then Set value = held Else value = held
+            ErrorHeld = True
+        End If
+        held = Empty
+        heldNumber = 0
+    End If
+End Function
+
+' The Description of an error that carries a value: its message, or the value as text.
+Private Function ErrorText(ByVal value As Variant) As String
+    If Not IsObject(value) Then
+        ErrorText = ToText(value)
+        Exit Function
+    End If
+    ErrorText = TypeName(value)
+    On Error Resume Next
+    If ErrorText = "Dictionary" Then
+        If value.Exists("message") Then ErrorText = value("message")
+    Else
+        ErrorText = value.message
+    End If
+End Function
+
+' A value as text, where an object may have a toString of its own.
+Public Function ObjectText(ByVal value As Variant) As String
+    ObjectText = ToText(value)
+    If Not IsObject(value) Then Exit Function
+    If value Is Nothing Then Exit Function
+    If TypeName(value) = "Dictionary" Then Exit Function
+    On Error Resume Next
+    ObjectText = value.toString()
+End Function
+
+' The milliseconds from 1970 to a date (d.getTime()); Null for an invalid one.
+Public Function DateMs(ByVal value As Date) As Variant
+    Dim days As Double
+    days = CDbl(value)
+    If days = -657434 Then
+        DateMs = Null
+    Else
+        DateMs = (Fix(days) - 25569) * 86400000# + Round(Abs(days - Fix(days)) * 86400000#)
+    End If
+End Function
+
+' The date a number of milliseconds after 1970 (new Date(ms)). VBA has the years 100 to 9999.
+Public Function DateFromMs(ByVal ms As Variant) As Date
+    Dim days As Double, rest As Double, seconds As Long, part As Double
+    DateFromMs = CDate(-657434)
+    If IsNull(ms) Then Exit Function
+    ms = Fix(CDbl(ms))
+    days = Int(ms / 86400000#)
+    If days < -683002 Or days > 2932896 Then Exit Function
+    rest = ms - days * 86400000#
+    seconds = Int(rest / 1000)
+    part = CDbl(TimeSerial(seconds \ 3600, (seconds \ 60) Mod 60, seconds Mod 60)) + (rest - seconds * 1000#) / 86400000#
+    days = days + 25569
+    If days < 0 Then DateFromMs = CDate(days - part) Else DateFromMs = CDate(days + part)
+End Function
+
+' A date without its milliseconds: Hour, Second and the like round to the nearest second.
+Public Function WholeSecond(ByVal value As Date) As Date
+    WholeSecond = DateFromMs(Int(DateMs(value) / 1000) * 1000)
+End Function
+
+' A date as text for data: 2024-03-05T14:30:00.000Z (d.toISOString()).
+Public Function IsoText(ByVal value As Date) As String
+    Dim ms As Variant
+    ms = DateMs(value)
+    If IsNull(ms) Then Err.Raise 5, , "Invalid time value"
+    value = WholeSecond(value)
+    IsoText = Format$(Year(value), "0000") & "-" & Format$(Month(value), "00") & "-" & Format$(Day(value), "00")
+    IsoText = IsoText & "T" & Format$(Hour(value), "00") & ":" & Format$(Minute(value), "00") & ":" & Format$(Second(value), "00")
+    IsoText = IsoText & "." & Format$(ms - Int(ms / 1000) * 1000, "000") & "Z"
+End Function
+
+' A new GridSteps, made with the arguments of its TypeScript constructor (new GridSteps(...)).
+Public Function NewGridSteps(ByVal a1 As Variant) As GridSteps
+    Set NewGridSteps = New GridSteps
+    NewGridSteps.Init a1
+End Function
+
+' A new StopClass, made with the arguments of its TypeScript constructor (new StopClass(...)).
+Public Function NewStopClass(ByVal a1 As Variant) As StopClass
+    Set NewStopClass = New StopClass
+    NewStopClass.Init2 a1
+End Function
+
+' A new TsRangeError, made with the arguments of its TypeScript constructor (new TsRangeError(...)).
+Public Function NewTsRangeError(Optional ByVal a1 As Variant) As TsRangeError
+    Set NewTsRangeError = New TsRangeError
+    NewTsRangeError.Init3 a1
+End Function
+
+' A new TsError, made with the arguments of its TypeScript constructor (new TsError(...)).
+Public Function NewTsError(Optional ByVal a1 As Variant) As TsError
+    Set NewTsError = New TsError
+    NewTsError.Init4 a1
+End Function
+
+' A new TsTypeError, made with the arguments of its TypeScript constructor (new TsTypeError(...)).
+Public Function NewTsTypeError(Optional ByVal a1 As Variant) As TsTypeError
+    Set NewTsTypeError = New TsTypeError
+    NewTsTypeError.Init5 a1
+End Function
+
+' A new BoxFillSteps, made with the arguments of its TypeScript constructor (new BoxFillSteps(...)).
+Public Function NewBoxFillSteps(ByVal a1 As Variant) As BoxFillSteps
+    Set NewBoxFillSteps = New BoxFillSteps
+    NewBoxFillSteps.Init6 a1
+End Function
+
+' A new IteratorStep, made with the arguments of its TypeScript constructor (new IteratorStep(...)).
+Public Function NewIteratorStep(ByVal a1 As Variant, Optional ByVal a2 As Variant) As IteratorStep
+    Set NewIteratorStep = New IteratorStep
+    NewIteratorStep.Init7 a1, a2
+End Function

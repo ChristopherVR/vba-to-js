@@ -905,7 +905,6 @@ Private inner As Variant
 Private result As Variant
 Private more As Variant
 Private thrown As Variant
-Private kept As Variant
 Private errorMessage2 As String
 Private k As Double
 Private items As Variant
@@ -940,7 +939,6 @@ Public Function moveNext() As Boolean
                 If TsSupport.IsTruthy(more) Then
                     thrown = Empty
                     handler = 3
-                    TsSupport.LetAny kept, inner
                     TsSupport.LetAny current, inner.current
                     sent = Empty
                     state = 4
@@ -971,7 +969,7 @@ Public Function moveNext() As Boolean
                     failing = False
                     Err.Raise vbObjectError + 513, , failure
                 End If
-                If IsObject(sent) Then Set kept.sent = sent Else kept.sent = sent
+                If IsObject(sent) Then Set inner.sent = sent Else inner.sent = sent
                 handler = 0
                 at = 2
             Case 5

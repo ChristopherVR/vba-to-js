@@ -30,6 +30,9 @@ export class Project {
 		readonly names: NameAllocator,
 	) {}
 
+	/** Whether an async function of the program is written as a generator. */
+	drivesSteps = false;
+
 	classes(): ClassPlace[] {
 		return this.files.flatMap((file) =>
 			file.program.body.flatMap((s) => {

@@ -90,7 +90,8 @@ const TEXTS: Readonly<Record<'listOf' | 'firstOf', string>> = {
 };
 
 /** The class that steps through an array. */
-function listSteps({ needs }: Model): string {
+function listSteps(model: Model): string {
+	const { needs } = model;
 	const need = (need: Parameters<typeof needs.has>[0], text: string): string =>
 		needs.has(need) ? text : '';
 	const finishes = needs.has('finish') || needs.has('takeReturn') || needs.has('fail');
@@ -107,12 +108,13 @@ function listSteps({ needs }: Model): string {
 			return true;
 		}
 		${finishes ? '$finish(): boolean { this.position = this.list.length; this.$current = undefined; return false; }' : ''}
-		${optionalMembers(needs, true)}
+		${optionalMembers(model, true)}
 	}`;
 }
 
 /** `next()`, `return()` and `throw()` as TypeScript gives them, over the members a loop uses. */
-export function optionalMembers(needs: Model['needs'], fails = false): string {
+export function optionalMembers({ needs, keepsErrors }: Model, fails = false): string {
+	const [type, error] = keepsErrors ? ['any', 'message'] : ['string', 'new Error(message)'];
 	const parts: string[] = [];
 	if (needs.has('takeNext'))
 		parts.push(
@@ -128,10 +130,10 @@ export function optionalMembers(needs: Model['needs'], fails = false): string {
 		);
 	if (needs.has('takeThrow'))
 		parts.push(
-			`$takeThrow(message: string): $step { const more = this.$fail(message); return new $step(!more, this.$current); }`,
+			`$takeThrow(message: ${type}): $step { const more = this.$fail(message); return new $step(!more, this.$current); }`,
 		);
 	if (needs.has('fail') && fails)
-		parts.push(`$fail(message: string): boolean { this.$finish(); throw new Error(message); }`);
+		parts.push(`$fail(message: ${type}): boolean { this.$finish(); throw ${error}; }`);
 	return parts.join('\n');
 }
 

@@ -221,7 +221,7 @@ export class Machine extends Yields {
 		let last: Region | null = null;
 		let saved = '';
 		if (s.finalizer) {
-			saved = this.site.field('pending', 'string');
+			saved = this.site.field('pending', this.site.keepsErrors ? 'any' : 'string');
 			last = {
 				error: this.block(),
 				parent: outer,
@@ -244,7 +244,11 @@ export class Machine extends Yields {
 			caught.entry = true;
 			this.at = caught;
 			const { param } = s.handler;
-			if (param) {
+			if (param && this.site.keepsErrors) {
+				this.site.hoist(patternNames(param));
+				const error = member(self(), this.site.fields.failure);
+				this.emit(run(store(param as B.LVal, error)));
+			} else if (param) {
 				const field = this.site.field(
 					param.type === 'Identifier' ? `${param.name}Message` : 'message',
 					'string',
@@ -265,7 +269,9 @@ export class Machine extends Yields {
 			const again = this.block();
 			again.end = {
 				is: 'throw',
-				value: expression('new Error(this.$saved)', { saved }),
+				value: expression(this.site.keepsErrors ? 'this.$saved' : 'new Error(this.$saved)', {
+					saved,
+				}),
 			};
 			last.error.entry = true;
 			this.at = last.error;

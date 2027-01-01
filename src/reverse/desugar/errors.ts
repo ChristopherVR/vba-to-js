@@ -27,8 +27,10 @@ const reads = (project: Project, name: string): boolean =>
 			find(
 				program,
 				(n): n is B.Node =>
-					(n.type === 'MemberExpression' || n.type === 'OptionalMemberExpression') &&
-					isNamed(n.property, name),
+					((n.type === 'MemberExpression' || n.type === 'OptionalMemberExpression') &&
+						isNamed(n.property, name)) ||
+					// (`const { cause } = e`, and `new Error(text, { cause: e })`, which gives it.)
+					(n.type === 'ObjectProperty' && isNamed(n.key, name)),
 			).length > 0,
 	);
 

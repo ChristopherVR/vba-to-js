@@ -82,6 +82,11 @@ export class Model {
 	readonly held = new Set<string>();
 	/** The variables whose list is stepped through (`const it = names.values()`). */
 	readonly wrapped = new Set<B.Node>();
+	/**
+	 * Whether a generator keeps an error as it was thrown. Its message is enough in a program where
+	 * all errors are plain ones.
+	 */
+	readonly keepsErrors: boolean;
 	private readonly byNode = new Map<B.Node, Source>();
 	private readonly items = new Map<B.Node, B.TSType>();
 	private readonly byClass = new Map<string, Source>();
@@ -90,6 +95,13 @@ export class Model {
 	private places: ClassPlace[] | null = null;
 
 	constructor(readonly project: Project) {
+		this.keepsErrors =
+			project.drivesSteps ||
+			project.files.some(({ program }) =>
+				find(program, (n): n is B.Identifier => n.type === 'Identifier').some((n) =>
+					/^\w+Error$/.test(n.name),
+				),
+			);
 		const name = (base: string): string => project.names.fresh(base);
 		this.names = {
 			...{ moveNext: name('moveNext'), current: name('current'), takeNext: name('takeNext') },

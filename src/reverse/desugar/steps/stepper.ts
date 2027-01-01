@@ -6,7 +6,7 @@ import { NameAllocator } from '../../names-alloc';
 import type { HandFile } from '../files';
 import { find, giveBack, id, member, run, self, store, typed } from '../rewrite';
 import { patternNames, type Binding } from './bindings';
-import { capturesOf, changes } from './captures';
+import { capturesOf, changes, mayBeList } from './captures';
 import { code, expression } from './code';
 import type { Consumers } from './consumers';
 import { usesThis } from './decide';
@@ -190,6 +190,8 @@ export class Stepper {
 				);
 			},
 			refuse: (at, message) => this.refuse(at, message),
+			keepsErrors: model.keepsErrors,
+			mayBeList: (e) => lists.has(e) || mayBeList(model.types.of(file, e)),
 		};
 		const machine = new Machine(site);
 		machine.start.body.push(...first);
@@ -209,7 +211,9 @@ export class Stepper {
 			`public $current: ${plain ? 'any' : '$item'};`,
 			needs.has('sent') ? 'public $sent: any;' : '',
 			'private $state: number = 0;',
-			machine.guarded ? "private $handler: number = 0; private $failure: string = '';" : '',
+			machine.guarded
+				? `private $handler: number = 0; private $failure: ${model.keepsErrors ? 'any' : "string = ''"};`
+				: '',
 			closers.length ? 'private $closing: boolean = false;' : '',
 			catchers.length ? 'private $failing: boolean = false;' : '',
 			needs.has('result') ? 'public $returned: any;' : '',
@@ -230,13 +234,13 @@ export class Stepper {
 			);
 		if (needs.has('fail'))
 			text.push(
-				`$fail(message: string): boolean {
+				`$fail(message: ${model.keepsErrors ? 'any' : 'string'}): boolean {
 					${stopped(catchers, 'this.$failure = message; this.$failing = true; return this.$moveNext();')}
 					this.$state = -1;
-					throw new Error(message);
+					throw ${model.keepsErrors ? 'message' : 'new Error(message)'};
 				}`,
 			);
-		text.push(optionalMembers(needs).replaceAll('this.returned', 'this.$returned'));
+		text.push(optionalMembers(model).replaceAll('this.returned', 'this.$returned'));
 		const [cls] = code(`class $className { ${text.join('\n')} }`, {
 			...{ ...names, ...fields, className: source.className, item, body },
 		}) as [B.ClassDeclaration];
@@ -302,7 +306,7 @@ export class Stepper {
 				while (true) {
 					try { $cases } catch (error) {
 						if (this.$handler === 0) throw error;
-						this.$failure = (error as Error).message;
+						this.$failure = ${this.model.keepsErrors ? 'error' : '(error as Error).message'};
 						$at = this.$handler;
 					}
 				}`,

@@ -32,6 +32,10 @@ export interface MachineSite {
 	fixed(e: B.Expression): boolean;
 	/** Whether reading an expression again gives the array it gave first, as it is by then. */
 	live(e: B.Expression): boolean;
+	/** Whether an expression can give an array, which VBA would copy into another variable. */
+	mayBeList(e: B.Expression): boolean;
+	/** Whether an error is kept as it was thrown, not as its message. */
+	readonly keepsErrors: boolean;
 	refuse(at: B.Node, message: string): void;
 }
 

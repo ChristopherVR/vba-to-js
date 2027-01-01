@@ -105,8 +105,8 @@ function protocol(model: Model, file: HandFile, cls: B.ClassDeclaration): void {
 				}
 				${need('finish', `$finish(): boolean { ${closes ? 'if (!this.finished) { this.finished = true; this.$takeReturn(); }' : ''} return false; }`)}
 				${closes ? '' : need('takeReturn', '$takeReturn(value?: any): $Step { this.$finish(); return new $Step(true, value); }')}
-				${throws ? '' : need('fail', '$fail(message: string): boolean { throw new Error(message); }')}
-				${throws ? '' : need('takeThrow', '$takeThrow(message: string): $Step { this.$fail(message); return new $Step(true); }')}
+				${throws ? '' : need('fail', `$fail(message: ${model.keepsErrors ? 'any' : 'string'}): boolean { throw ${model.keepsErrors ? 'message' : 'new Error(message)'}; }`)}
+				${throws ? '' : need('takeThrow', '$takeThrow(message: any): $Step { this.$fail(message); return new $Step(true); }')}
 			}`,
 			{ ...names, Step: names.step },
 		) as [B.ClassDeclaration];

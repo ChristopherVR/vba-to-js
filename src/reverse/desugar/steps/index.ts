@@ -16,6 +16,7 @@ import { Model, type GeneratorNode, type Source } from './model';
 import { shareLists } from './shared-lists';
 import { Stepper } from './stepper';
 import { iteratorTypes, nameSymbols } from './symbols';
+import { membersUsed, showMembers } from './visible';
 
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -117,28 +118,8 @@ function open(model: Model, s: Source): void {
 	if (find(f.body, (n): n is B.PrivateName => n.type === 'PrivateName').length)
 		privateNames(model.project, place);
 	superCalls(model, owner, f);
-	const used = new Set(
-		find(f.body, (n): n is B.MemberExpression => n.type === 'MemberExpression').flatMap((n) =>
-			!n.computed && n.property.type === 'Identifier' ? [n.property.name] : [],
-		),
-	);
-	for (const { node } of model.classes)
-		for (const m of node.body.body) {
-			if (used.has(keyName(m) ?? '')) show(m);
-			if (m.type !== 'ClassMethod' || m.kind !== 'constructor') continue;
-			for (const p of m.params) {
-				if (p.type !== 'TSParameterProperty') continue;
-				const own = p.parameter.type === 'AssignmentPattern' ? p.parameter.left : p.parameter;
-				if (own.type === 'Identifier' && used.has(own.name)) show(p);
-			}
-		}
+	showMembers(model.classes, membersUsed(f.body));
 }
-
-const show = (m: B.Node): void => {
-	const it = m as { accessibility?: string | null };
-	if (it.accessibility === 'private' || it.accessibility === 'protected')
-		it.accessibility = 'public';
-};
 
 /** `super.walk()` in a generator is a call of a method of the class that makes it. */
 function superCalls(model: Model, owner: B.ClassDeclaration, f: B.ClassMethod): void {

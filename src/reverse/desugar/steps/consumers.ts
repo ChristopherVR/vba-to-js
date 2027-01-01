@@ -244,7 +244,9 @@ export class Consumers {
 		}
 		needs.add('fail');
 		needs.add('takeThrow');
-		return call(member(object, names.takeThrow), [messageOf(first)]);
+		return call(member(object, names.takeThrow), [
+			this.model.keepsErrors ? (first ?? id('undefined')) : messageOf(first),
+		]);
 	}
 
 	private delegate(file: HandFile, n: B.YieldExpression, kind: Kind): void {
