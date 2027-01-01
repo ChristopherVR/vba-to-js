@@ -19,10 +19,6 @@ import { boundsText, isDefault } from './variables';
 /** Assignment-like helpers whose result is stored back into their first argument. */
 const STRING_STATEMENTS = new Set(['MidSet', 'MidBSet', 'LSet', 'RSet']);
 
-/** Whether a store may be past the end of its array (loose-items.ts). */
-export const isGrowing = (e: B.Node): e is B.MemberExpression =>
-	e.type === 'MemberExpression' && (e as Made).grows === true;
-
 export class SimpleWriter {
 	constructor(private readonly st: StatementWriter) {}
 
@@ -78,7 +74,7 @@ export class SimpleWriter {
 		const substituted = this.x.sub.assignment(e);
 		if (substituted !== null) return substituted;
 		const value = this.unchecked(e.right);
-		if (e.operator === '=' && isGrowing(target)) return this.put(target, value);
+		if (e.operator === '=' && this.isGrowing(target)) return this.put(target, value);
 		const lhs = this.x.text(target);
 		if (e.operator !== '=') {
 			const op = e.operator.slice(0, -1);
@@ -125,8 +121,16 @@ export class SimpleWriter {
 		return `${set ? 'Set ' : ''}${lhs} = ${this.x.text(value)}`;
 	}
 
+	/** Whether a store may be past the end of its array (loose-items.ts). */
+	isGrowing(e: B.Node): e is B.MemberExpression {
+		if (e.type !== 'MemberExpression' || !(e as Made).grows) return false;
+		return !this.x.kindOf(e.object)?.dict;
+	}
+
 	/** `xs[i] = value` of an item the array may not have yet. */
 	put(target: B.MemberExpression, value: B.Expression): string {
+		const open = this.x.sub.unknown.put(target, value);
+		if (open) return open;
 		const parts = [target.object, target.property as B.Expression, value].map((p) =>
 			this.x.text(p),
 		);

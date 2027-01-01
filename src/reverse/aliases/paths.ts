@@ -1,7 +1,7 @@
 // The holders of arrays as expressions of the program: which key a member access names, and the
 // statement that stores an array where a copy of it is out of date (`o.list = xs`).
 import type * as B from '@babel/types';
-import { copyOf, id, member, run, store, type Made } from '../desugar/rewrite';
+import { copyOf, find, id, member, run, store, type Made } from '../desugar/rewrite';
 import {
 	binaryExpression,
 	callExpression,
@@ -152,10 +152,18 @@ export class Paths {
 		return text(a) === text(b);
 	}
 
+	/** Whether a variable is one of the function that is followed, or of one in it or around it. */
+	private isSeen({ fn }: Binding): boolean {
+		const { root } = this;
+		const isIn = (outer: B.Node, inner: B.Node): boolean =>
+			outer === inner || find(outer, (n): n is B.Node => n === inner).length > 0;
+		return !fn || fn === root || isIn(root, fn) || isIn(fn, root);
+	}
+
 	/** A variable by its name, where no other of that name hides it. */
 	private variable(cell: string, s: Heap<unknown>): B.Expression | null {
 		const b = this.model.bindingOf(cell);
-		if (!b) return null;
+		if (!b || !this.isSeen(b)) return null;
 		for (const other of s.cells.keys())
 			if (other !== cell && this.model.bindingOf(other)?.name === b.name) return null;
 		return id(b.name);

@@ -11,9 +11,10 @@ import { placeOf } from '../desugar/shared-lists';
 import { spanOf } from '../source';
 import { StaticTypes } from '../static-types';
 import { changeInPlace, count, insertAfter } from './edits';
-import type { Change, Site } from './events';
+import { plain, type Change, type Site } from './events';
+import type { Binding } from '../desugar/steps/bindings';
 import { Flow } from './flow';
-import { isReplaced, Model } from './model';
+import { CHANGING, isReplaced, Model } from './model';
 import { Paths } from './paths';
 import { isQuiet } from './quiet';
 import { toldApart } from './told-apart';
@@ -34,6 +35,34 @@ function siteOf(programs: readonly B.Program[], s: B.Node): Site | null {
 		}
 	return null;
 }
+
+/** Whether a function in `fn` changes the array that a parameter is. */
+const changesInside = (fn: B.Function, b: Binding, model: Model): boolean => {
+	const isOf = (at: B.Node): boolean => {
+		const e = plain(at);
+		if (e.type === 'MemberExpression') return isOf(e.object);
+		return e.type === 'Identifier' && model.binding(e) === b;
+	};
+	return find(fn.body, isFunction).some(
+		(inner) =>
+			find(inner.body, (n): n is B.Node => {
+				if (n.type === 'AssignmentExpression') return isPartOf(n.left, isOf);
+				if (n.type === 'UpdateExpression') return isPartOf(n.argument, isOf);
+				if (n.type !== 'CallExpression') return false;
+				const { callee } = n;
+				if (n.arguments.some((a) => a.type === 'Identifier' && isOf(a))) return true;
+				return (
+					callee.type === 'MemberExpression' &&
+					callee.property.type === 'Identifier' &&
+					CHANGING.has(callee.property.name) &&
+					isOf(callee.object)
+				);
+			}).length > 0,
+	);
+};
+
+const isPartOf = (e: B.Node, isOf: (e: B.Node) => boolean): boolean =>
+	plain(e).type === 'MemberExpression' && isOf(e);
 
 export class SharedArrays {
 	private readonly tried = new Map<B.Node, Set<string>>();
@@ -93,7 +122,8 @@ export class SharedArrays {
 
 	/**
 	 * `function f(xs) { xs = [...xs, 1]; }`: VBA would give the caller the new array too, so the
-	 * function changes a variable of its own.
+	 * function changes a variable of its own. So does one whose inner functions change the array: they
+	 * have it in an object that they share, and the parameter gets it back from there.
 	 */
 	private keepGiven(program: B.Program): boolean {
 		const model = this.model();
@@ -104,7 +134,8 @@ export class SharedArrays {
 			if (body.type !== 'BlockStatement') continue;
 			fn.params.forEach((p, i) => {
 				const b = p.type === 'Identifier' && paths.isList(p, null) ? model.binding(p) : undefined;
-				if (!b || !isReplaced(b)) return;
+				const isInner = b && model.isCaptured(b) && changesInside(fn, b, model);
+				if (!b || !(isReplaced(b) || isInner)) return;
 				const given = this.names.fresh('given');
 				this.given.add(given);
 				const own = p as B.Identifier;

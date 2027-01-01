@@ -40,6 +40,8 @@ export function assignedFields(project: Project): void {
 			...(!always && { optional: true }),
 		} as unknown as B.ClassProperty);
 	};
+	const isOpen = project.files.some((f) => f.untyped);
+	const reading: [Class, string][] = [];
 	// A class above others first, so that they share its fields.
 	for (const c of [...classes].sort((a, b) => above(a).length - above(b).length))
 		for (const m of [...c.body.body].sort((a, b) => Number(isMade(b)) - Number(isMade(a)))) {
@@ -52,9 +54,13 @@ export function assignedFields(project: Project): void {
 					return false;
 				const name = n.type === 'AssignmentExpression' ? onThis(n.left) : null;
 				if (name) declare(c, name, top.has(n));
+				// (What only `Object.assign(this, data)` gives the object, or nothing at all.)
+				const read = (isOpen || above(c).some(isFilled)) && isWhole(c) ? onThis(n) : null;
+				if (read && !OF_OBJECTS.test(read)) reading.push([c, read]);
 				return undefined;
 			});
 		}
+	for (const [c, name] of reading) if (!classes.some((k) => has(k, name))) declare(c, name, false);
 	for (const c of classes) holders(c, byName);
 	if (!classes.length) return;
 	const outside: B.MemberExpression[] = [];
@@ -84,9 +90,23 @@ export function assignedFields(project: Project): void {
 			if (object.type !== 'Identifier' || OF_OBJECTS.test(name)) return undefined;
 			const c = classOf(object);
 			// (Where no class has it: a test may have told that the object is of another one.)
-			return c && !classes.some((k) => has(k, name)) ? id('undefined') : undefined;
+			if (!c || classes.some((k) => has(k, name))) return undefined;
+			if (!above(c).some(isFilled)) return id('undefined');
+			declare(c, name, false);
+			return undefined;
 		});
 }
+
+/** Whether `Object.assign(this, data)` gives the objects fields that only the data names. */
+const isFilled = (c: Class): boolean =>
+	find(c, (n): n is B.CallExpression => n.type === 'CallExpression').some(
+		({ callee: f, arguments: [to] }) =>
+			f.type === 'MemberExpression' &&
+			f.object.type === 'Identifier' &&
+			f.object.name === 'Object' &&
+			keyName({ key: f.property } as B.Node) === 'assign' &&
+			to?.type === 'ThisExpression',
+	);
 
 /** `Box` of `new Box(...)`. */
 const ofClass = (v: B.Node): string | null =>

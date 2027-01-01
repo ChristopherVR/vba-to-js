@@ -63,6 +63,9 @@ export abstract class PlaceReader {
 		if (!this.model.isCaptured(b)) this.s.drop(this.model.cell(b));
 	}
 
+	/** The arrays and objects that were made since a choice began. */
+	protected made = new Set<string>();
+
 	/** A value nothing was known of before. */
 	protected fresh(node: string, kind: Kind | null): Value {
 		if (kind === null) return NOTHING;
@@ -277,6 +280,7 @@ export abstract class PlaceReader {
 	protected make(e: B.Node, kind: Kind, part = ''): string {
 		const node = `n${this.idOf(e)}${this.frames.map((f) => f.at).join('')}${part}`;
 		this.s.age(node);
+		this.made.add(node);
 		this.kinds.set(node, kind);
 		this.kinds.set(`${node}'`, kind);
 		this.s.fields(node);

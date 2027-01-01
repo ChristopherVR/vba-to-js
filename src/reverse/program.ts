@@ -27,7 +27,10 @@ import type {
 import { ownTypeNames } from './desugar/own-type-names';
 import { commonModules } from './desugar/common-modules';
 import { constructorFunctions } from './desugar/constructor-functions';
+import { namedFunctions } from './desugar/named-functions';
+import { objectPrototypes } from './desugar/object-prototypes';
 import { desugar, moduleName, type HandFile, type RegexpForms } from './desugar';
+import { isUntyped } from './desugar/files';
 import { dropExactMembers } from './exact';
 import type { Unshown } from './desugar/shared-lists';
 import { openLists } from './desugar/shared-lists/open';
@@ -185,8 +188,11 @@ function written(
 	for (const f of files) used.add(moduleName(f.fileName).toLowerCase());
 	const names = new NameAllocator(used);
 	const byHand = handWritten(files, bags, resolved.helpersModule);
+	for (const f of byHand) f.untyped = isUntyped(f);
 	commonModules(byHand, names);
+	namedFunctions(byHand, names);
 	constructorFunctions(byHand);
+	objectPrototypes(byHand, names);
 	plainSources(byHand);
 	namespaceNames(byHand, names);
 	ownTypeNames(byHand, names);
@@ -206,6 +212,7 @@ function written(
 	new LooseItems(
 		program,
 		byHand.map((f) => f.program),
+		new Set(byHand.filter((f) => f.untyped).map((f) => f.program)),
 	).run();
 	for (const m of program.files) names.reserve(m.name);
 	const generated = new GeneratedModules(names, resolved);

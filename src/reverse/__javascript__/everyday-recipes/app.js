@@ -1,0 +1,28 @@
+var part1 = require('./part1');
+var part2 = require('./part2');
+var part3 = require('./part3');
+var part4 = require('./part4');
+var part5 = require('./part5');
+var part6 = require('./part6');
+var part7 = require('./part7');
+var part8 = require('./part8');
+var part9 = require('./part9');
+var part10 = require('./part10');
+var part11 = require('./part11');
+var part12 = require('./part12');
+var part13 = require('./part13');
+exports.main = function () {
+	part1.show();
+	part2.show();
+	part3.show();
+	part4.show();
+	part5.show();
+	part6.show();
+	part7.show();
+	part8.show();
+	part9.show();
+	part10.show();
+	part11.show();
+	part12.show();
+	part13.show();
+};

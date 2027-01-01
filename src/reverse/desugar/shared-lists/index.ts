@@ -16,6 +16,14 @@ import { Places } from './places';
 import { FIELD } from './field';
 import { ListTypes } from './types';
 
+/** `typeof x`, `Array.isArray(x)`: what it is given may be something else. */
+const isAsked = (n: B.Node): boolean =>
+	(n.type === 'UnaryExpression' && n.operator === 'typeof') ||
+	(n.type === 'CallExpression' &&
+		n.callee.type === 'MemberExpression' &&
+		n.callee.property.type === 'Identifier' &&
+		n.callee.property.name === 'isArray');
+
 /** The changes that nothing else shows, by where they are; `all` for every array that changes. */
 export type Unshown = ReadonlySet<string> | 'all';
 
@@ -117,6 +125,8 @@ export function sharedLists(project: Project, unshown: Unshown | null): string |
 		(alias) => project.aliasNamed(alias),
 		(type) => own.has(type) || HOLDERS.test(type),
 	);
+	/** Plain JavaScript, where nothing else says what a parameter gets. */
+	const isOpen = project.files.some((f) => f.untyped);
 	const programs = project.files.map((f) => f.program);
 	for (const p of programs) for (const n of find(p, (_): _ is B.Node => true)) annotate(n);
 	const made = new Map<B.Node, Cell>();
@@ -132,7 +142,10 @@ export function sharedLists(project: Project, unshown: Unshown | null): string |
 				type: 'NewExpression',
 				callee: id(name),
 				arguments: [n],
-				typeParameters: { type: 'TSTypeParameterInstantiation', params: [types.itemOf(cell)] },
+				typeParameters: {
+					type: 'TSTypeParameterInstantiation',
+					params: [types.itemOf(cell, isOpen)],
+				},
 				loc: n.loc,
 			} as unknown as B.NewExpression;
 		});
@@ -160,6 +173,16 @@ export function sharedLists(project: Project, unshown: Unshown | null): string |
 		return !!b && [...places.changes.values()].some((c) => places.binding(c.array) === b);
 	}
 
+	/** Says what a name of plain JavaScript holds, if shared arrays are in it and it is not asked. */
+	function say(name: B.Identifier, cell: Cell, maybe = false): void {
+		const t = types.found(cell);
+		const b = places.binding(name);
+		if (!types.isOfShared(t) || !b || b.uses.some((u) => isAsked(u.parent))) return;
+		const none = { type: 'TSUndefinedKeyword' } as B.TSType;
+		const all = { type: 'TSUnionType', types: [t, none] } as B.TSUnionType;
+		name.typeAnnotation = typed(maybe ? all : t);
+	}
+
 	/** Writes the types a node gives to what holds a shared array. */
 	function annotate(n: B.Node): void {
 		if (isFunction(n)) {
@@ -177,6 +200,7 @@ export function sharedLists(project: Project, unshown: Unshown | null): string |
 				if (target.type !== 'Identifier') return;
 				const given = cell.parameter(i);
 				if (target.typeAnnotation) types.annotate(target, given);
+				else if (isOpen) say(target, given);
 				else if (untyped.has(given.root) && !given.root.isObject)
 					target.typeAnnotation = typed(types.list(given));
 				// (What is joined here may be more than what comes in, so only what has to be a list.)
@@ -191,6 +215,7 @@ export function sharedLists(project: Project, unshown: Unshown | null): string |
 					const cell = places.variable(n.id);
 					if (!cell) return;
 					if (n.id.typeAnnotation) types.annotate(n.id, cell);
+					else if (isOpen) say(n.id, cell, true);
 					// (Fields of one name are one place, so an object can be there as well.)
 					else if (n.init && !cell.root.isObject && isCaptured(n.id) && types.isShared(cell))
 						n.id.typeAnnotation = typed(types.maybeList(cell));

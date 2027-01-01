@@ -27,7 +27,9 @@ export abstract class ChangeTracker extends PlaceReader {
 				}
 				const h = { node: n, step: part.step };
 				const own = node.type === 'AssignmentExpression' ? this.place(node.right) : null;
-				const isOnce = (node as Made).swaps || (own && this.s.isNear(own, h));
+				const isOnce =
+					(node as Made).swaps ||
+					(own && (this.s.isNear(own, h) || (!!value && this.s.isCopied(own, h, value))));
 				if (value && !isOnce) this.s.repeat(h, value);
 				this.write(h, value ?? NOTHING, !!own && this.s.isSame(own, h));
 			}

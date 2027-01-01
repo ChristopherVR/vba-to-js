@@ -292,6 +292,24 @@ Public Function Walked(ByVal value As Variant) As Variant
 	End If
 End Function`,
 	),
+	CallMemberAll: P(
+		['CallMember', 'LetAny'],
+		`' value.name(...given), with the arguments as one array.
+Public Function CallMemberAll(ByVal value As Variant, ByVal name As String, ByVal given As Variant) As Variant
+	Dim out As Variant
+	Select Case UBound(given)
+		Case -1: LetAny out, CallMember(value, name)
+		Case 0: LetAny out, CallMember(value, name, given(0))
+		Case 1: LetAny out, CallMember(value, name, given(0), given(1))
+		Case 2: LetAny out, CallMember(value, name, given(0), given(1), given(2))
+		Case 3: LetAny out, CallMember(value, name, given(0), given(1), given(2), given(3))
+		Case 4: LetAny out, CallMember(value, name, given(0), given(1), given(2), given(3), given(4))
+		Case 5: LetAny out, CallMember(value, name, given(0), given(1), given(2), given(3), given(4), given(5))
+		Case Else: Err.Raise 5, , "A call by name takes at most 6 arguments"
+	End Select
+	If IsObject(out) Then Set CallMemberAll = out Else CallMemberAll = out
+End Function`,
+	),
 	CallMember: P(
 		['CollectionCall', 'GetMember', 'IsRecord', 'LetAny', 'OwnName'],
 		`' value.name(args) where the kind of the value is not known: a function that a Dictionary holds, or

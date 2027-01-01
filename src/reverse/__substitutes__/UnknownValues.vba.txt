@@ -491,7 +491,7 @@ Public Function case23() As String
             Dim b As Variant
             TsSupport.LetAny b, current
             Dim value3 As Variant
-            TsSupport.LetAny value3, b(1) - a(1)
+            TsSupport.LetAny value3, TsSupport.MomentOr(b(1)) - TsSupport.MomentOr(a(1))
             If Not TsSupport.IsTruthy(value3) Then
                 value3 = IIf(a(0) < b(0), -1, 1)
             End If
@@ -1586,6 +1586,11 @@ Public Function DateMs(ByVal value As Date) As Variant
     Else
         DateMs = (Fix(days) - 25569) * 86400000# + Round(Abs(days - Fix(days)) * 86400000#)
     End If
+End Function
+
+' The milliseconds of a date, and any other value as it is.
+Public Function MomentOr(ByVal value As Variant) As Variant
+    If VarType(value) = vbDate Then MomentOr = DateMs(value) Else MomentOr = value
 End Function
 
 ' The date a number of milliseconds after 1970 (new Date(ms)). VBA has the years 100 to 9999.

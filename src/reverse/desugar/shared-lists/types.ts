@@ -1,7 +1,7 @@
 // The types of a program whose shared arrays became objects: `Item[]` is `SharedList<Item>` where the
 // variable, field or result it is of holds one.
 import type * as B from '@babel/types';
-import { copyOf, id } from '../rewrite';
+import { copyOf, find, id } from '../rewrite';
 import type { Cell } from './cell';
 
 const LISTS = /^(?:Readonly)?Array$/;
@@ -39,8 +39,25 @@ export class ListTypes {
 		return { type: 'TSUnionType', types: [list, { type: 'TSUndefinedKeyword' }] } as B.TSUnionType;
 	}
 
-	itemOf(cell: Cell): B.TSType {
-		return copyOf(this.items.get(cell.root) ?? any());
+	itemOf(cell: Cell, isOpen = false): B.TSType {
+		const known = this.items.get(cell.root);
+		return known ? copyOf(known) : isOpen ? this.found(cell.item) : any();
+	}
+
+	/** What a value is by what is put in it, where the program has no types. */
+	found(cell: Cell, depth = 0): B.TSType {
+		const { root } = cell;
+		if (root.isObject || depth > 4) return any();
+		const item = this.isShared(cell) || root.made.size ? this.found(root.item, depth + 1) : any();
+		if (this.isShared(cell)) return this.of(item);
+		return root.made.size ? ({ type: 'TSArrayType', elementType: item } as B.TSArrayType) : any();
+	}
+
+	/** Whether a type has a shared array in it. */
+	isOfShared(t: B.Node): boolean {
+		return (
+			find(t, (n): n is B.Identifier => n.type === 'Identifier' && n.name === this.name).length > 0
+		);
 	}
 
 	private of(item: B.TSType): B.TSType {

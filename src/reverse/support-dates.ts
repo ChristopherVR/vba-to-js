@@ -20,6 +20,13 @@ Public Function DateMs(ByVal value As Date) As Variant
 	End If
 End Function`,
 	),
+	MomentOr: P(
+		['DateMs'],
+		`' The milliseconds of a date, and any other value as it is.
+Public Function MomentOr(ByVal value As Variant) As Variant
+	If VarType(value) = vbDate Then MomentOr = DateMs(value) Else MomentOr = value
+End Function`,
+	),
 	DateFromMs: P(
 		[],
 		`' The date a number of milliseconds after 1970 (new Date(ms)). VBA has the years 100 to 9999.

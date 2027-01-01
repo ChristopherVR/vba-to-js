@@ -204,9 +204,13 @@ export class Dates {
 		const [l, r] = [this.isValue(e.left), this.isValue(e.right)];
 		if (!l && !r) return null;
 		if (/^[<>]=?$/.test(e.operator) && l && r) return null;
-		if (/^(?:-|[<>]=?)$/.test(e.operator)) {
+		if (/^(?:[-*/]|[<>]=?)$/.test(e.operator)) {
 			this.x.ctx.substituteOnce(e, ZONE);
-			const min = e.operator === '-' ? PREC.add : PREC.compare;
+			const min = /[*/]/.test(e.operator)
+				? PREC.mul
+				: e.operator === '-'
+					? PREC.add
+					: PREC.compare;
 			const side = (n: B.Node, isDate: boolean): Out => {
 				const o = this.x.write(n as B.Expression);
 				if (!isDate && isPlainNumber(this.x.kindOf(n))) return o;

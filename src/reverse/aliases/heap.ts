@@ -320,6 +320,21 @@ export class Heap<E> {
 		return this.twice.has(family(node));
 	}
 
+	/**
+	 * Whether `c[k] = o[k]` puts an item under the key that it has in `o`: each goes to one place, as
+	 * long as `o` has it under one key and nothing else holds it.
+	 */
+	isCopied(from: Holder, to: Holder, value: Value): boolean {
+		const { node } = from;
+		if (node === null || to.node === null || from.step !== to.step) return false;
+		if (!from.step.startsWith('x:') || this.isTwice(node)) return false;
+		const own = new Set([node, family(node), to.node, family(to.node)].map(family));
+		for (const [h, v] of this.holders())
+			if (h.node !== null && !own.has(family(h.node)) && [...v].some((n) => value.has(n)))
+				return false;
+		return true;
+	}
+
 	/** Notes that `value` goes into an object where it may be under another key already. */
 	repeat(h: Holder, value: Value): void {
 		if (h.node === null || !value.size) return;

@@ -4,6 +4,12 @@ import { isFunction } from '../desugar/rewrite';
 import { STEPS, plain, type State } from './events';
 import { either, Heap, NOTHING, type Value } from './heap';
 import { ChangeTracker } from './changes';
+import { tellsNone } from './no-arrays';
+
+/** `[]` and `{}`. */
+const isEmpty = (e: B.Node): boolean =>
+	(e.type === 'ArrayExpression' && !e.elements.length) ||
+	(e.type === 'ObjectExpression' && !e.properties.length);
 
 /** What expressions give. */
 export abstract class ExpressionFlow extends ChangeTracker {
@@ -41,7 +47,14 @@ export abstract class ExpressionFlow extends ChangeTracker {
 		const e = plain(test);
 		if (e.type === 'UnaryExpression' && e.operator === '!') return this.narrow(e.argument, !is);
 		if (e.type === 'LogicalExpression' && e.operator !== '??') {
-			if (is !== (e.operator === '&&')) return;
+			if (is !== (e.operator === '&&'))
+				return this.branches([
+					() => this.narrow(e.left, is),
+					() => {
+						this.narrow(e.left, !is);
+						this.narrow(e.right, is);
+					},
+				]);
 			this.narrow(e.left, is);
 			return this.narrow(e.right, is);
 		}
@@ -71,10 +84,15 @@ export abstract class ExpressionFlow extends ChangeTracker {
 		if (e.type !== 'BinaryExpression' || !/^[!=]==?$/.test(e.operator)) return;
 		const [a, b] = [plain(e.left), plain(e.right)];
 		const isNone = b.type === 'NullLiteral' || (b.type === 'Identifier' && b.name === 'undefined');
-		if (is !== e.operator.startsWith('=')) return isNone ? has(a) : undefined;
+		const isType = a.type === 'UnaryExpression' && a.operator === 'typeof';
+		if (is !== e.operator.startsWith('=')) {
+			if (isType && b.type === 'StringLiteral' && b.value === 'object')
+				keep(plain(a.argument), () => false);
+			return isNone ? has(a) : undefined;
+		}
 		if (isNone) keep(a, () => false);
-		if (a.type !== 'UnaryExpression' || a.operator !== 'typeof') return;
-		if (b.type === 'StringLiteral' && b.value !== 'object') keep(plain(a.argument), () => false);
+		if (isType && b.type === 'StringLiteral' && b.value !== 'object')
+			keep(plain(a.argument), () => false);
 	}
 
 	protected branches(all: readonly (() => void)[]): void {
@@ -150,7 +168,14 @@ export abstract class ExpressionFlow extends ChangeTracker {
 				this.eval(e.test);
 				const truth = this.truth(e.test);
 				if (truth !== null) return this.eval(truth ? e.consequent : e.alternate);
-				return this.choose([e.consequent, e.alternate]);
+				const [a, b] = [plain(e.consequent), plain(e.alternate)];
+				// `Array.isArray(o) ? [] : {}` is one new thing, not one of two.
+				const isNew = [a, b].every((x) => isEmpty(x));
+				if (isNew && a.type !== b.type) return new Set([this.make(e, 'unknown')]);
+				return this.choose([
+					tellsNone(e.test, true, a) ? null : e.consequent,
+					tellsNone(e.test, false, b) ? null : e.alternate,
+				]);
 			}
 			case 'LogicalExpression': {
 				const left = this.eval(e.left);
@@ -188,7 +213,14 @@ export abstract class ExpressionFlow extends ChangeTracker {
 
 	protected choose(all: readonly (B.Node | null)[]): Value {
 		let out = NOTHING;
-		this.branches(all.map((e) => () => void (out = either(out, e ? this.eval(e) : NOTHING))));
+		const outer = this.made;
+		this.made = new Set();
+		const some = all.flatMap((e) => (e ? [() => void (out = either(out, this.eval(e)))] : []));
+		// Where nothing was made, what has the name of a thing made in another way is an older one.
+		const none = (): void => this.made.forEach((node) => this.s.age(node));
+		this.branches(some.length < all.length ? [...some, none] : some);
+		for (const node of this.made) outer.add(node);
+		this.made = outer;
 		return out;
 	}
 

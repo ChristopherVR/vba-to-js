@@ -211,6 +211,8 @@ export class RegularExpressions {
 		if (t?.match) return this.matchMember(e, t.match, name);
 		const regex = this.regexOf(e);
 		if (!regex || name === null) return null;
+		// (`rule.test` of an object that holds something of that name.)
+		if (!t?.regex && name !== 'lastIndex') return null;
 		if (this.own) {
 			const r = this.object(e.object);
 			if (['source', 'flags', 'lastIndex'].includes(name)) return atom(`${r}("${name}")`);

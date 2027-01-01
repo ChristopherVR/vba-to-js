@@ -5,7 +5,9 @@ import type * as B from '@babel/types';
 import { annotationOf, interfaceNamed } from './annotations';
 import type { Project } from './files';
 import { nameOf, NameIndex } from './name-index';
-import { block, find, id, isFunction, keyName, rewrite, run } from './rewrite';
+import { returnsValue } from '../function-shape';
+import { block, find, id, isFunction, keyName, rewrite, run, typed } from './rewrite';
+import { keyword } from './support-call';
 
 /** Whether an operand does nothing: `void 0`. */
 const isIdle = (e: B.Node): boolean => /Literal$|^Identifier$/.test(e.type);
@@ -65,8 +67,34 @@ const isMethodCall = (e: B.Node): e is B.CallExpression =>
 const saysVoid = (m: B.TSMethodSignature): boolean =>
 	m.typeAnnotation?.typeAnnotation.type === 'TSVoidKeyword';
 
+/**
+ * `area() { throw new Error('abstract'); }` where a class below gives an area: one is called in the
+ * place of the other, so VBA needs a Function for both.
+ */
+function sameResults(project: Project): void {
+	const classes = new Map(project.classes().map((c) => [c.name, c.node]));
+	const methods = (c: B.Class): B.ClassMethod[] =>
+		c.body.body.filter((m): m is B.ClassMethod => m.type === 'ClassMethod' && m.kind === 'method');
+	for (const c of classes.values()) {
+		const seen = new Set<B.Class>([c]);
+		const base = ({ superClass: s }: B.Class): B.Class | undefined =>
+			s?.type === 'Identifier' ? classes.get(s.name) : undefined;
+		for (let at = base(c); at && !seen.has(at); at = base(at)) {
+			seen.add(at);
+			for (const a of methods(c))
+				for (const b of methods(at)) {
+					if (keyName(a) !== keyName(b) || a.static !== b.static) continue;
+					const [x, y] = [a, b].map((m) => !!m.returnType || returnsValue(m));
+					if (x === y) continue;
+					(x ? b : a).returnType = typed(keyword('Any'));
+				}
+		}
+	}
+}
+
 /** `log(f())` of a function without a result, which is a Sub: it runs, and the value is undefined. */
 export function emptyResults(project: Project): void {
+	sameResults(project);
 	const names = new NameIndex(project);
 	const classes = new Map(project.classes().map((c) => [c.name, c.node]));
 	/** Names of members that give something in one place or another. */

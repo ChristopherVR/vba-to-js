@@ -8,6 +8,7 @@ import { either, NOTHING, type Holder, type Kind, type Value } from './heap';
 import { lend } from './lent';
 import { LibraryFlow } from './library';
 import { isReplaced } from './model';
+import { givesNew } from './new-values';
 
 /** What calls of the program do to arrays. */
 export abstract class CallFlow extends LibraryFlow {
@@ -148,10 +149,13 @@ export abstract class CallFlow extends LibraryFlow {
 				const from = this.places(a);
 				if (byRef && from.length && !this.sharedWith(a) && lend(call, i)) this.lent = true;
 			});
-			return this.fresh(
-				`${ROOT}.f${this.idOf(fn)}`,
-				this.model.kindOf(this.model.types.result(fn)),
-			);
+			const kind = this.model.kindOf(this.model.types.result(fn));
+			if (call && kind !== null && !fn.generator && givesNew(fn, (e) => this.model.binding(e))) {
+				const node = this.make(call, kind, 'r');
+				for (const n of [node, `${node}'`]) this.open.add(n);
+				return new Set([node]);
+			}
+			return this.fresh(`${ROOT}.f${this.idOf(fn)}`, kind);
 		}
 		const depth = this.frames.length;
 		const at = call ? `-${this.idOf(call)}` : '-';

@@ -118,6 +118,13 @@ End Function`,
 Public Function FromEntries(ByVal pairs As Variant) As Object
 	Dim d As Object, pair As Variant, lo As Long
 	Set d = CreateObject("Scripting.Dictionary")
+	Set FromEntries = d
+	If TypeName(pairs) = "Dictionary" Then
+		For Each pair In pairs.Keys
+			If IsObject(pairs(pair)) Then Set d(CStr(pair)) = pairs(pair) Else d(CStr(pair)) = pairs(pair)
+		Next
+		Exit Function
+	End If
 	For Each pair In pairs
 		lo = LBound(pair)
 		If IsObject(pair(lo + 1)) Then
@@ -126,7 +133,6 @@ Public Function FromEntries(ByVal pairs As Variant) As Object
 			d(CStr(pair(lo))) = pair(lo + 1)
 		End If
 	Next
-	Set FromEntries = d
 End Function`,
 	),
 	TypeOfValue: P(

@@ -4,13 +4,25 @@ import type * as B from '@babel/types';
 import type { DiagnosticBag } from '../../front/diagnostics';
 import type { NameAllocator } from '../names-alloc';
 import { spanOf } from '../source';
-import { exported, isNode } from './rewrite';
+import { exported, find, isNode } from './rewrite';
 
 export interface HandFile {
 	/** The file, which names its module: a pass can give it another name. */
 	fileName: string;
 	readonly program: B.Program;
 	readonly bag: DiagnosticBag;
+	/** Whether nothing in it says what a value is: plain JavaScript. */
+	untyped?: boolean;
+}
+
+/** Whether a file is plain JavaScript: by its name, or as its functions say nothing of what they take. */
+export function isUntyped({ fileName, program }: HandFile): boolean {
+	if (/\.[cm]?js$/i.test(fileName)) return true;
+	const isSaid = (n: B.Node): n is B.Node => n.type.startsWith('TS');
+	const takes = (n: B.Node): n is B.Function =>
+		/^(?:FunctionDeclaration|ClassMethod)$/.test(n.type) &&
+		(n as B.Function).params.some((p) => p.type === 'Identifier');
+	return !find(program, isSaid).length && find(program, takes).length > 0;
 }
 
 /** A class of the project, with the statement that declares it. */

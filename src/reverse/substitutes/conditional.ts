@@ -10,7 +10,6 @@ import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { atom, PREC, wrap, type Out } from '../syntax';
 import { CHANGES_ARRAY } from '../order/places';
-import { isGrowing } from '../simple';
 import { VARIANT } from '../types';
 import { isNumber } from './numbers';
 
@@ -238,8 +237,10 @@ export class ConditionalWriter {
 		if (e.operator !== '??=' && e.operator !== '||=' && e.operator !== '&&=') return null;
 		const target = e.left as B.Expression;
 		const lhs = this.x.text(target);
-		const grows = isGrowing(target);
-		const now = grows ? this.x.text({ ...target, loose: true } as B.Expression) : lhs;
+		const grows = this.st.simple.isGrowing(target);
+		const now = grows
+			? this.x.text({ ...target, loose: true, read: true, open: true } as B.Expression)
+			: lhs;
 		const test =
 			e.operator === '??='
 				? `${this.support.call('IsNullish')}(${now})`
@@ -277,7 +278,9 @@ export class ConditionalWriter {
 				const isOpen = this.x.ctx.handwritten && !!this.x.kindOf(node)?.undef;
 				const text = this.x.valueText(node);
 				this.st.emit(
-					isOpen ? `${this.support.call('LetAny')} ${t}, ${text}` : this.x.store(t, node, text, type),
+					isOpen
+						? `${this.support.call('LetAny')} ${t}, ${text}`
+						: this.x.store(t, node, text, type),
 				);
 			});
 		});

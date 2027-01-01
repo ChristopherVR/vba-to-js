@@ -22,6 +22,8 @@ export interface Made {
 	keepsLast?: boolean;
 	/** An item that may not be there, which gives undefined (loose-items.ts). */
 	loose?: boolean;
+	/** The same of what nobody has said to be an array, if it turns out to be one. */
+	open?: boolean;
 	/** `u[i]` that is read and not stored into (loose-items.ts). */
 	read?: boolean;
 	/** A `for` loop whose end changes while it runs (moving-ends.ts). */

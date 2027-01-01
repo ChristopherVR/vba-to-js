@@ -253,7 +253,7 @@ Public Function moveNext() As Boolean
                     Dim iNow As Double
                     iNow = i
                     If r("every") = "day" Then
-                        c = Array(CalendarRules.add(start, i * step2))
+                        c = Array(CalendarRules.add(start, i * TsSupport.MomentOr(step2)))
                     ElseIf r("every") = "week" Then
                         Dim mapped As Variant
                         Dim result As Date
@@ -270,13 +270,13 @@ Public Function moveNext() As Boolean
                         For i2 = LBound(value3) To UBound(value3)
                             Dim w As Double
                             w = value3(i2)
-                            result = CalendarRules.add(start, iNow * step2 * 7 + TsSupport.JsRemainder(w - (Weekday(TsSupport.WholeSecond(start), vbSunday) - 1) + 7, 7))
+                            result = CalendarRules.add(start, iNow * TsSupport.MomentOr(step2) * 7 + TsSupport.JsRemainder(w - (Weekday(TsSupport.WholeSecond(start), vbSunday) - 1) + 7, 7))
                             mapped(i2 - LBound(value3)) = result
                         Next
                         c = mapped
                     Else
                         Dim m As Double
-                        m = Month(TsSupport.WholeSecond(start)) - 1 + i * step2
+                        m = Month(TsSupport.WholeSecond(start)) - 1 + i * TsSupport.MomentOr(step2)
                         Dim y As Double
                         y = Year(TsSupport.WholeSecond(start)) + Int(m / 12)
                         Dim mm As Double
@@ -944,6 +944,11 @@ Public Function DateMs(ByVal value As Date) As Variant
     Else
         DateMs = (Fix(days) - 25569) * 86400000# + Round(Abs(days - Fix(days)) * 86400000#)
     End If
+End Function
+
+' The milliseconds of a date, and any other value as it is.
+Public Function MomentOr(ByVal value As Variant) As Variant
+    If VarType(value) = vbDate Then MomentOr = DateMs(value) Else MomentOr = value
 End Function
 
 ' The date a number of milliseconds after 1970 (new Date(ms)). VBA has the years 100 to 9999.

@@ -20,7 +20,7 @@ const EQUAL = /^[!=]==?$/;
 /** An expression as a text that is the same for the same expression. */
 export const textOf = (e: B.Node): string =>
 	JSON.stringify(plain(e), (k, v: unknown) =>
-		/^(?:loc|from|start|end|extra|\w+Comments|loose|grows|read)$/.test(k)
+		/^(?:loc|from|start|end|extra|\w+Comments|loose|open|grows|read)$/.test(k)
 			? undefined
 			: isNode(v)
 				? plain(v)
@@ -53,6 +53,8 @@ export class LooseItems {
 	constructor(
 		private readonly program: ProgramInfo,
 		private readonly programs: readonly B.Program[],
+		/** Those in plain JavaScript, where nobody was told that an item may be missing. */
+		private readonly untyped: ReadonlySet<B.Program> = new Set(),
 	) {
 		this.types = new StaticTypes(program, programs);
 		this.emptied = new Emptied(this.types, programs);
@@ -70,9 +72,22 @@ export class LooseItems {
 			const items = all.filter((n) => this.isItem(n));
 			const stores = new Set<Item>();
 			for (const n of items) if (this.isStored(n)) stores.add(n);
-			for (const n of items)
-				if (!stores.has(n) && this.isAsked(n) && !this.isWithin(n, false)) (n as Made).loose = true;
+			const isOpen = this.untyped.has(program);
+			for (const n of items) {
+				const isLooked = this.isAsked(n) || (isOpen && !this.isTarget(n) && !this.isChanged(n));
+				if (!stores.has(n) && isLooked && !this.isWithin(n, false)) (n as Made).loose = true;
+			}
 			for (const n of stores) if (this.grows(n, items)) (n as Made).grows = true;
+			if (!isOpen) continue;
+			for (const n of all)
+				if (!this.types.of(n.object) && !this.isTarget(n) && !this.isChanged(n))
+					if (n.property.type !== 'StringLiteral' && !this.isWithin(n, false))
+						Object.assign(n as Made, { loose: true, open: true });
+			for (const n of all) {
+				if (this.types.of(n.object) || !this.isStored(n) || n.property.type === 'StringLiteral')
+					continue;
+				if (!this.isWithin(n, true) && !this.isRead(n, all)) (n as Made).grows = true;
+			}
 		}
 		new MovingEnds(this.types, this.parents, this.programs).run();
 	}
@@ -84,6 +99,12 @@ export class LooseItems {
 		const { property: p } = n;
 		if (p.type === 'NumericLiteral' && t.shape?.field(String(p.value))) return false;
 		return p.type !== 'StringLiteral';
+	}
+
+	/** Whether a method is called on the item, which may change it where it is held. */
+	private isChanged(n: Item): boolean {
+		const { at, around: p } = this.outside(n);
+		return p?.type === 'MemberExpression' && p.object === at;
 	}
 
 	/** `text[i]`. */

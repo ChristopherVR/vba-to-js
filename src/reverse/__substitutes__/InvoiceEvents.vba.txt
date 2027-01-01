@@ -96,8 +96,8 @@ Public Function apply(ByVal i As Object, ByVal e As Object) As Object
         Case "send"
             Set apply = TsSupport.MergeObjects(i, TsSupport.NewObject("status", Status_Sent))
         Case "pay"
-            If TsSupport.DictGet(e, "amount") < total(i) Then
-                TsSupport.ThrowValue TsSupport.NewTsRangeError("short by " & money(total(i) - TsSupport.DictGet(e, "amount")))
+            If TsSupport.MomentOr(TsSupport.DictGet(e, "amount")) < total(i) Then
+                TsSupport.ThrowValue TsSupport.NewTsRangeError("short by " & money(total(i) - TsSupport.MomentOr(TsSupport.DictGet(e, "amount"))))
             End If
             Set apply = TsSupport.MergeObjects(i, TsSupport.NewObject("status", Status_Paid))
         Case "void"
@@ -1184,6 +1184,11 @@ Public Function DateMs(ByVal value As Date) As Variant
     Else
         DateMs = (Fix(days) - 25569) * 86400000# + Round(Abs(days - Fix(days)) * 86400000#)
     End If
+End Function
+
+' The milliseconds of a date, and any other value as it is.
+Public Function MomentOr(ByVal value As Variant) As Variant
+    If VarType(value) = vbDate Then MomentOr = DateMs(value) Else MomentOr = value
 End Function
 
 ' The date a number of milliseconds after 1970 (new Date(ms)). VBA has the years 100 to 9999.

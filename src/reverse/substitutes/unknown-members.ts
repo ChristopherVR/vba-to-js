@@ -83,6 +83,14 @@ export class UnknownMembers {
 		return e.type === 'MemberExpression' && this.lookup(e) !== null;
 	}
 
+	/** `u[i] = value`, where `u` may be an array without such an item. */
+	put(e: B.MemberExpression, given: B.Expression | string): string | null {
+		if (!this.x.types.isUnknown(e.object)) return null;
+		const [object, key] = [this.x.text(e.object), this.x.text(e.property as B.Expression)];
+		const value = typeof given === 'string' ? given : this.x.text(given);
+		return `${this.support.call('SetMember')} ${object}, ${key}, ${value}`;
+	}
+
 	/** The statement `u.a = value`. */
 	store(e: B.MemberExpression, value: string): string {
 		this.note(e);
@@ -96,8 +104,10 @@ export class UnknownMembers {
 	call(e: B.CallExpression): { value: Out; statement: string } | null {
 		const { callee, arguments: args } = e;
 		if (callee.type !== 'MemberExpression' || callee.computed) return null;
-		if (args.length > ARGUMENTS || args.some((a) => a.type === 'SpreadElement')) return null;
+		if (args.length > ARGUMENTS) return null;
 		const at = this.lookup(callee);
+		if (args.some((a) => a.type === 'SpreadElement'))
+			return at && this.callAll(e, callee, at.object);
 		if (at && (callee.property as B.Identifier).name === 'at' && args.length < 2) {
 			const value = atom(
 				`${this.support.call(this.x.ctx.program.keys.atReader)}(${this.x.text(at.object)}, ${this.x.calls.args(args, undefined, true) || '0'})`,
@@ -113,6 +123,23 @@ export class UnknownMembers {
 		].join(', ');
 		this.support.named.call((callee.property as B.Identifier).name, args.length);
 		const name = this.support.call('CallMember');
+		return { value: atom(`${name}(${list})`), statement: `${name} ${list}` };
+	}
+
+	/** `u.f(...args)`: the arguments as one array. */
+	private callAll(
+		{ arguments: args }: B.CallExpression,
+		callee: B.MemberExpression,
+		object: B.Expression,
+	): { value: Out; statement: string } | null {
+		if (!this.mayCall(callee)) return null;
+		this.note(callee);
+		const elements = args as B.ArrayExpression['elements'];
+		const given = this.x.text({ type: 'ArrayExpression', elements } as B.ArrayExpression);
+		for (let n = 0; n <= ARGUMENTS; n++)
+			this.support.named.call((callee.property as B.Identifier).name, n);
+		const name = this.support.call('CallMemberAll');
+		const list = `${this.x.text(object)}, ${this.key(callee.property as B.Expression, callee)}, ${given}`;
 		return { value: atom(`${name}(${list})`), statement: `${name} ${list}` };
 	}
 

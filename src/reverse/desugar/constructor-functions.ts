@@ -3,6 +3,7 @@
 import type * as B from '@babel/types';
 import { plain } from '../array-changes';
 import { withoutUtil } from './common-modules';
+import { callable, withNew } from './calls-without-new';
 import { declared, type HandFile } from './files';
 import { find, id, isFunction, keyName, member, rewrite } from './rewrite';
 
@@ -36,6 +37,7 @@ export function constructorFunctions(files: readonly HandFile[]): void {
 		for (const b of find(file.program, isBlock)) inBody(b, b);
 		withoutUtil(file);
 	}
+	withNew(files.map((f) => f.program));
 }
 
 /** `function extend(C, P) { C.prototype = Object.create(P.prototype); }` with its calls `extend(Dog, Animal);`. */
@@ -237,7 +239,11 @@ function classOf(name: string, f: B.FunctionDeclaration): B.ClassDeclaration {
 	} as unknown as B.ClassDeclaration;
 }
 
-function memberOf(name: string, value: B.Node, isStatic: boolean): B.ClassBody['body'][number] {
+export function memberOf(
+	name: string,
+	value: B.Node,
+	isStatic: boolean,
+): B.ClassBody['body'][number] {
 	const shared = { key: id(name), static: isStatic, computed: false, loc: value.loc };
 	if (value.type === 'FunctionExpression' || value.type === 'ObjectMethod') {
 		const { params, body, async, generator } = value;
@@ -254,7 +260,9 @@ function constructorOf(cls: B.ClassDeclaration): void {
 	const own = (cls.id as B.Identifier).name;
 	let isCalled = false;
 	// `if (!(this instanceof Box)) return new Box();`: a class is never called without `new`.
-	made.body.body = made.body.body.filter((s) => !(s.type === 'IfStatement' && asksForNew(s, own)));
+	const body = made.body.body.filter((s) => !(s.type === 'IfStatement' && asksForNew(s, own)));
+	if (body.length < made.body.body.length) callable.add(cls);
+	made.body.body = body;
 	rewrite(made.body, (n) => {
 		if (n.type === 'FunctionExpression' && !n.generator && !n.id && usesThis(n.body))
 			return { ...n, type: 'ArrowFunctionExpression', expression: false } as unknown as B.Node;

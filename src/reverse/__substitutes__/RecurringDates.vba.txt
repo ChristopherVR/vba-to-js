@@ -282,12 +282,12 @@ Public Function moveNext() As Boolean
                     d = Empty
                     If every = "month" Then
                         Dim m As Double
-                        m = Month(TsSupport.WholeSecond(start)) - 1 + i * step2
+                        m = Month(TsSupport.WholeSecond(start)) - 1 + i * TsSupport.MomentOr(step2)
                         Dim last As Double
                         last = Day(TsSupport.WholeSecond(TsSupport.DateFromMs(TsSupport.TimeOf(Year(TsSupport.WholeSecond(start)), m + 1, 0))))
                         d = TsSupport.DateFromMs(TsSupport.TimeOf(Year(TsSupport.WholeSecond(start)), m, TsSupport.MinOf(Day(TsSupport.WholeSecond(start)), last)))
                     Else
-                        d = RecurringDates.addDays(start, i * step2 * IIf(every = "week", 7, 1))
+                        d = RecurringDates.addDays(start, i * TsSupport.MomentOr(step2) * IIf(every = "week", 7, 1))
                     End If
                     If TsSupport.IsTruthy(skip.Apply(d)) Then
                         at = 2
@@ -1206,6 +1206,11 @@ Public Function DateMs(ByVal value As Date) As Variant
     Else
         DateMs = (Fix(days) - 25569) * 86400000# + Round(Abs(days - Fix(days)) * 86400000#)
     End If
+End Function
+
+' The milliseconds of a date, and any other value as it is.
+Public Function MomentOr(ByVal value As Variant) As Variant
+    If VarType(value) = vbDate Then MomentOr = DateMs(value) Else MomentOr = value
 End Function
 
 ' The date a number of milliseconds after 1970 (new Date(ms)). VBA has the years 100 to 9999.

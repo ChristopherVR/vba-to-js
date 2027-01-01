@@ -7,6 +7,7 @@ import type { ExpressionWriter } from './expressions';
 import { isPlain } from './shapes';
 import { bare } from './substitutes/bare';
 import { isNumber } from './substitutes/numbers';
+import { ofDates } from './substitutes/unknown-dates';
 import { ofValues } from './substitutes/value-of';
 import { isNumeric } from './sums';
 import { wide } from './whole-numbers';
@@ -182,7 +183,7 @@ export class OperatorWriter {
 	}
 
 	binary(at: B.BinaryExpression | B.LogicalExpression): Out {
-		const e = ofValues(this.x, at);
+		const e = ofDates(this.x, ofValues(this.x, at));
 		if (e.left.type === 'PrivateName')
 			return this.x.unsupported(
 				e,

@@ -179,9 +179,12 @@ export class JsonPlaces {
 	putBack(place: B.Expression, array: B.Expression, text: string): string | null {
 		const e = this.at(place);
 		const member = isMember(e) && this.isRecord(e.object) ? e : null;
+		const open = isMember(e) && e.computed && (e as Made).read ? e : null;
 		if (this.x.sub.unknown.takes(e)) return this.x.sub.unknown.store(e, text);
 		if (this.isPart(e) || this.isCopied(e) || this.isShared(e)) return this.store(e, array, text);
-		return member && this.put(this.direct(member), array, text);
+		if (member) return this.put(this.direct(member), array, text);
+		// (`this.events[name]` is read through a function, as nothing tells what `events` is.)
+		return open && this.x.sub.unknown.put(open, text);
 	}
 
 	/** The statements that store a changed array back where it was read; none for a new array. */
