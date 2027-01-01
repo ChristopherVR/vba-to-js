@@ -10,6 +10,7 @@
 import type * as B from '@babel/types';
 import { vbaIdentifier } from './own-names';
 import type { ModuleContext } from './context';
+import { find } from './desugar/rewrite';
 import { otherInitialisers } from './other-initialisers';
 import { declarationOf } from './program-info';
 import type { StatementWriter } from './statements';
@@ -22,6 +23,24 @@ interface Initial {
 	readonly value: B.Expression;
 	readonly type: VbaType | null;
 	readonly node: B.Node;
+}
+
+/** Whether something is stored into `name.key` anywhere. */
+function isStoredInto(root: readonly B.Node[], name: string): boolean {
+	const isMember = (n: B.Node | null | undefined): boolean =>
+		n?.type === 'MemberExpression' && n.object.type === 'Identifier' && n.object.name === name;
+	const isStore = (n: B.Node): n is B.Node => {
+		if (n.type === 'AssignmentExpression') return isMember(n.left);
+		if (n.type === 'UpdateExpression' || n.type === 'UnaryExpression')
+			return /^(?:\+\+|--|delete)$/.test(n.operator) && isMember(n.argument);
+		if (n.type === 'ForOfStatement' || n.type === 'ForInStatement') return isMember(n.left);
+		if (n.type === 'ArrayPattern') return n.elements.some(isMember);
+		return (
+			n.type === 'ObjectPattern' &&
+			n.properties.some((p) => isMember((p as B.ObjectProperty).value))
+		);
+	};
+	return root.some((s) => find(s, isStore).length > 0);
 }
 
 /** Whether every mention of `name` (but `decl`) reads one of `keys` with a dot. */
@@ -168,6 +187,7 @@ export class ModuleInit {
 		if (program.uses.isUsed(info, v.id.name)) return null;
 		const keys = new Set(props.map((p) => (p.key as B.Identifier).name));
 		const body = this.ctx.info.source.program?.body ?? [];
+		if (isStoredInto(body, v.id.name)) return null;
 		return onlyMembers(body, v.id.name, keys, v.id) ? props : null;
 	}
 

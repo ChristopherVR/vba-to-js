@@ -6,6 +6,7 @@
 import type * as B from '@babel/types';
 import { OPERATOR_OF_HELPER } from '../bridge/names';
 import { checkpoint } from './order/checkpoint';
+import { isAmbiguous } from './operators';
 import type { StatementWriter } from './statements';
 import type { VbaType } from './types';
 
@@ -45,6 +46,16 @@ function caseBody(body: readonly B.Statement[]): B.Statement[] {
 }
 
 /** `Kind.Open`, and names alone. */
+const KINDS: Readonly<Record<string, string>> = {
+	StringLiteral: 'string',
+	NumericLiteral: 'number',
+	BooleanLiteral: 'boolean',
+};
+
+/** The kind of value that a case asks for, when it is written in it. */
+const kindOfCase = (e: B.Expression): string | undefined =>
+	KINDS[e.type === 'UnaryExpression' && e.operator === '-' ? e.argument.type : e.type];
+
 const isConstantName = (e: B.Expression): boolean =>
 	e.type === 'Identifier' ||
 	(e.type === 'MemberExpression' && !e.computed && e.object.type === 'Identifier');
@@ -157,18 +168,36 @@ export class SelectWriter {
 		};
 		const isSame = holds(t) && s.cases.some((c) => !!c.test && mayBeObject(c.test));
 		const mayMiss = !t || t.name === 'Variant' || t.nul || t.plain || (t.missing && !t.object);
-		if (!(mayMiss || isSame) || this.x.types.isForeign(s.discriminant)) return null;
+		const { operators } = this.x;
+		const neverFits = s.cases.some(
+			(c) => !!c.test && operators.neverEqual({ left: s.discriminant, right: c.test }),
+		);
+		if (!(mayMiss || isSame || neverFits) || this.x.types.isForeign(s.discriminant)) return null;
 		const isNothing = (e: B.Node | null | undefined): boolean =>
 			e?.type === 'NullLiteral' || (e?.type === 'Identifier' && e.name === 'undefined');
 		const text = this.x.text(s.discriminant);
+		const loose = s.cases.some(
+			(c) =>
+				!!c.test &&
+				!!kindOfCase(c.test) &&
+				isAmbiguous(c.test) &&
+				this.x.operators.isLoose(s.discriminant, c.test),
+		);
+		const kinds = new Set(s.cases.flatMap((c) => (c.test ? [kindOfCase(c.test)] : [])));
+		const [kind] = kinds;
 		const isEach =
 			isSame ||
+			neverFits ||
+			(loose && (kinds.size > 1 || !kind)) ||
 			s.cases.some(
 				(c) =>
 					!!c.test &&
 					(isNothing(c.test) || (t?.mixed && this.x.operators.isLoose(s.discriminant, c.test))),
 			);
-		if (!isEach) return { text: `${this.st.ctx.generated.support.call('CaseValue')}(${text})` };
+		if (!isEach) {
+			const only = loose ? `, "${kind}"` : '';
+			return { text: `${this.st.ctx.generated.support.call('CaseValue')}(${text}${only})` };
+		}
 		if (this.x.isVariable(s.discriminant, text)) return { each: s.discriminant };
 		const subject = this.x.temp('selected', null);
 		this.st.emit(`${this.st.ctx.generated.support.call('LetAny')} ${subject}, ${text}`);

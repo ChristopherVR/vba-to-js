@@ -321,14 +321,19 @@ End Function`,
 	),
 	CaseValue: P(
 		[],
-		`' What a Select Case compares: undefined and null, as Null, fit no Case.
-Public Function CaseValue(ByVal value As Variant) As Variant
+		`' What a Select Case compares: undefined and null, as Null, fit no Case, and nor does a value of
+' another kind than the Cases have ("5" is not 5).
+Public Function CaseValue(ByVal value As Variant, Optional ByVal kind As String) As Variant
 	If IsObject(value) Then
 		CaseValue = Null
 	ElseIf IsEmpty(value) Or IsArray(value) Then
 		CaseValue = Null
-	Else
+	ElseIf kind = "" Then
 		CaseValue = value
+	ElseIf kind = IIf(VarType(value) = vbString, "string", IIf(VarType(value) = vbBoolean, "boolean", "number")) Then
+		CaseValue = value
+	Else
+		CaseValue = Null
 	End If
 End Function`,
 	),

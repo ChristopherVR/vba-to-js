@@ -315,7 +315,7 @@ export class CollectionWriter {
 			case 'values':
 				return atom(kind === 'set' ? `${d}.Keys` : `${d}.Items`);
 			case 'entries':
-				return atom(`${this.support.call('Entries')}(${d})`);
+				return atom(`${this.support.call(kind === 'set' ? 'SetEntries' : 'Entries')}(${d})`);
 			default:
 				return null;
 		}

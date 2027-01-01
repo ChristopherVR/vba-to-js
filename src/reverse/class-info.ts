@@ -177,6 +177,8 @@ export interface MemberInfo {
 	setter?: 'let' | 'set';
 	/** Whether the property takes an object as well as a value: it has both procedures. */
 	takesAny?: boolean;
+	/** Whether the property has no setter and gives a list made for it: `get log() { return [...log]; }`. */
+	givesCopy?: boolean;
 	/** What the arguments of a method are. */
 	readonly takes?: Takes;
 	/** Whether a method has no parameters. */
@@ -192,6 +194,22 @@ export interface ClassInfo {
 	readonly constructs?: Takes;
 	/** The members of a generic class as they were written, by the lower-case name they have now. */
 	readonly said?: ReadonlyMap<string, readonly NonNullable<Said['said']>[]>;
+}
+
+const MAKES =
+	/^(?:map|filter|slice|concat|flat|flatMap|split|toSorted|toReversed|from|keys|values|entries)$/;
+
+/** Whether all that a getter returns is an array made there. */
+function givesNewList(m: B.ClassMethod): boolean {
+	const isNew = (e: B.Node | null | undefined): boolean => {
+		if (e?.type === 'ArrayExpression') return true;
+		const at = e?.type === 'CallExpression' ? e.callee : null;
+		if (at?.type !== 'MemberExpression' || at.property.type !== 'Identifier') return false;
+		const { name } = at.property;
+		return MAKES.test(name) || (/^(?:sort|reverse|fill)$/.test(name) && isNew(at.object));
+	};
+	const [only, ...more] = m.body.body;
+	return !more.length && only?.type === 'ReturnStatement' && isNew(only.argument);
 }
 
 /** What the class reader needs of the program. */
@@ -321,7 +339,10 @@ export function classInfoOf(
 			if (m.kind === 'get' || m.kind === 'set') {
 				add(m.key.name, 'property', type && handwritten ? heldArray(type) : type);
 				const member = members.get(lower(m.key.name));
+				if (m.kind === 'get' && member && !member.setter && givesNewList(m))
+					member.givesCopy = true;
 				if (m.kind === 'set' && member) {
+					delete member.givesCopy;
 					member.setter = setterOf(m, types);
 					if (handwritten && takesAny(m, types)) member.takesAny = true;
 				}

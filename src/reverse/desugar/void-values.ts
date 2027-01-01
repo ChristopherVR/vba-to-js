@@ -64,6 +64,94 @@ const isShared = (e: B.Node): boolean =>
 const saysVoid = (m: B.TSMethodSignature): boolean =>
 	m.typeAnnotation?.typeAnnotation.type === 'TSVoidKeyword';
 
+const isVoid = (t: B.Node): boolean =>
+	t.type === 'TSTypeAnnotation' && t.typeAnnotation.type === 'TSVoidKeyword';
+
+/** What `type Cleanup = ...` stands for. */
+function aliased(name: string, project: Project): B.TSType | null {
+	for (const { program } of project.files)
+		for (const d of find(
+			program,
+			(n): n is B.TSTypeAliasDeclaration => n.type === 'TSTypeAliasDeclaration',
+		))
+			if (d.id.name === name && d.typeAnnotation.type === 'TSUnionType') return d.typeAnnotation;
+	return null;
+}
+
+/** `void | (() => void)`: what is given may be nothing, so a method without a result will do. */
+const mayBeVoid = (t: B.TSType | null | undefined, project: Project): boolean => {
+	if (t?.type === 'TSTypeReference' && t.typeName.type === 'Identifier')
+		return mayBeVoid(aliased(t.typeName.name, project), project);
+	return (
+		t?.type === 'TSUnionType' &&
+		t.types.some((x) => x.type === 'TSVoidKeyword' || x.type === 'TSUndefinedKeyword')
+	);
+};
+
+/** The names of an interface's methods that may give nothing, and of all it asks for. */
+function asked(
+	i: B.TSInterfaceDeclaration,
+	project: Project,
+): { all: string[]; loose: Set<string> } {
+	const loose = new Set<string>();
+	const all: string[] = [];
+	for (const m of i.body.body) {
+		const name = keyName(m);
+		if (name === null) continue;
+		if (!(m as { optional?: boolean }).optional) all.push(name);
+		const own = m.type === 'TSPropertySignature' ? m.typeAnnotation?.typeAnnotation : m;
+		const t =
+			own?.type === 'TSMethodSignature' || own?.type === 'TSFunctionType'
+				? own.typeAnnotation
+				: null;
+		if (mayBeVoid(t?.typeAnnotation, project)) loose.add(name);
+	}
+	return { all, loose };
+}
+
+/**
+ * `setup() { … }` of a class that stands for an interface whose `setup` may give something, or in
+ * JavaScript beside a class whose `setup` does: its result is asked for, so it is a Function too.
+ */
+function resultsAskedFor(project: Project): void {
+	const methods = (c: B.Class): B.ClassMethod[] =>
+		c.body.body.filter((m): m is B.ClassMethod => m.type === 'ClassMethod' && m.kind === 'method');
+	const interfaces = project.files.flatMap(({ program }) =>
+		find(program, (n): n is B.TSInterfaceDeclaration => n.type === 'TSInterfaceDeclaration').map(
+			(i) => asked(i, project),
+		),
+	);
+	const plain = project.files
+		.filter((f) => f.untyped)
+		.flatMap(({ program }) =>
+			find(program, (n): n is B.Class => /^Class(?:Decl|Expr)/.test(n.type)),
+		);
+	const given = new Set(
+		plain.flatMap((c) =>
+			methods(c)
+				.filter(returnsValue)
+				.map((m) => keyName(m) ?? ''),
+		),
+	);
+	const open = (c: B.Class, names: ReadonlySet<string>): void => {
+		for (const m of methods(c))
+			if (
+				(!m.returnType || isVoid(m.returnType)) &&
+				!m.async &&
+				!m.generator &&
+				!returnsValue(m) &&
+				names.has(keyName(m) ?? '')
+			)
+				m.returnType = typed(keyword('Any'));
+	};
+	for (const c of plain) open(c, given);
+	for (const { node } of project.classes()) {
+		const own = new Set(node.body.body.map((m) => keyName(m as B.ClassMethod)));
+		for (const i of interfaces)
+			if (i.loose.size && i.all.every((name) => own.has(name))) open(node, i.loose);
+	}
+}
+
 /**
  * `area() { throw new Error('abstract'); }` where a class below gives an area: one is called in the
  * place of the other, so VBA needs a Function for both.
@@ -91,6 +179,7 @@ function sameResults(project: Project): void {
 
 /** `log(f())` of a function without a result, which is a Sub: it runs, and the value is undefined. */
 export function emptyResults(project: Project): void {
+	resultsAskedFor(project);
 	sameResults(project);
 	const names = new NameIndex(project);
 	const classes = new Map(project.classes().map((c) => [c.name, c.node]));

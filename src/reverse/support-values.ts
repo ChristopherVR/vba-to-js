@@ -412,6 +412,18 @@ Public Function MapFromEntries(ByVal entries As Variant) As Object
 	Next
 End Function`,
 	),
+	SetEntries: P(
+		['ArrayPush'],
+		`' The values of a Set as Array(value, value) pairs (s.entries()).
+Public Function SetEntries(ByVal d As Object) As Variant
+	Dim out As Variant, key As Variant
+	out = Array()
+	For Each key In d.Keys
+		ArrayPush out, Array(key, key)
+	Next
+	SetEntries = out
+End Function`,
+	),
 	Entries: P(
 		['ArrayPush'],
 		`' A Dictionary's items as an array of Array(key, value) pairs (Object.entries(o), m.entries()).

@@ -228,9 +228,18 @@ export class ArrayMethods {
 				break;
 		}
 		if (origin) for (const l of json.returned(origin, xs)) st.emit(l);
-		else if (!plain && isPlace(subject))
+		else if (!plain && isPlace(subject) && !this.isCopy(subject))
 			st.emit(json.putBack(subject, this.x.alias(xs, listType()), xs) ?? `${target} = ${xs}`);
 		return result ? atom(result) : null;
+	}
+
+	/** `bank.log` of a getter that gives a new list each time: the change is seen nowhere. */
+	private isCopy(e: B.Node): boolean {
+		const at = bare(e);
+		if (at.type !== 'MemberExpression' || at.computed || at.property.type !== 'Identifier')
+			return false;
+		const info = this.x.classOf(at.object);
+		return !!info?.members.get(at.property.name.toLowerCase())?.givesCopy;
 	}
 
 	/**

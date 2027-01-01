@@ -48,7 +48,7 @@ function isFilled(e: B.Node): boolean {
 }
 
 /** Whether VBA finds a value of another kind equal to a literal: 5 to "5", -1 to True. */
-const isAmbiguous = (e: B.Node): boolean =>
+export const isAmbiguous = (e: B.Node): boolean =>
 	e.type !== 'StringLiteral' || !Number.isNaN(Number(e.value)) || /^(?:true|false)$/i.test(e.value);
 
 export class OperatorWriter {
@@ -164,6 +164,13 @@ export class OperatorWriter {
 		return !(isWord(right) && !a && !isList(left as B.Expression));
 	}
 
+	/** `text === 2`: two kinds, which VBA would bring to one. (TypeScript refuses it.) */
+	neverEqual({ left, right }: Pick<B.BinaryExpression, 'left' | 'right'>): boolean {
+		if (!this.x.ctx.handwritten) return false;
+		const [a, b] = [left as B.Expression, right].map((n) => this.basic(n));
+		return !!a && !!b && a !== b;
+	}
+
 	/** Which kind of plain value an expression has for certain. */
 	private basic(e: B.Expression): string | null {
 		const t = this.x.kindOf(e);
@@ -230,7 +237,10 @@ export class OperatorWriter {
 					const out = atom(`${equal}(${l.text}, ${r.text})`);
 					return negated ? unaryOut('Not', out) : out;
 				}
-				if (objects.length || this.isLoose(e.left, e.right) || this.isLoose(e.right, e.left)) {
+				const isLoose =
+					this.isLoose(e.left as B.Expression, e.right) ||
+					this.isLoose(e.right, e.left as B.Expression);
+				if (objects.length || isLoose || this.neverEqual(e)) {
 					const same = this.x.ctx.generated.support.call('SameValue');
 					const out = atom(`${same}(${l.text}, ${r.text})`);
 					return negated ? unaryOut('Not', out) : out;

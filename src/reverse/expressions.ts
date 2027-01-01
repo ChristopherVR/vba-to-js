@@ -406,7 +406,10 @@ export class ExpressionWriter {
 		const isFound = this.ctx.handwritten && mayLack(e) && isLookup(out.text);
 		// (A call of which nothing is known.)
 		const isUnknown =
-			this.ctx.handwritten && isCall && !of && /^\w*Support\.(?!New)/.test(out.text);
+			this.ctx.handwritten &&
+			isCall &&
+			!of &&
+			(/^\w*Support\.(?!New)/.test(out.text) || this.proc.declaredAs(out.text) === 'Variant');
 		// (A class may give less than its interface says.)
 		const isLess =
 			this.ctx.handwritten && mayGiveEmpty(this.ctx.program, (o) => this.classOf(o), at);
