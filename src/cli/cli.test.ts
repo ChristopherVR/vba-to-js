@@ -93,6 +93,35 @@ describe('runCli', () => {
 		expect(ts.out).toContain("await MsgBoxAsync('Hi');");
 	});
 
+	it('reads and writes VBA in the code page of Windows', async () => {
+		const src = tempDir();
+		const out = tempDir();
+		const text = (b: string): string =>
+			`Public Function F() As String\r\n    F = "${b}"\r\nEnd Function\r\n`;
+		writeFileSync(join(src, 'A.bas'), Buffer.from(text('\x80 \x93\xe9\x94'), 'latin1'));
+		expect((await run('translate', src, '--out', out)).code).toBe(0);
+		expect(readFileSync(join(out, 'A.ts'), 'utf8')).toContain('€ “é”');
+		const back = await run('reverse', out, '--out', join(out, 'vba'));
+		expect(back.err).toBe('');
+		expect(readFileSync(join(out, 'vba', 'A.bas'), 'latin1')).toContain('"\x80 \x93\xe9\x94"');
+		const polish = await run('translate', src, '--out', out, '--code-page', '1250');
+		expect(polish.code).toBe(0);
+		expect((await run('translate', src, '--out', out, '--code-page=x1')).code).toBe(2);
+	});
+
+	it('writes any text of TypeScript into a module of the code page', async () => {
+		const src = tempDir();
+		writeFileSync(
+			join(src, 'B.ts'),
+			"// a → b\nexport const f = (): string => 'é → ' + 'Привет';\n",
+		);
+		const r = await run('reverse', src, '--out', src);
+		expect(r.err).not.toContain('UTF-8');
+		const vba = readFileSync(join(src, 'B.bas'), 'latin1');
+		expect(vba).toContain("' a ? b");
+		expect(vba).toContain('"é " & ChrW(8594) & " "');
+	});
+
 	it('translates a folder into --out and reports diagnostics with their position', async () => {
 		const src = tempDir();
 		const out = tempDir();
@@ -115,10 +144,12 @@ describe('runCli', () => {
 		expect(back.code).toBe(0);
 		expect(readFileSync(join(out, 'vba', 'Counter.cls'), 'latin1')).toContain('VERSION 1.0 CLASS');
 
-		writeFileSync(join(src, 'Odd.ts'), "export function f(s: string): void {\n\teval(s);\n}\n");
+		writeFileSync(join(src, 'Odd.ts'), 'export function f(s: string): void {\n\teval(s);\n}\n');
 		const bad = await run('reverse', join(src, 'Odd.ts'));
 		expect(bad.code).toBe(1);
-		expect(bad.err).toMatch(/^Odd\.ts:2:\d+: error subset: eval has a VBA form for a constant text/m);
+		expect(bad.err).toMatch(
+			/^Odd\.ts:2:\d+: error subset: eval has a VBA form for a constant text/m,
+		);
 	});
 
 	it('translates an exported form and back to a .frm', async () => {

@@ -86,6 +86,8 @@ export class ModuleInit {
 		private readonly st: StatementWriter,
 	) {}
 
+	/** Members of an enum whose text needs a call (`ChrW(8594)`): functions, as no Const has one. */
+	private readonly computed: { name: string; scope: 'Public' | 'Private'; value: string }[] = [];
 	/** The initialiser's flag and procedure names, once a variable needs it. */
 	get procedure(): { flag: string; sub: string } | null {
 		return this.names;
@@ -201,8 +203,15 @@ export class ModuleInit {
 
 	/** The initialiser procedure, after the module's own. */
 	finish(): void {
-		if (!this.names) return;
 		const w = this.ctx.writer;
+		for (const { name, scope, value } of this.computed) {
+			w.blank();
+			this.ctx.procedures.push({ name, kind: 'Function', scope });
+			w.line(`${scope} Function ${name}() As String`);
+			w.nested(() => w.line(`${name} = ${value}`));
+			w.line('End Function');
+		}
+		if (!this.names) return;
 		const st = this.st;
 		w.blank();
 		this.ctx.procedures.push({ name: this.names.sub, kind: 'Sub', scope: this.visibility });
@@ -233,14 +242,20 @@ export class ModuleInit {
 		const found = this.ctx.program.constantEnums.get(d.id.name.toLowerCase());
 		if (!found) return false;
 		const as = found.type.name === 'Double' ? ' As Double' : '';
+		const scope = visibility === 'Private' ? 'Private' : 'Public';
 		this.ctx.substitute(
 			d,
 			'An enum of text, or of numbers no Long can hold, is one constant per member (Color.Red is Color_Red)',
 		);
-		const lines = d.members.map((m) => {
+		const lines = d.members.flatMap((m) => {
 			const key = m.id.type === 'Identifier' ? m.id.name : m.id.value;
 			const name = found.names.get(key) ?? key;
-			return `${visibility} Const ${name}${as} = ${m.initializer ? this.st.x.text(m.initializer) : 0}`;
+			const value = m.initializer ? this.st.x.text(m.initializer) : '0';
+			if (/\b(?:ChrW?|Unescape)\(/.test(value.replace(/"[^"]*"/g, ''))) {
+				this.computed.push({ name, scope, value });
+				return [];
+			}
+			return `${visibility} Const ${name}${as} = ${value}`;
 		});
 		this.st.line(s, ...lines);
 		return true;

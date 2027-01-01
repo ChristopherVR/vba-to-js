@@ -132,6 +132,7 @@ export class MemberWriter {
 		const ambiguous =
 			(enumMembers.get(lower(prop)) ?? 0) > 1 ||
 			this.proc.hides(prop) ||
+			this.isMember(prop) ||
 			this.isDeclared(prop) ||
 			(this.ctx.handwritten && this.isShared(prop));
 		if (!ambiguous) return atom(vbaIdentifier(prop));
@@ -139,8 +140,13 @@ export class MemberWriter {
 		const own = this.ctx.handwritten ? vbaIdentifier(prop) : vbaMember(prop);
 		const member = `${vbaIdentifier(name)}.${own}`;
 		// `Dim color As Color`: the variable hides the enum, which its module names.
-		const home = this.proc.hides(name) && enumModules.get(lower(name));
+		const home = (this.proc.hides(name) || this.isMember(name)) && enumModules.get(lower(name));
 		return atom(home ? `${home}.${member}` : member);
+	}
+
+	/** Whether the class has a member of a name: `Pop` is its method `pop` there, not `Op.Pop`. */
+	private isMember(name: string): boolean {
+		return this.ctx.info.cls?.members.has(lower(name)) ?? false;
 	}
 
 	/** Whether a procedure of any module has a name, which is then ambiguous without its owner. */

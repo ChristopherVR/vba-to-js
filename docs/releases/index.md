@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.237](./0.1.237) | 2027-01-01 | Any text in VBA modules, statements of more than one line, code pages, normalize.      |
 | [0.1.236](./0.1.236) | 2027-01-01 | Setters that take null, jumps out of try/finally, parseInt with a base, CallByName.    |
 | [0.1.235](./0.1.235) | 2027-01-01 | Namespaces, endless generators as values, Object.is and strings.raw.                   |
 | [0.1.234](./0.1.234) | 2027-01-01 | Optional members of interfaces, and interfaces that extend others.                     |

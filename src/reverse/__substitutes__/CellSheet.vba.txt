@@ -164,14 +164,14 @@ Private Function sum(ByVal f As String, ByRef path As Variant) As Double
     Dim items As Variant
     items = Split(f, "+")
     Dim mapped As Variant
-    Dim result As Variant
+    Dim result As String
     Dim i As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(items))
     For i = LBound(items) To UBound(items)
         Dim t As String
         t = items(i)
         result = TsSupport.StrTrim(t, True, True)
-        If IsObject(result) Then Set mapped(i - LBound(items)) = result Else mapped(i - LBound(items)) = result
+        mapped(i - LBound(items)) = result
     Next
     result2 = 0
     For i2 = LBound(mapped) To UBound(mapped)
@@ -188,8 +188,8 @@ Private Function sum(ByVal f As String, ByRef path As Variant) As Double
         Dim i3 As Long
         mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(items2))
         For i3 = LBound(items2) To UBound(items2)
-            Dim x As Variant
-            TsSupport.LetAny x, items2(i3)
+            Dim x As String
+            x = items2(i3)
             Dim choice As Double
             If TsSupport.NewRegExp("^[A-Z]\d+$").Test(TsSupport.StrTrim(x, True, True)) Then
                 choice = getValue(TsSupport.StrTrim(x, True, True), path)

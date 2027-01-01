@@ -10,7 +10,7 @@ import { isNumber } from './substitutes/numbers';
 import { ofValues } from './substitutes/value-of';
 import { isNumeric } from './sums';
 import { wide } from './whole-numbers';
-import { PREC, atom, binaryOut, stringOut, unaryOut, wrap, type Out } from './syntax';
+import { PREC, atom, binaryOut, unaryOut, wrap, type Out } from './syntax';
 
 /** JavaScript binary operators and their VBA spelling (`===` and `+` are decided per use). */
 const BINARY: Readonly<Record<string, string>> = {
@@ -57,7 +57,7 @@ export class OperatorWriter {
 		const parts: Out[] = [];
 		e.quasis.forEach((q, i) => {
 			const text = q.value.cooked ?? q.value.raw;
-			if (text) parts.push(stringOut(text));
+			if (text) parts.push(this.x.literal(text));
 			const x = e.expressions[i];
 			if (x) parts.push(this.x.sub.library.templatePart(x as B.Expression));
 		});

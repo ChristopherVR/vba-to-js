@@ -368,7 +368,7 @@ Private Function coerce(ByVal v As Variant) As Variant
         Dim choice2 As Variant
         value2 = VarType(v) = vbString
         If TsSupport.IsTruthy(value2) Then
-            TsSupport.LetAny value2, TsSupport.StrTrim(v, True, True)
+            value2 = TsSupport.StrTrim(v, True, True)
         End If
         If TsSupport.IsTruthy(value2) Then
             choice2 = TsSupport.NumberOrNull(v)

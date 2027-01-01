@@ -209,7 +209,7 @@ Private Function eval(ByVal k As String, ByVal done As Object, ByRef path As Var
     If TsSupport.ArrayIndexOf(path, k) >= 0 Then
         TsSupport.ThrowValue TsSupport.NewCycleError(TsSupport.ArrayConcat(path, Array(k)))
     End If
-    If Not TsSupport.IsTruthy(TsSupport.StrStartsWith(TsSupport.GetMember(c, "raw"), "=")) Then
+    If Not TsSupport.StrStartsWith(TsSupport.GetMember(c, "raw"), "=") Then
         Dim n As Variant
         n = TsSupport.NumberOrNull(TsSupport.GetMember(c, "raw"))
         Dim test As Boolean

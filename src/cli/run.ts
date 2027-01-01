@@ -7,6 +7,7 @@ import { reverseModules, type ReverseOptions, type TsModuleInput } from '../reve
 import { translateModules, type TranslateOptions, type VbaModuleInput } from '../translate/index';
 import { moduleKinds, type VbaFile } from './module-kind';
 import { USAGE, UsageError, parseArgs, type CliCommand } from './args';
+import { CodePage } from './code-page';
 import { collectFiles, readText, UnsafePathError, vbaModuleName, writeText } from './files';
 
 /** Where the CLI prints. */
@@ -43,6 +44,7 @@ export async function runCli(argv: readonly string[], output: CliOutput): Promis
 	let cmd: CliCommand;
 	try {
 		cmd = parseArgs(argv);
+		codePage(cmd);
 	} catch (e) {
 		if (!(e instanceof UsageError)) throw e;
 		output.stderr(`${e.message}\n\n${USAGE}`);
@@ -95,8 +97,10 @@ export async function runCli(argv: readonly string[], output: CliOutput): Promis
 	else {
 		for (const f of [...result.files, ...result.support]) {
 			try {
-				if (!writeText(out, f.fileName, f.code, result.ansi)) {
-					output.stderr(`${f.fileName}: written as UTF-8; the VBA editor reads ANSI\n`);
+				if (!writeText(out, f.fileName, f.code, result.ansi ? codePage(cmd) : null)) {
+					output.stderr(
+						`${f.fileName}: written as UTF-8, which the VBA editor does not read: it has characters that are not in the code page (see --code-page)\n`,
+					);
 				}
 			} catch (e) {
 				if (!(e instanceof UnsafePathError)) throw e;
@@ -117,10 +121,12 @@ const UNDECLARED: ReadonlySet<string> = new Set([
 /** Text for the terminal: control characters (escape sequences, line breaks) shown as `?`. */
 const printable = (text: string): string => text.replace(/[\u0000-\u001f\u007f-\u009f]/g, '?');
 
+const codePage = (cmd: CliCommand): CodePage => new CodePage(cmd.codePage ?? undefined);
+
 /** The VBA modules under the command's inputs. */
 function vbaInputs(cmd: CliCommand): VbaModuleInput[] {
 	const files = collectFiles(cmd.inputs, ['.bas', '.cls', '.frm']).map((path): VbaFile => {
-		const source = readText(path);
+		const source = readText(path, codePage(cmd));
 		return { path, name: vbaModuleName(path, source), source };
 	});
 	const kinds = moduleKinds(files);
@@ -150,7 +156,7 @@ function translate(cmd: CliCommand): Result {
 function reverse(cmd: CliCommand): Result {
 	const inputs = collectFiles(cmd.inputs, ['.ts']).map((path): TsModuleInput => ({
 		fileName: basename(path),
-		source: readText(path),
+		source: readText(path, codePage(cmd)),
 	}));
 	const options: ReverseOptions = cmd.helpers ? { helpersModule: cmd.helpers } : {};
 	const result = reverseModules(inputs, options);

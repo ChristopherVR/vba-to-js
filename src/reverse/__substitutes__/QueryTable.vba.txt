@@ -139,7 +139,7 @@ Public Function orderBy(ParamArray colsGiven() As Variant) As Query
         Dim c As Variant
         TsSupport.LetAny c, cols(i)
         Dim choice As Object
-        If TsSupport.IsTruthy(TsSupport.StrStartsWith(c, "-")) Then
+        If TsSupport.StrStartsWith(c, "-") Then
             Set choice = TsSupport.NewObject("col", TsSupport.Slice(c, 1), "dir", -1)
         Else
             Set choice = TsSupport.NewObject("col", c, "dir", 1)

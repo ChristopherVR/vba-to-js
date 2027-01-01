@@ -3911,3 +3911,88 @@ let 440 VBAProject|Automation error
 late-2147220991 Me|timeout
 early-2147220991 Me|timeout
 boom
+=== enum_member_hidden
+--- M standard
+Option Explicit
+Public Enum Op
+    Push
+    Pop
+    Count = 9
+End Enum
+Sub Main()
+    Dim s As New Stack
+    s.Run Op.Push, 4: s.Run Op.Push, 5
+    Debug.Print s.Run(Op.Count); s.Run(Op.Pop); s.Run(Op.Count); s.Run(7); Pop; Op.Count
+End Sub
+--- Stack class
+Option Explicit
+Private items As New Collection
+Public Function Pop() As Long
+    Pop = items(items.Count): items.Remove items.Count
+End Function
+Public Sub Push(ByVal n As Long): items.Add n: End Sub
+Public Property Get Count() As Long: Count = items.Count: End Property
+Public Function Run(ByVal what As Op, Optional ByVal n As Long) As Long
+    Select Case what
+        Case Op.Push: Push n: Run = n
+        Case Op.Pop: Run = Pop
+        Case Op.Count: Run = Count
+        Case Else: Run = -Op.Count
+    End Select
+End Function
+--- prints
+ 2  5  1 -9  1  9 
+=== long_statements
+--- M standard
+Sub Main()
+    Dim s As String, v
+    s = "a" & _
+        "part 00 part 00 part 00 part 00 part 00 part 00 part 00 part 00 part 00 part 00 part 00 part 00 " & _
+        "part 01 part 01 part 01 part 01 part 01 part 01 part 01 part 01 part 01 part 01 part 01 part 01 " & _
+        "part 02 part 02 part 02 part 02 part 02 part 02 part 02 part 02 part 02 part 02 part 02 part 02 " & _
+        "part 03 part 03 part 03 part 03 part 03 part 03 part 03 part 03 part 03 part 03 part 03 part 03 " & _
+        "part 04 part 04 part 04 part 04 part 04 part 04 part 04 part 04 part 04 part 04 part 04 part 04 " & _
+        "part 05 part 05 part 05 part 05 part 05 part 05 part 05 part 05 part 05 part 05 part 05 part 05 " & _
+        "part 06 part 06 part 06 part 06 part 06 part 06 part 06 part 06 part 06 part 06 part 06 part 06 " & _
+        "part 07 part 07 part 07 part 07 part 07 part 07 part 07 part 07 part 07 part 07 part 07 part 07 " & _
+        "part 08 part 08 part 08 part 08 part 08 part 08 part 08 part 08 part 08 part 08 part 08 part 08 " & _
+        "part 09 part 09 part 09 part 09 part 09 part 09 part 09 part 09 part 09 part 09 part 09 part 09 " & _
+        "part 10 part 10 part 10 part 10 part 10 part 10 part 10 part 10 part 10 part 10 part 10 part 10 " & _
+        "part 11 part 11 part 11 part 11 part 11 part 11 part 11 part 11 part 11 part 11 part 11 part 11 " & _
+        "part 12 part 12 part 12 part 12 part 12 part 12 part 12 part 12 part 12 part 12 part 12 part 12 " & _
+        "part 13 part 13 part 13 part 13 part 13 part 13 part 13 part 13 part 13 part 13 part 13 part 13 " & _
+        "part 14 part 14 part 14 part 14 part 14 part 14 part 14 part 14 part 14 part 14 part 14 part 14 " & _
+        "part 15 part 15 part 15 part 15 part 15 part 15 part 15 part 15 part 15 part 15 part 15 part 15 " & _
+        "part 16 part 16 part 16 part 16 part 16 part 16 part 16 part 16 part 16 part 16 part 16 part 16 " & _
+        "part 17 part 17 part 17 part 17 part 17 part 17 part 17 part 17 part 17 part 17 part 17 part 17 " & _
+        "part 18 part 18 part 18 part 18 part 18 part 18 part 18 part 18 part 18 part 18 part 18 part 18 " & _
+        "part 19 part 19 part 19 part 19 part 19 part 19 part 19 part 19 part 19 part 19 part 19 part 19 " & _
+        "end"
+    Debug.Print Len(s); Right$(s, 12)
+    v = Array( _
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, _
+        1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1011, _
+        2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, _
+        3000, 3001, 3002, 3003, 3004, 3005, 3006, 3007, 3008, 3009, 3010, 3011, _
+        4000, 4001, 4002, 4003, 4004, 4005, 4006, 4007, 4008, 4009, 4010, 4011, _
+        5000, 5001, 5002, 5003, 5004, 5005, 5006, 5007, 5008, 5009, 5010, 5011, _
+        6000, 6001, 6002, 6003, 6004, 6005, 6006, 6007, 6008, 6009, 6010, 6011, _
+        7000, 7001, 7002, 7003, 7004, 7005, 7006, 7007, 7008, 7009, 7010, 7011, _
+        8000, 8001, 8002, 8003, 8004, 8005, 8006, 8007, 8008, 8009, 8010, 8011, _
+        9000, 9001, 9002, 9003, 9004, 9005, 9006, 9007, 9008, 9009, 9010, 9011, _
+        10000, 10001, 10002, 10003, 10004, 10005, 10006, 10007, 10008, 10009, 10010, 10011, _
+        11000, 11001, 11002, 11003, 11004, 11005, 11006, 11007, 11008, 11009, 11010, 11011, _
+        12000, 12001, 12002, 12003, 12004, 12005, 12006, 12007, 12008, 12009, 12010, 12011, _
+        13000, 13001, 13002, 13003, 13004, 13005, 13006, 13007, 13008, 13009, 13010, 13011, _
+        14000, 14001, 14002, 14003, 14004, 14005, 14006, 14007, 14008, 14009, 14010, 14011, _
+        15000, 15001, 15002, 15003, 15004, 15005, 15006, 15007, 15008, 15009, 15010, 15011, _
+        16000, 16001, 16002, 16003, 16004, 16005, 16006, 16007, 16008, 16009, 16010, 16011, _
+        17000, 17001, 17002, 17003, 17004, 17005, 17006, 17007, 17008, 17009, 17010, 17011, _
+        18000, 18001, 18002, 18003, 18004, 18005, 18006, 18007, 18008, 18009, 18010, 18011, _
+        19000, 19001, 19002, 19003, 19004, 19005, 19006, 19007, 19008, 19009, 19010, 19011, _
+        1)
+    Debug.Print UBound(v); v(200)
+End Sub
+--- prints
+ 1924  part 19 end
+ 240  16008 

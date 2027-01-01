@@ -96,8 +96,21 @@ const CONTROL: Readonly<Record<string, string>> = {
 const beyondAnsi = (code: number): boolean =>
 	code === 0x2028 || code === 0x2029 || (code >= 0xd800 && code <= 0xdfff);
 
-/** A string as a VBA expression: `"a""b"`, with control characters joined in (`"a" & vbLf`). */
-export function stringOut(value: string): Out {
+/** What windows-1252 has beyond Latin-1. */
+const WINDOWS = new Set('€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–\u2014˜™š›œžŸ');
+
+/** What a module of the VBA editor does not hold: it is in the code page of Windows, 1252 as a rule. */
+export const beyondWindows = (c: string): boolean =>
+	(c > '\xff' && !WINDOWS.has(c)) || (c >= '\x7f' && c < '\xa0');
+
+/**
+ * A string as a VBA expression: `"a""b"`, with control characters joined in (`"a" & vbLf`), and any
+ * other that a module may not hold as `ChrW(8594)`. Text that came from a VBA module (`isKept`) goes
+ * back as it was.
+ */
+export function stringOut(value: string, isKept = false): Out {
+	const isBeyond = (c: string): boolean =>
+		isKept ? beyondAnsi(c.charCodeAt(0)) : beyondWindows(c);
 	const parts: string[] = [];
 	let text = '';
 	for (let i = 0; i < value.length; i++) {
@@ -105,7 +118,7 @@ export function stringOut(value: string): Out {
 		const ch = value[i] as string;
 		const named = CONTROL[pair] ?? CONTROL[ch];
 		const code = ch.charCodeAt(0);
-		if (named || code < 32 || code === 0x85 || beyondAnsi(code)) {
+		if (named || code < 32 || code === 0x85 || isBeyond(ch)) {
 			if (text) parts.push(`"${text}"`);
 			text = '';
 			parts.push(named ?? `${code < 32 ? 'Chr' : 'ChrW'}(${code})`);
@@ -117,6 +130,10 @@ export function stringOut(value: string): Out {
 		? atom(parts[0] as string)
 		: { text: parts.join(' & '), prec: PREC.concat };
 }
+
+/** Whether a string can be written without a call of Chr or ChrW, which no Const can have. */
+export const isConstantText = (value: string, isKept: boolean): boolean =>
+	!/Chr/.test(stringOut(value, isKept).text.replace(/"[^"]*"/g, ''));
 
 /** A number literal as VBA writes it (`&HFF`, `1E+21`, `0.5`). */
 export function numberOut(value: number, raw: string | undefined): Out {

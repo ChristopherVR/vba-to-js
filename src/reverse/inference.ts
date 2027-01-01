@@ -26,6 +26,7 @@ import {
 	plainer,
 	type VbaType,
 } from './types';
+import { isString } from './vba-types';
 
 const lower = (s: string): string => s.toLowerCase();
 const typeNamed = (name: string, object = false): VbaType => ({ ...VARIANT, name, object });
@@ -478,8 +479,7 @@ export class TypeInference {
 		let loose = false;
 		for (const i of items) {
 			if (!i) return VARIANT;
-			const k =
-				i.type === 'SpreadElement' ? (this.kindOf(i.argument)?.list ?? null) : this.kindOf(i);
+			const k = i.type === 'SpreadElement' ? this.spread(i.argument) : this.kindOf(i);
 			loose ||= !!k?.object && !!(k.missing || k.undef);
 			// Two Variants are of one kind only when both are BigInts.
 			if (k?.name === 'Variant' && !k.big && !k.list && items.length > 1) return VARIANT;
@@ -491,6 +491,12 @@ export class TypeInference {
 		return t && NUMBERS.includes(t.name)
 			? typeNamed('Double')
 			: ((loose ? maybe(t) : t) ?? VARIANT);
+	}
+
+	/** What `...list` and `...text` add to an array literal. */
+	private spread(e: B.Expression): VbaType | null {
+		const t = this.kindOf(e);
+		return t?.list ?? (isString(t) && !t?.array ? STRING : null);
 	}
 
 	private numbers(a: VbaType, b: VbaType): boolean {

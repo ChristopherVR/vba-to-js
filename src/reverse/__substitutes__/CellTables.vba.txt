@@ -94,14 +94,14 @@ Public Function read(ByVal text As String) As Variant
         Dim items2 As Variant
         items2 = Split(l, ",")
         Dim mapped2 As Variant
-        Dim result2 As Variant
+        Dim result2 As String
         Dim i3 As Long
         mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(items2))
         For i3 = LBound(items2) To UBound(items2)
             Dim c As String
             c = items2(i3)
             result2 = TsSupport.StrTrim(c, True, True)
-            If IsObject(result2) Then Set mapped2(i3 - LBound(items2)) = result2 Else mapped2(i3 - LBound(items2)) = result2
+            mapped2(i3 - LBound(items2)) = result2
         Next
         result = mapped2
         mapped(i2 - LBound(items)) = result

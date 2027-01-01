@@ -1,0 +1,80 @@
+' warning substitute 3:7 A module variable cannot have an initial value in VBA: Initialise sets it, and each procedure of the module calls it first
+' warning substitute 8:2 console.log is Debug.Print (the Immediate window); numbers are written as VBA writes them (15 significant digits, the system's decimal separator) (reported at its first use in the module)
+' ==== LongTexts.bas
+Attribute VB_Name = "LongTexts"
+Private initialised As Boolean
+' Text and statements that are longer than a line of VBA.
+' Комментарий → with é.
+Private RU As String
+Private Const EN = "The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick " _
+	& "brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. The quick brown fox jumps over the lazy dog, again and again. "
+Public Sub main()
+    If Not initialised Then Initialise
+    Debug.Print CStr(Len(RU)) & " " & TsSupport.StrSlice(RU, -6) & " " & CStr(Len(EN)) & " " & TsSupport.StrSlice(EN, -7)
+    Debug.Print CStr(TsSupport.ArrayLength(Split(TsSupport.Unescape("\u0421\u044a\u0435\u0448\u044c \u0436\u0435 \u0435\u0449\u0451 \u044d\u0442\u0438\u0445 \u043c\u044f\u0433\u043a\u0438\u0445 \u0444\u0440\u0430\u043d\u0446\u0443\u0437\u0441\u043a\u0438\u0445 \u0431\u0443\u043b\u043e\u043a \u0434\u0430 \u0432\u044b\u043f\u0435\u0439 \u0447\u0430\u044e. \u0421\u044a\u0435\u0448\u044c \u0436\u0435 \u0435\u0449\u0451 \u044d\u0442\u0438\u0445 \u043c\u044f\u0433\u043a\u0438\u0445 \u0444\u0440\u0430\u043d\u0446\u0443\u0437\u0441\u043a\u0438\u0445 \u0431\u0443\u043b\u043e\u043a \u0434\u0430 \u0432\u044b\u043f\u0435\u0439 \u0447\u0430\u044e. "), " "))) & " " _
+    	& (TsSupport.Unescape("\u0421\u044a\u0435\u0448\u044c \u0436\u0435 \u0435\u0449\u0451 \u044d\u0442\u0438\u0445 \u043c\u044f\u0433\u043a\u0438\u0445 \u0444\u0440\u0430\u043d\u0446\u0443\u0437\u0441\u043a\u0438\u0445 \u0431\u0443\u043b\u043e\u043a \u0434\u0430 \u0432\u044b\u043f\u0435\u0439 \u0447\u0430\u044e. \u0421\u044a\u0435\u0448\u044c \u0436\u0435 \u0435\u0449\u0451 \u044d\u0442\u0438\u0445 \u043c\u044f\u0433\u043a\u0438\u0445 \u0444\u0440\u0430\u043d\u0446\u0443\u0437\u0441\u043a\u0438\u0445 \u0431\u0443\u043b\u043e\u043a \u0434\u0430 \u0432\u044b\u043f\u0435\u0439 \u0447\u0430\u044e. \u0421\u044a\u0435\u0448\u044c \u0436\u0435 \u0435\u0449\u0451 \u044d\u0442\u0438\u0445 \u043c\u044f\u0433\u043a\u0438\u0445 \u0444\u0440\u0430\u043d\u0446\u0443\u0437\u0441\u043a\u0438\u0445 \u0431\u0443\u043b\u043e\u043a \u0434\u0430 \u0432\u044b\u043f\u0435\u0439 \u0447\u0430\u044e.  ") & 1 _
+    	+ 1 & TsSupport.Unescape(" ""q"" \\ \u041f\u0440\u0438\u0432\u0435\u0442, \u043c\u0438\u0440"))
+End Sub
+
+Private Sub Initialise()
+    initialised = True
+    RU = TsSupport.Unescape("\u0421\u044a\u0435\u0448\u044c \u0436\u0435 \u0435\u0449\u0451 \u044d\u0442\u0438\u0445 \u043c\u044f\u0433\u043a\u0438\u0445 \u0444\u0440\u0430\u043d\u0446\u0443\u0437\u0441\u043a\u0438\u0445 \u0431\u0443\u043b\u043e\u043a \u0434\u0430 \u0432\u044b\u043f\u0435\u0439 \u0447\u0430\u044e. \u0421\u044a\u0435\u0448\u044c \u0436\u0435 \u0435\u0449\u0451 \u044d\u0442\u0438\u0445 \u043c\u044f\u0433\u043a\u0438\u0445 \u0444\u0440\u0430\u043d\u0446\u0443\u0437\u0441\u043a\u0438\u0445 \u0431\u0443\u043b\u043e\u043a \u0434\u0430 \u0432\u044b\u043f\u0435\u0439 \u0447\u0430\u044e. \u0421\u044a\u0435\u0448\u044c \u0436\u0435 \u0435\u0449\u0451 \u044d\u0442\u0438\u0445 \u043c\u044f\u0433\u043a\u0438\u0445 \u0444\u0440\u0430\u043d\u0446\u0443\u0437\u0441\u043a\u0438\u0445 \u0431\u0443\u043b\u043e\u043a \u0434\u0430 \u0432\u044b\u043f\u0435\u0439 \u0447\u0430\u044e. " _
+    	& "\u0421\u044a\u0435\u0448\u044c \u0436\u0435 \u0435\u0449\u0451 \u044d\u0442\u0438\u0445 \u043c\u044f\u0433\u043a\u0438\u0445 \u0444\u0440\u0430\u043d\u0446\u0443\u0437\u0441\u043a\u0438\u0445 \u0431\u0443\u043b\u043e\u043a \u0434\u0430 \u0432\u044b\u043f\u0435\u0439 \u0447\u0430\u044e. \u0421\u044a\u0435\u0448\u044c \u0436\u0435 \u0435\u0449\u0451 \u044d\u0442\u0438\u0445 \u043c\u044f\u0433\u043a\u0438\u0445 \u0444\u0440\u0430\u043d\u0446\u0443\u0437\u0441\u043a\u0438\u0445 \u0431\u0443\u043b\u043e\u043a \u0434\u0430 \u0432\u044b\u043f\u0435\u0439 \u0447\u0430\u044e. \u0421\u044a\u0435\u0448\u044c \u0436\u0435 \u0435\u0449\u0451 \u044d\u0442\u0438\u0445 \u043c\u044f\u0433\u043a\u0438\u0445 \u0444\u0440\u0430\u043d\u0446\u0443\u0437\u0441\u043a\u0438\u0445 \u0431\u0443\u043b\u043e\u043a \u0434\u0430 \u0432\u044b\u043f\u0435\u0439 \u0447\u0430\u044e. ")
+End Sub
+' ==== TsSupport.bas
+Attribute VB_Name = "TsSupport"
+' Procedures the reverse translator's substitutes call (vba-to-js).
+Option Explicit
+
+' The number of items of an array (0 for one without bounds yet).
+Public Function ArrayLength(ByRef arr As Variant) As Long
+    If Not IsArray(arr) Then Exit Function
+    On Error GoTo NoBounds
+    ArrayLength = UBound(arr) - LBound(arr) + 1
+    Exit Function
+NoBounds:
+    ArrayLength = 0
+End Function
+
+' Truncate before interpreting a negative offset and clamp before narrowing to Long.
+' For substring, negative positions clamp to zero instead of counting from the end.
+Public Function Position(ByVal value As Variant, ByVal n As Long, ByVal fallback As Long, Optional ByVal countFromEnd As Boolean = True) As Long
+    Dim offset As Double
+    If IsMissing(value) Or IsEmpty(value) Then
+        Position = fallback
+        Exit Function
+    End If
+    If IsNull(value) Then Exit Function
+    offset = Fix(CDbl(value))
+    If countFromEnd And offset < 0 Then offset = n + offset
+    If offset >= n Then
+        Position = n
+    ElseIf offset > 0 Then
+        Position = offset
+    End If
+End Function
+
+' Part of a string (s.slice(start, end)); a negative position counts from the end.
+Public Function StrSlice(ByVal s As String, Optional ByVal startAt As Variant, Optional ByVal endAt As Variant) As String
+    Dim a As Long, b As Long
+    a = Position(startAt, Len(s), 0)
+    b = Position(endAt, Len(s), Len(s))
+    If b > a Then StrSlice = Mid$(s, a + 1, b - a)
+End Function
+
+' Text with characters that a module cannot hold, each written as \u and its four digits.
+Public Function Unescape(ByVal s As String) As String
+    Dim i As Long, p As Long
+    p = InStr(s, "\")
+    Do While p > 0
+        If Mid$(s, p + 1, 1) = "u" Then
+            Unescape = Unescape & Mid$(s, i + 1, p - i - 1) & ChrW$(CLng("&H" & Mid$(s, p + 2, 4)))
+            i = p + 5
+        Else
+            Unescape = Unescape & Mid$(s, i + 1, p - i)
+            i = p + 1
+        End If
+        p = InStr(i + 1, s, "\")
+    Loop
+    Unescape = Unescape & Mid$(s, i + 1)
+End Function

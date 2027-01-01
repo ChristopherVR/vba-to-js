@@ -71,12 +71,12 @@ function formatted(
 					],
 					rest: [],
 				};
-			if (words) out.push(stringOut(words));
+			if (words) out.push(x.literal(words));
 			words = '';
 			out.push(kind === 'i' ? atom(`CStr(Fix(${x.text(value as B.Expression)}))`) : one(value));
 		}
 	}
-	if (words || !out.length) out.push(stringOut(words));
+	if (words || !out.length) out.push(x.literal(words));
 	return { head: [out.reduce((acc, p) => binaryOut('&', acc, p))], rest: values };
 }
 

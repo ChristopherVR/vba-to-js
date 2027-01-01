@@ -4,6 +4,7 @@ import { HELPERS_MODULE } from '../bridge/names';
 import { moduleNameProblem } from '../bridge/vba-names';
 import { DiagnosticBag, START, type Diagnostic } from '../front/diagnostics';
 import { SharedArrays } from './aliases';
+import { withShortLines } from './long-lines';
 import { LooseItems } from './loose-items';
 import { withoutWaiting } from './async';
 import { restoreOrder } from './first';
@@ -243,7 +244,7 @@ function written(
 				name,
 				list.map((p) => ({ ...p, name: withoutMarks(p.name) })),
 			);
-		diagnostics.push(...legalNames(modules, program, names, planned));
+		diagnostics.push(...legalNames(modules, program, names, planned), ...shortLines(modules));
 	} catch (error) {
 		if (!(error instanceof InvalidVbaOutput)) throw error;
 		const bag = new DiagnosticBag('Generated VBA');
@@ -282,6 +283,22 @@ function ownNames(modules: ReversedModule[], program: ProgramInfo, support: stri
 	const code = qualifyLibrary(modules, support, translated);
 	modules.forEach((m, i) => {
 		modules[i] = { ...m, code: code[i] as string, diagnostics: m.diagnostics.map(plainMessage) };
+	});
+}
+
+/** Breaks the lines that are too long for VBA (long-lines.ts). */
+function shortLines(modules: ReversedModule[]): Diagnostic[] {
+	return modules.flatMap((m, i) => {
+		const short = withShortLines(m.code);
+		const bag = new DiagnosticBag(m.name);
+		if (short.tooLong)
+			bag.error(
+				'subset',
+				`Module ${m.name} has a statement of more than 25 lines, which VBA does not take: fill a long list or text in several steps`,
+				START,
+			);
+		modules[i] = { ...m, code: short.code, diagnostics: [...m.diagnostics, ...bag.items] };
+		return bag.items;
 	});
 }
 

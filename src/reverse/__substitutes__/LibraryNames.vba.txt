@@ -114,7 +114,7 @@ Public Sub main()
     Dim asc As Double
     Dim chr As Variant
     For Each chr In TsSupport.StrLetters(left)
-        asc = TsSupport.Add(asc, AscW(Mid$(chr, 1, 1)) And &HFFFF&)
+        asc = asc + (AscW(Mid$(chr, 1, 1)) And &HFFFF&)
     Next
     Debug.Print UCase$(left) & " " & CStr(lenValue) & " " & CStr(asc) & " " & CStr(now) & " " & rnd & " " & ChrW(65)
     rnd = TsSupport.StrSubstring(left, 1)
@@ -854,19 +854,6 @@ Private Function IsNumberText(ByVal text As String) As Boolean
         End If
     Next
     IsNumberText = digits > 0
-End Function
-
-' a + b for values whose types are not known: a sum of numbers, or the texts one after the other.
-Public Function Add(ByVal a As Variant, ByVal b As Variant) As Variant
-    If VarType(a) = vbDecimal And VarType(b) = vbDecimal Then
-        Add = a + b
-    ElseIf VarType(a) = vbString Or VarType(b) = vbString Or IsObject(a) Or IsObject(b) Or IsArray(a) Or IsArray(b) Then
-        Add = ToText(a) & ToText(b)
-    ElseIf IsNull(a) Or IsNull(b) Then
-        Add = Null
-    Else
-        Add = ToNumber(a) + ToNumber(b)
-    End If
 End Function
 
 ' A new Timer, made with the arguments of its TypeScript constructor (new Timer(...)).

@@ -21,6 +21,8 @@ export interface CliCommand {
 	readonly async: boolean;
 	/** `--import-helpers`: import `vba-to-js/helpers` instead of writing vba-helpers.js. */
 	readonly importHelpers: boolean;
+	/** `--code-page 1250`: what the VBA files are in; Windows-1252 unless given. */
+	readonly codePage: string | null;
 	/** `--global Name` (repeated): host objects the compiled program may name (compile only). */
 	readonly globals: readonly string[];
 	/** `--global-object`: names declared nowhere are members of the host's (compile only). */
@@ -28,9 +30,9 @@ export interface CliCommand {
 }
 
 export const USAGE = `Usage:
-  vba-to-js translate <file.bas|file.cls|file.frm|dir>... [--out dir] [--import-helpers] [--helpers spec] [--host spec] [--camel-case] [--exact-numbers form] [--async]
-  vba-to-js compile <file.bas|file.cls|file.frm|dir>... [--out dir] [--global Name]... [--global-object]
-  vba-to-js reverse <file.ts|dir>... [--out dir] [--helpers spec]
+  vba-to-js translate <file.bas|file.cls|file.frm|dir>... [--out dir] [--import-helpers] [--helpers spec] [--host spec] [--camel-case] [--exact-numbers form] [--async] [--code-page n]
+  vba-to-js compile <file.bas|file.cls|file.frm|dir>... [--out dir] [--global Name]... [--global-object] [--code-page n]
+  vba-to-js reverse <file.ts|dir>... [--out dir] [--helpers spec] [--code-page n]
 
 translate  VBA modules to readable TypeScript (one .ts per module).
 reverse    TypeScript written by translate, or the documented subset, back to VBA (.bas/.cls/.frm).
@@ -47,6 +49,8 @@ compile    VBA modules to one fast, standalone JavaScript module (program.js) th
                     add exact members that give JavaScript every digit of a LongLong, Currency or
                     Decimal: form is bigint or string
   --async           write async functions that await the host, dialogs and files, where VBA needs them
+  --code-page n     the Windows code page the VBA editor keeps modules in, for reading and writing
+                    them: 1252 unless given, 1250, 1251, 932, 936 and so on
   --global Name     a host object the compiled program may name (Application, Sheet1); repeat it for
                     each. The objects themselves are given to createProgram when the program runs
   --global-object   the program names members of its application directly (Range, ActiveSheet, xlUp):
@@ -68,6 +72,7 @@ export function parseArgs(argv: readonly string[]): CliCommand {
 		exactNumbers: null,
 		async: false,
 		importHelpers: false,
+		codePage: null,
 		globals: [],
 		globalObject: false,
 	};
@@ -85,6 +90,7 @@ export function parseArgs(argv: readonly string[]): CliCommand {
 	const flags = { camelCase: false, async: false, importHelpers: false, globalObject: false };
 	let exactNumbers: CliCommand['exactNumbers'] = null;
 	const globals: string[] = [];
+	let codePage: string | null = null;
 	for (let i = 0; i < rest.length; i++) {
 		const arg = rest[i] as string;
 		const global = /^--global(?:=(.*))?$/.exec(arg);
@@ -94,6 +100,13 @@ export function parseArgs(argv: readonly string[]): CliCommand {
 			if (name === undefined || !/^[A-Za-z][A-Za-z0-9_]*$/.test(name))
 				throw new UsageError('--global needs a VBA name (Application, Sheet1)');
 			globals.push(name);
+			continue;
+		}
+		const page = /^--code-page(?:=(.*))?$/.exec(arg);
+		if (page) {
+			codePage = page[1] ?? rest[++i] ?? '';
+			if (!/^[\w-]+$/.test(codePage))
+				throw new UsageError('--code-page needs a number such as 1250');
 			continue;
 		}
 		const exact = /^--exact-numbers(?:=(.*))?$/.exec(arg);
@@ -126,5 +139,5 @@ export function parseArgs(argv: readonly string[]): CliCommand {
 		else inputs.push(arg);
 	}
 	if (inputs.length === 0) throw new UsageError(`${command} needs a file or folder`);
-	return { command, inputs, ...values, ...flags, exactNumbers, globals };
+	return { command, inputs, ...values, ...flags, exactNumbers, codePage, globals };
 }

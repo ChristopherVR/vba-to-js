@@ -118,14 +118,14 @@ Private Function bytes(ByVal s As String) As Variant
     Dim items As Variant
     items = TsSupport.StrLetters(s)
     Dim mapped As Variant
-    Dim result As Variant
+    Dim result As Double
     Dim i2 As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(items))
     For i2 = LBound(items) To UBound(items)
         Dim c As Variant
         TsSupport.LetAny c, items(i2)
-        TsSupport.LetAny result, TsSupport.ToInt32(AscW(Mid$(c, 1, 1)) And &HFFFF&) And &HFF
-        If IsObject(result) Then Set mapped(i2 - LBound(items)) = result Else mapped(i2 - LBound(items)) = result
+        result = AscW(Mid$(c, 1, 1)) And &HFFFF& And &HFF
+        mapped(i2 - LBound(items)) = result
     Next
     bytes = mapped
 End Function

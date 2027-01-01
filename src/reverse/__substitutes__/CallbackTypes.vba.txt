@@ -132,7 +132,7 @@ End Sub
 
 Public Sub TsLambdapart3Lambda2(ByVal s As Variant)
     If Not initialised Then Initialise
-    Debug.Print TsSupport.ShowText(UCase$(s))
+    Debug.Print UCase$(s)
 End Sub
 
 Public Sub part4()

@@ -54,9 +54,9 @@ describe('output paths', () => {
 		} catch {
 			return; // this machine may not create links (Windows without developer mode)
 		}
-		expect(() => writeText(out, 'M.ts', 'overwritten', false)).toThrow(UnsafePathError);
+		expect(() => writeText(out, 'M.ts', 'overwritten', null)).toThrow(UnsafePathError);
 		expect(readFileSync(victim, 'utf8')).toBe('keep');
-		writeText(out, 'N.ts', 'fresh', false);
+		writeText(out, 'N.ts', 'fresh', null);
 		expect(readFileSync(join(out, 'N.ts'), 'utf8')).toBe('fresh');
 		expect(readdirSync(out).sort()).toEqual(['M.ts', 'N.ts']);
 	});

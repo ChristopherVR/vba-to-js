@@ -152,7 +152,7 @@ End Function
 
 Public Function TsLambdatableline(ByVal env As TextTablesEnv, ByRef xs As Variant) As Variant
     Dim mapped As Variant
-    Dim result As Variant
+    Dim result As String
     Dim i2 As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(xs))
     For i2 = LBound(xs) To UBound(xs)
@@ -167,7 +167,7 @@ Public Function TsLambdatableline(ByVal env As TextTablesEnv, ByRef xs As Varian
             choice = TsSupport.StrPad(x, False, env.w(i))
         End If
         result = choice
-        If IsObject(result) Then Set mapped(i2 - LBound(xs)) = result Else mapped(i2 - LBound(xs)) = result
+        mapped(i2 - LBound(xs)) = result
     Next
     TsLambdatableline = TsSupport.StrTrim(TsSupport.JoinText(mapped, " | "), False, True)
 End Function
@@ -282,7 +282,7 @@ Public Function TsLambdatopLambda(ByVal arg As Variant, ByVal arg2 As Variant) A
     Dim value As Variant
     TsSupport.LetAny value, y - x
     If Not TsSupport.IsTruthy(value) Then
-        TsSupport.LetAny value, StrComp(a, b, vbTextCompare)
+        value = StrComp(a, b, vbTextCompare)
     End If
     If IsObject(value) Then Set TsLambdatopLambda = value Else TsLambdatopLambda = value
 End Function

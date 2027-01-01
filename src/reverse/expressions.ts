@@ -20,11 +20,13 @@ import type { ClassInfo } from './program-info';
 import type { StatementWriter } from './statements';
 import { Substitutes } from './substitutes/index';
 import { bare } from './substitutes/bare';
-import { atom, isCall, numberOut, PREC, stringOut, wrap, type Out } from './syntax';
+import { atom, beyondWindows, isCall, numberOut, PREC, stringOut, wrap, type Out } from './syntax';
 import { VARIANT, type VbaType } from './types';
 import { isPlainValue } from './vba-types';
 
 const lower = (s: string): string => s.toLowerCase();
+
+const hex = (c: string): string => c.charCodeAt(0).toString(16).padStart(4, '0');
 
 export class ExpressionWriter {
 	readonly calls: CallWriter;
@@ -68,6 +70,16 @@ export class ExpressionWriter {
 		return this.ctx.program.functions;
 	}
 
+	/** A text of the program; one with many characters that a module may not hold is escaped. */
+	literal(value: string): Out {
+		const plain = stringOut(value, !this.ctx.handwritten);
+		if (!this.ctx.handwritten || value.split('').filter(beyondWindows).length < 6) return plain;
+		const text = value
+			.split('')
+			.map((c) => (c === '\\' ? '\\\\' : c < ' ' || c > '~' ? `\\u${hex(c)}` : c));
+		return atom(`${this.ctx.generated.support.call('Unescape')}(${stringOut(text.join('')).text})`);
+	}
+
 	private written(e: B.Node): Out {
 		switch (e.type) {
 			case 'NumericLiteral':
@@ -75,7 +87,7 @@ export class ExpressionWriter {
 					return this.unsupported(e, `${e.extra?.raw ?? e.value} is beyond the range of a Double`);
 				return numberOut(e.value, (e.extra?.raw as string | undefined) ?? undefined);
 			case 'StringLiteral':
-				return stringOut(e.value);
+				return this.literal(e.value);
 			case 'BooleanLiteral':
 				return atom(e.value ? 'True' : 'False');
 			case 'NullLiteral':

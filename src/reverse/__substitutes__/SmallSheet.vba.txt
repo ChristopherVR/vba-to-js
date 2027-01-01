@@ -251,7 +251,7 @@ Private Function formula(ByVal src As String) As Double
                 v = eval(TsSupport.StrFromCharCodes(c) & r)
                 If TsSupport.TypeOfValue(v) = "number" Then
                     TsSupport.ArrayPush vals, v
-                ElseIf TsSupport.IsTruthy(TsSupport.StrStartsWith(v, "#")) Then
+                ElseIf TsSupport.StrStartsWith(v, "#") Then
                     Err.Raise vbObjectError + 513, , v
                 End If
             Next
@@ -322,7 +322,7 @@ Private Function formula(ByVal src As String) As Double
         End If
         TsSupport.LetAny v, choice2
         If Not TsSupport.TypeOfValue(v) = "number" Then
-            Err.Raise vbObjectError + 513, , IIf(TsSupport.IsTruthy(TsSupport.StrStartsWith(v, "#")), v, "#VALUE")
+            Err.Raise vbObjectError + 513, , IIf(TsSupport.StrStartsWith(v, "#"), v, "#VALUE")
         End If
         If op = "+" Then
             acc = TsSupport.Add(acc, v)

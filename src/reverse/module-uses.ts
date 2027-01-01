@@ -4,6 +4,7 @@
 import type * as B from '@babel/types';
 import { declarationOf } from './file-header';
 import type { ModuleInfo } from './program-info';
+import { isConstantText } from './syntax';
 import { mentions } from './walk';
 
 const lower = (s: string): string => s.toLowerCase();
@@ -98,6 +99,7 @@ function needsValue(v: Variable | undefined): boolean {
 	const init = v?.init;
 	if (!init || init.type === 'NullLiteral') return false;
 	if (init.type === 'Identifier') return init.name !== 'undefined';
+	if (init.type === 'StringLiteral' && !isConstantText(init.value, false)) return true;
 	const literal = /^(?:Numeric|String|Boolean)Literal$/.test(init.type);
 	return !literal || !v.constant;
 }

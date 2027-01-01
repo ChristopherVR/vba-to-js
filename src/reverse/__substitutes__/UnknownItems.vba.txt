@@ -62,14 +62,14 @@ Public Sub main()
     Dim words
     words = Split("the quick fox", " ")
     Dim mapped As Variant
-    Dim result As Variant
+    Dim result As String
     Dim i2 As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(words))
     For i2 = LBound(words) To UBound(words)
         Dim w As String
         w = words(i2)
         result = UCase$(Mid$(w, 1, 1)) & TsSupport.StrSlice(w, 1)
-        If IsObject(result) Then Set mapped(i2 - LBound(words)) = result Else mapped(i2 - LBound(words)) = result
+        mapped(i2 - LBound(words)) = result
     Next
     Debug.Print TsSupport.JoinText(mapped, " ")
     Dim cap As Object
@@ -98,13 +98,13 @@ End Function
 Public Function TsLambdamaincap(Optional ByVal w As Variant) As Variant
     If Not initialised Then Initialise
     If IsMissing(w) Then w = Empty
-    Dim choice As Variant
+    Dim choice As String
     If TsSupport.IsTruthy(w) Then
-        TsSupport.LetAny choice, TsSupport.Add(UCase$(TsSupport.ItemOf(w, 0)), TsSupport.Slice(w, 1))
+        choice = UCase$(TsSupport.ItemOf(w, 0)) & TsSupport.ToText(TsSupport.Slice(w, 1))
     Else
         choice = ""
     End If
-    If IsObject(choice) Then Set TsLambdamaincap = choice Else TsLambdamaincap = choice
+    TsLambdamaincap = choice
 End Function
 
 Private Sub Initialise()

@@ -1,6 +1,6 @@
-// Reading and writing the CLI's files. VBA editor exports are in the Windows ANSI code page, so a
-// file that is not valid UTF-8 is read as Latin-1, and VBA is written as Latin-1 when every
-// character fits (UTF-8 otherwise, which the VBA editor imports as mojibake: a warning says so).
+// Reading and writing the CLI's files. VBA editor exports are in the code page of Windows, so a file
+// that is not valid UTF-8 is read in that, and VBA is written in it when every character of the code
+// fits (UTF-8 otherwise, which the VBA editor imports as mojibake: a warning says so).
 import {
 	lstatSync,
 	mkdirSync,
@@ -12,6 +12,7 @@ import {
 	writeFileSync,
 } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
+import type { CodePage } from './code-page';
 
 /** At most this many files are read from the folders given. */
 const MAX_FILES = 10_000;
@@ -35,13 +36,13 @@ export function collectFiles(inputs: readonly string[], extensions: readonly str
 	return found;
 }
 
-/** A text file, as UTF-8 when it is valid UTF-8 and as Latin-1 otherwise. */
-export function readText(path: string): string {
+/** A text file, as UTF-8 when it is valid UTF-8 and in the code page otherwise. */
+export function readText(path: string, page: CodePage): string {
 	const bytes = readFileSync(path);
 	try {
 		return new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^﻿/, '');
 	} catch {
-		return bytes.toString('latin1');
+		return page.decode(bytes);
 	}
 }
 
@@ -70,24 +71,24 @@ export function outputPath(dir: string, name: string): string {
 }
 
 /**
- * Writes `text` into `dir/name`, as Latin-1 when asked and every character fits. Throws
+ * Writes `text` into `dir/name`, in a code page when one is given and the code fits. Throws
  * {@link UnsafePathError} for a name that is not a file directly in `dir`.
  */
-export function writeText(dir: string, name: string, text: string, ansi: boolean): boolean {
+export function writeText(dir: string, name: string, text: string, page: CodePage | null): boolean {
 	const path = outputPath(dir, name);
 	mkdirSync(dir, { recursive: true });
 	// A link in the output folder would send the write to a file elsewhere: refuse it, and write
 	// through a fresh temporary file renamed into place, which replaces a name, never follows one.
 	if (isLink(path)) throw new UnsafePathError(name, 'is a link in the output folder');
-	const fits = ansi && [...text].every((c) => c.charCodeAt(0) < 256);
+	const bytes = page?.encode(text) ?? null;
 	const temporary = join(dirname(path), `.${name}.${process.pid}.tmp`);
 	try {
-		writeFileSync(temporary, text, { encoding: fits ? 'latin1' : 'utf8', flag: 'wx' });
+		writeFileSync(temporary, bytes ?? text, { encoding: 'utf8', flag: 'wx' });
 		renameSync(temporary, path);
 	} finally {
 		rmSync(temporary, { force: true });
 	}
-	return !ansi || fits;
+	return !page || bytes !== null;
 }
 
 /** Whether `path` is a symbolic link (or junction); false when nothing is there. */

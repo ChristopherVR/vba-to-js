@@ -32,6 +32,7 @@ import { ASKED, refined, refinementUses } from './support-refine';
 import { REGEXP_PROCEDURES } from './support-regexp';
 import { SHOW_PROCEDURES } from './support-show';
 import { STRING_PROCEDURES } from './support-strings';
+import { UNICODE_PROCEDURES } from './support-unicode';
 import { VALUE_PROCEDURES } from './support-values';
 
 /** The procedures, in the order they are written. */
@@ -57,6 +58,7 @@ const PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
 	...ERROR_PROCEDURES,
 	...LIBRARY_PROCEDURES,
 	...NUMBER_TEXT_PROCEDURES,
+	...UNICODE_PROCEDURES,
 	...DATE_PROCEDURES,
 };
 

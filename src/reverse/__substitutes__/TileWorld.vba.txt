@@ -196,11 +196,11 @@ Public Sub Init(ByRef rows As Variant)
         Dim i3 As Long
         mapped2 = TsSupport.NewArray(TsSupport.ArrayLength(items))
         For i3 = LBound(items) To UBound(items)
-            Dim c As Variant
-            TsSupport.LetAny c, items(i3)
+            Dim c As String
+            c = items(i3)
             Dim subject As Variant
             Dim value As Variant
-            TsSupport.LetAny subject, TsSupport.DictGet(TsSupport.NewObject("#", Wall, "D", Door, "X", ExitValue), TsSupport.ToText(c))
+            TsSupport.LetAny subject, TsSupport.DictGet(TsSupport.NewObject("#", Wall, "D", Door, "X", ExitValue), c)
             If TsSupport.IsNullish(subject) Then
                 value = Floor
             Else

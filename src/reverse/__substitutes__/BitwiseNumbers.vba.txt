@@ -30,7 +30,7 @@ Private Function case2() As Variant
     Dim h As Double
     Dim c As Variant
     For Each c In TsSupport.StrLetters("hello world, again and again")
-        h = TsSupport.ToInt32(TsSupport.Add(TsSupport.ShiftLeft(h, 5) - h, AscW(Mid$(c, 1, 1)) And &HFFFF&))
+        h = TsSupport.ToInt32(TsSupport.ShiftLeft(h, 5) - h + (AscW(Mid$(c, 1, 1)) And &HFFFF&))
     Next
     case2 = h
 End Function
@@ -47,7 +47,7 @@ Private Function case4() As Variant
     h = 2166136261
     Dim c As Variant
     For Each c In TsSupport.StrLetters("abc")
-        h = TsSupport.ToInt32(h) Xor TsSupport.ToInt32(AscW(Mid$(c, 1, 1)) And &HFFFF&)
+        h = TsSupport.ToInt32(h) Xor AscW(Mid$(c, 1, 1)) And &HFFFF&
         h = h + (TsSupport.ShiftLeft(h, 1) * 1# + TsSupport.ShiftLeft(h, 4) + TsSupport.ShiftLeft(h, 7) + TsSupport.ShiftLeft(h, 8) + TsSupport.ShiftLeft(h, 24))
     Next
     case4 = TsSupport.ShiftRightZero(h, 0)

@@ -41,6 +41,7 @@ const RESULT: Readonly<Record<string, VbaType>> = {
 	charCodeAt: LONG,
 	codePointAt: VARIANT,
 	localeCompare: LONG,
+	normalize: STRING,
 	split: listType(STRING),
 };
 
@@ -196,6 +197,15 @@ export class StringMethods {
 			case 'toString':
 			case 'valueOf':
 				return s;
+			case 'normalize': {
+				const form = args[0];
+				if (form?.type === 'StringLiteral' && !/^NF[CD]$/.test(form.value))
+					return this.x.unsupported(
+						e,
+						`normalize('${form.value}') has no VBA form: use 'NFC' or 'NFD', which keep characters like ligatures`,
+					);
+				return atom(`${this.support.call('StrNormalize')}(${str}${has(0) ? `, ${a(0)}` : ''})`);
+			}
 			case 'localeCompare':
 				return atom(`StrComp(${str}, ${a(0)}, vbTextCompare)`);
 			default:

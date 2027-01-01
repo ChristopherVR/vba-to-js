@@ -109,9 +109,7 @@ End Function
 Public Function TsLambdaReplaceTableLambda4(ByVal s As Variant) As Variant
     If Not initialised Then Initialise
     If IsMissing(s) And TypeName(s) = "Error" Then s = Empty
-    Dim value As Variant
-    TsSupport.LetAny value, UCase$(s)
-    If IsObject(value) Then Set TsLambdaReplaceTableLambda4 = value Else TsLambdaReplaceTableLambda4 = value
+    TsLambdaReplaceTableLambda4 = UCase$(s)
 End Function
 
 Public Function TsLambdaReplaceTableLambda5(ByVal s As Variant) As Variant

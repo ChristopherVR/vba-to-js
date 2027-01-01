@@ -87,11 +87,11 @@ End Function
 Public Function case1() As String
     Dim v As Variant
     TsSupport.LetAny v, IIf(1 > 0, 2.5, "x")
-    Dim choice As Variant
+    Dim choice As String
     If TsSupport.TypeOfValue(v) = "number" Then
         choice = Format$(v, "0.00")
     Else
-        TsSupport.LetAny choice, UCase$(v)
+        choice = UCase$(v)
     End If
     case1 = choice
 End Function
@@ -102,17 +102,17 @@ Public Function case2() As String
 End Function
 
 Public Function TsLambdacase2f(ByVal v As Variant) As String
-    Dim choice As Variant
+    Dim choice As String
     If TsSupport.TypeOfValue(v) = "number" Then
         choice = Format$(v, "0.0")
     Else
-        Dim choice2 As Variant
+        Dim choice2 As String
         If TsSupport.IsNullValue(v) Then
             choice2 = "none"
         Else
-            TsSupport.LetAny choice2, UCase$(v)
+            choice2 = UCase$(v)
         End If
-        TsSupport.LetAny choice, choice2
+        choice = choice2
     End If
     TsLambdacase2f = choice
 End Function
@@ -129,14 +129,14 @@ Public Function TsLambdacase3f(ByVal v As Variant) As String
         Dim items As Variant
         items = Split(TsSupport.StrTrim(v, True, True), ",")
         Dim mapped As Variant
-        Dim result As Variant
+        Dim result As String
         Dim i2 As Long
         mapped = TsSupport.NewArray(TsSupport.ArrayLength(items))
         For i2 = LBound(items) To UBound(items)
-            Dim x As Variant
-            TsSupport.LetAny x, items(i2)
-            TsSupport.LetAny result, TsSupport.StrPad(x, True, 3, "0")
-            If IsObject(result) Then Set mapped(i2 - LBound(items)) = result Else mapped(i2 - LBound(items)) = result
+            Dim x As String
+            x = items(i2)
+            result = TsSupport.StrPad(x, True, 3, "0")
+            mapped(i2 - LBound(items)) = result
         Next
         choice = TsSupport.JoinText(mapped, "+")
     Else
@@ -156,7 +156,7 @@ Public Function TsLambdacase4f(ByVal v As Variant) As String
     If IsArray(v) Then
         TsSupport.LetAny choice, TsSupport.JoinText(v, "+")
     Else
-        TsSupport.LetAny choice, TsSupport.Add(TsSupport.StrCharAt(v, 0), TsSupport.GetMember(v, "length"))
+        choice = TsSupport.StrCharAt(v, 0) & TsSupport.ToText(TsSupport.GetMember(v, "length"))
     End If
     TsLambdacase4f = choice
 End Function
@@ -169,7 +169,7 @@ End Function
 
 Public Function TsLambdacase5f(ByVal v As Variant) As String
     If VarType(v) = vbString Then
-        TsLambdacase5f = TsSupport.Add(TsSupport.Add(Replace(TsSupport.Slice(v, 1), "b", "c", 1, 1), TsSupport.IndexOf(v, "b")), TsSupport.Includes(v, "b"))
+        TsLambdacase5f = Replace(TsSupport.Slice(v, 1), "b", "c", 1, 1) & TsSupport.ToText(TsSupport.IndexOf(v, "b")) & TsSupport.ToText(TsSupport.Includes(v, "b"))
         Exit Function
     End If
     If TsSupport.TypeOfValue(v) = "number" Then
@@ -344,7 +344,7 @@ Public Function case14() As String
     Const k = "a"
     Dim v As Variant
     TsSupport.LetAny v, TsSupport.DictGet(r, k)
-    case14 = TsSupport.Add(TsSupport.Add(TsSupport.StrTrim(v, True, True), TsSupport.Slice(v, 1)), TsSupport.Length(TsSupport.ToText(v)))
+    case14 = TsSupport.StrTrim(v, True, True) & TsSupport.ToText(TsSupport.Slice(v, 1)) & TsSupport.ToText(TsSupport.Length(TsSupport.ToText(v)))
 End Function
 Public Function case15() As String
     Dim a As Variant

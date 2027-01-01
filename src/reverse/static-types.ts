@@ -40,6 +40,9 @@ const annotationOf = (n: B.Node): B.TSType | null => {
 /** Array methods that give an array of the same items. */
 const SAME = /^(?:filter|slice|sort|reverse|concat|splice|toSorted|toReversed|fill|copyWithin)$/;
 
+/** Array methods that give a callback each item, its index and the array. */
+const EACH = /^(?:map|filter|forEach|some|every|find(?:Last)?(?:Index)?|flatMap)$/;
+
 export class StaticTypes {
 	private readonly bindings: Bindings[] = [];
 	/** The class whose object `this` is. */
@@ -341,12 +344,11 @@ export class StaticTypes {
 			return at === 0 ? (on.shape?.item?.() ?? key) : key;
 		}
 		if (!on?.list) return null;
-		if (/^(?:map|filter|forEach|some|every|find|findIndex|flatMap|findLast)$/.test(name))
-			return at === 0 ? part(on.list) : at === 2 ? on : null;
-		if (name === 'sort') return part(on.list);
-		if (name === 'reduce')
-			return at === 1 ? part(on.list) : at === 0 ? this.of(call.arguments[1]) : null;
-		return null;
+		if (EACH.test(name)) return at === 0 ? part(on.list) : at === 2 ? on : null;
+		if (/^(?:toS|s)ort(?:ed)?$/.test(name)) return part(on.list);
+		if (!/^reduce(?:Right)?$/.test(name)) return null;
+		if (at === 0) return call.arguments[1] ? this.of(call.arguments[1]) : part(on.list);
+		return at === 1 ? part(on.list) : at === 3 ? on : null;
 	}
 
 	/** What a pattern gives the variable `name`. */

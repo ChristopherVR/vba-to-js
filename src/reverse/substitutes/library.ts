@@ -53,6 +53,7 @@ const STRING_ONLY = new Set([
 	'substring',
 	'substr',
 	'localeCompare',
+	'normalize',
 ]);
 
 /** Methods only numbers have. */
@@ -236,6 +237,8 @@ export class LibraryWriter {
 			return this.arrays.resultType(name, t);
 		if (isNumber(t?.name ?? '') && (name === 'toFixed' || name === 'toString')) return STRING;
 		if (this.handwritten && isDynamicReceiver(t) && NUMBER_ONLY.has(name)) return STRING;
+		if (this.handwritten && isDynamicReceiver(t) && STRING_ONLY.has(name))
+			return this.strings.resultType(name);
 		if (!t && this.handwritten && name === 'includes') return BOOLEAN;
 		if (!t && this.handwritten && name === 'indexOf') return LONG;
 		if (this.handwritten && name === 'lastIndexOf' && isDynamicReceiver(t)) return LONG;

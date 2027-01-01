@@ -303,7 +303,7 @@ End Function
 
 Public Function TsLambdatableline(ByVal env As MatrixTablesEnv, ByRef cells As Variant) As String
     Dim mapped As Variant
-    Dim result As Variant
+    Dim result As String
     Dim i2 As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(cells))
     For i2 = LBound(cells) To UBound(cells)
@@ -312,7 +312,7 @@ Public Function TsLambdatableline(ByVal env As MatrixTablesEnv, ByRef cells As V
         Dim i As Long
         i = i2 - LBound(cells)
         result = TsSupport.StrPad(s, False, env.w(i))
-        If IsObject(result) Then Set mapped(i2 - LBound(cells)) = result Else mapped(i2 - LBound(cells)) = result
+        mapped(i2 - LBound(cells)) = result
     Next
     TsLambdatableline = TsSupport.StrTrim(TsSupport.JoinText(mapped, " | "), False, True)
 End Function

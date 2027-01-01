@@ -112,14 +112,14 @@ Private Function cells(ByVal l As String) As Variant
     Dim items2 As Variant
     items2 = Split(TsSupport.NewRegExp("^\||\|$", "g").Replace(l, ""), "|")
     Dim mapped As Variant
-    Dim result As Variant
+    Dim result As String
     Dim i2 As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(items2))
     For i2 = LBound(items2) To UBound(items2)
         Dim c As String
         c = items2(i2)
         result = TsSupport.StrTrim(c, True, True)
-        If IsObject(result) Then Set mapped(i2 - LBound(items2)) = result Else mapped(i2 - LBound(items2)) = result
+        mapped(i2 - LBound(items2)) = result
     Next
     cells = mapped
 End Function

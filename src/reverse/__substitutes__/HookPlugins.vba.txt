@@ -307,9 +307,7 @@ Public name As String
 Public priority As Double
 Public hasBefore As Boolean
 Public Function before(ByVal x As Variant) As Variant
-    Dim value As Variant
-    TsSupport.LetAny value, TsSupport.StrTrim(x, True, True)
-    If IsObject(value) Then Set before = value Else before = value
+    before = TsSupport.StrTrim(x, True, True)
 End Function
 
 Private Sub Class_Initialize()

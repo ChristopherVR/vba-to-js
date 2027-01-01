@@ -9,7 +9,7 @@ import type { ProcedureContext } from './context';
 import { shortType } from './declaration-style';
 import type { ExpressionWriter } from './expressions';
 import { isPlain } from './shapes';
-import { stringOut } from './syntax';
+import { isConstantText } from './syntax';
 import { VARIANT, asClause, heldArray, type VbaType } from './types';
 
 /** A statement that gives a variable the value a new one of its type has (in a loop). */
@@ -59,10 +59,6 @@ export function boundsText(x: ExpressionWriter, bounds: readonly B.Node[]): stri
 		.join(', ');
 }
 
-/** Whether a string can be written without a call of Chr or ChrW, which no Const can have. */
-const isConstantText = (value: string): boolean =>
-	!/Chr/.test(stringOut(value).text.replace(/"[^"]*"/g, ''));
-
 /** Whether an expression is a compile-time constant (literals, operators on them, enum members). */
 export function isConstant(e: B.Node, x: ExpressionWriter): boolean {
 	switch (e.type) {
@@ -70,10 +66,10 @@ export function isConstant(e: B.Node, x: ExpressionWriter): boolean {
 		case 'BooleanLiteral':
 			return true;
 		case 'StringLiteral':
-			return isConstantText(e.value);
+			return isConstantText(e.value, !x.ctx.handwritten);
 		case 'TemplateLiteral':
 			return (
-				e.quasis.every((q) => isConstantText(q.value.cooked ?? '')) &&
+				e.quasis.every((q) => isConstantText(q.value.cooked ?? '', !x.ctx.handwritten)) &&
 				e.expressions.every((p) => isConstant(p, x))
 			);
 		case 'UnaryExpression':

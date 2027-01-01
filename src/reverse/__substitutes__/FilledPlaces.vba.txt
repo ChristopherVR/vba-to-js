@@ -123,9 +123,7 @@ Public Sub part1()
 End Sub
 
 Public Function TsLambdapart1Lambda(ByVal w As Variant) As Variant
-    Dim value As Variant
-    TsSupport.LetAny value, TsSupport.StrCharAt(w, 0)
-    If IsObject(value) Then Set TsLambdapart1Lambda = value Else TsLambdapart1Lambda = value
+    TsLambdapart1Lambda = TsSupport.StrCharAt(w, 0)
 End Function
 
 Public Function TsLambdapart1Lambda2(ByVal n As Variant) As Variant

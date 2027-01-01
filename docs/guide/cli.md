@@ -58,7 +58,12 @@ place, so a failed run never leaves half a file.
 
 ## Character sets
 
-The VBA editor exports and imports modules in the Windows ANSI code page, not UTF-8. The command
-reads a file that is not valid UTF-8 as Latin-1, and writes VBA as Latin-1 when every character
-fits. When one does not, it writes UTF-8 and prints a warning, because the VBA editor would
-import such a file with the wrong characters.
+The VBA editor exports and imports modules in the code page of Windows, not UTF-8. The command reads
+a file that is not valid UTF-8 in that code page, and writes VBA in it. That is 1252 unless you give
+another with `--code-page`, such as 1250 for Central Europe, 1251 for Cyrillic or 932 for Japanese.
+
+Text in TypeScript may have any character: one that a module may not hold is written as
+`ChrW(8594)`, or the whole text with `TsSupport.Unescape`. In a comment it becomes the letter without
+its accent or a question mark. When a VBA module that is translated back has a character that is not
+in the code page, the command writes UTF-8 and prints a warning, because the VBA editor would import
+such a file with the wrong characters.
