@@ -177,6 +177,11 @@ class MethodValues {
 			: ({ ...n, callee: f, arguments: args } as B.Expression);
 	}
 
+	/** Whether a variable holds a function, or is a parameter that may. */
+	private mayBeCalled(e: B.Identifier): boolean {
+		return this.methods.binding(e)?.kind === 'parameter' || !!this.methods.signatureOf(e);
+	}
+
 	/** `list.map(f, to)` as `list.map(f.bind(to))`. */
 	private walked(n: B.CallExpression | B.OptionalCallExpression): undefined {
 		const lent = /^(?:call|apply|bind)$/.test(memberName(n.callee as Access) ?? '')
@@ -186,6 +191,9 @@ class MethodValues {
 		// (A class can have a method `map` of its own, whose second argument is something else.)
 		const c = n.callee as Access;
 		if (this.methods.isOwn(c, memberName(c) ?? '')) return;
+		// (`utils.map(list, double)`: a function is no `this`, and that is a `map` of the program.)
+		if (isFunction(lent.to) || this.methods.signatureOf(lent.to)) return;
+		if (lent.f.type === 'Identifier' && !this.mayBeCalled(lent.f)) return;
 		const bound = this.borrowed(call(member(lent.f, 'bind'), [lent.to]));
 		if (bound) n.arguments = [bound];
 	}

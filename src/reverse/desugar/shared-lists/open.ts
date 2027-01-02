@@ -2,7 +2,7 @@
 // `for (const x of list.items)`, so that every later pass sees an array.
 import type * as B from '@babel/types';
 import { plain } from '../../array-changes';
-import { find, id, keyName } from '../rewrite';
+import { find, id, isFunction, keyName } from '../rewrite';
 import { keyword, listOf, support } from '../support-call';
 import { FIELD } from './field';
 
@@ -46,11 +46,20 @@ export function openLists(programs: readonly B.Program[], types: Classes, name: 
 	const changes: (() => void)[] = [];
 	const own = new Set(
 		programs.flatMap((p) =>
-			find(p, (n): n is B.Node => /^(?:Class|Object)Method$/.test(n.type)).map(keyName),
+			find(p, (n): n is B.Node => /^(?:Class|Object)(?:Method|Property)$/.test(n.type)).flatMap(
+				(m) => ('value' in m && !(m.value && isFunction(m.value as B.Node)) ? [] : [keyName(m)]),
+			),
+		),
+	);
+	// (`n.filter` that is not called is a field of the program.)
+	const called = new Set<B.Node>(
+		programs.flatMap((p) =>
+			find(p, (n): n is B.CallExpression => n.type === 'CallExpression').map((c) => c.callee),
 		),
 	);
 	/** `todos.map(f)` of a value that nothing says the type of: it may be such a list. */
 	const isOpen = (m: Member): boolean =>
+		called.has(m) &&
 		!m.computed &&
 		m.property.type === 'Identifier' &&
 		ONLY_LISTS.test(m.property.name) &&

@@ -13,6 +13,7 @@ import { BigInts } from './bigint';
 import { Bits } from './bits';
 import { CallbackWriter } from './callbacks';
 import { CollectionWriter } from './collections';
+import { isFunction } from '../desugar/rewrite';
 import { ConditionalWriter } from './conditional';
 import { DestructureWriter } from './destructure';
 import { HeldArrays } from './held-arrays';
@@ -32,6 +33,15 @@ import { ErrorSubstitutes } from './try';
 import { TypeTests } from './type-tests';
 import { OwnOrLibrary } from './own-or-library';
 import { UnknownMembers } from './unknown-members';
+
+/** `text.replace(pattern, (all) => ...)`. */
+const isReplacing = ({ callee: c, arguments: [, f] }: B.CallExpression): boolean =>
+	c.type === 'MemberExpression' &&
+	!c.computed &&
+	c.property.type === 'Identifier' &&
+	/^replace(?:All)?$/.test(c.property.name) &&
+	!!f &&
+	isFunction(f);
 
 export class Substitutes {
 	readonly conditional: ConditionalWriter;
@@ -288,7 +298,8 @@ export class Substitutes {
 			this.collections.callStatement(e) ??
 			this.library.callStatement(e);
 		if (lines) return lines;
-		const unknown = this.unknown.call(e);
+		// (`source.replace(pattern, (all, name) => { found.push(name); ... })` for what the function does.)
+		const unknown = isReplacing(e) ? null : this.unknown.call(e);
 		if (unknown) return [unknown.statement];
 		const out = this.call(e);
 		return out ? this.discard(out) : null;

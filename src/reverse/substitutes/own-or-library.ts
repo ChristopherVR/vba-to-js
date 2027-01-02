@@ -34,6 +34,16 @@ const isGet = (e: B.Node): boolean =>
 /** At most this many arguments go through `CallMember`. */
 const ARGUMENTS = 6;
 
+/** `utils.map(list, (x) => ...)`: what comes after the function of an array's method is none. */
+const isHelper = ({ callee: c, arguments: [list, f] }: B.CallExpression): boolean =>
+	c.type === 'MemberExpression' &&
+	c.property.type === 'Identifier' &&
+	CALLBACK_METHODS.has(c.property.name) &&
+	!!list &&
+	!isFunction(list) &&
+	!!f &&
+	isFunction(f);
+
 export class OwnOrLibrary {
 	/** The calls whose array form is being written. */
 	private readonly parted = new WeakSet<B.Node>();
@@ -50,7 +60,7 @@ export class OwnOrLibrary {
 		if (!LIBRARY.has(name) || args.length > ARGUMENTS) return false;
 		if (args.some((a) => a.type === 'SpreadElement') || c.object.type === 'Super') return false;
 		// (A function that is written in place of the call is for an array.)
-		if (args.some((a) => isFunction(a)) && !isValued(e)) return false;
+		if (args.some((a) => isFunction(a)) && !isValued(e) && !isHelper(e)) return false;
 		return this.x.ctx.program.keys.hasMethod(name) && this.x.types.isUnknown(c.object);
 	}
 
@@ -74,7 +84,7 @@ export class OwnOrLibrary {
 			const own = support.call('CallMember');
 			// (`find('a')` with a text is none of an array.)
 			const t = args[0] && CALLBACK_METHODS.has(name) ? x.kindOf(args[0]) : null;
-			if (t && !t.callable && !t.object && t.name !== 'Variant') {
+			if (isHelper(e) || (t && !t.callable && !t.object && t.name !== 'Variant')) {
 				st.emit(result ? `${support.call('LetAny')} ${result}, ${own}(${list})` : `${own} ${list}`);
 				return;
 			}

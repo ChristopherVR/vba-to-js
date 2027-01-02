@@ -5,7 +5,8 @@ import type * as B from '@babel/types';
 import { plain } from '../array-changes';
 import type { Project } from './files';
 import { NameIndex, nameOf } from './name-index';
-import { copyOf, find, id, isFunction, rewrite } from './rewrite';
+import { membersOf } from './receivers';
+import { copyOf, find, id, isFunction, keyName, rewrite } from './rewrite';
 
 type Call = B.CallExpression | B.NewExpression;
 
@@ -13,6 +14,10 @@ const WALKS = /^(?:map|flatMap|forEach|filter|some|every|find|findIndex|findLast
 /** Methods of the library with arguments of their own, each of which needs its place. */
 const PLACED =
 	/^(?:set|add|has|get|delete|slice|substring|padStart|padEnd|includes|indexOf|replace|replaceAll|UTC)$/;
+/** How many arguments those take at most that say nothing else about an array of any length. */
+const MOST: ReadonlyMap<string, number> = new Map([
+	...['slice', 'substring', 'padStart', 'padEnd', 'pow', 'atan2'].map((m) => [m, 2] as const),
+]);
 const LISTS = /^(?:Readonly)?Array$/;
 
 /** Whether an expression can be written several times: `a.b[0]`. */
@@ -140,6 +145,7 @@ class TupleSpreads extends NameIndex {
 		const made = e.type === 'NewExpression' ? e.callee : this.supers.get(e);
 		const f = made ? this.constructorOf(made) : this.target(e as B.CallExpression);
 		if (!f && !this.isPlaced(e)) return null;
+		if (!f && !type && at === e.arguments.length - 1) return this.most(e, at);
 		if (f?.params.slice(0, at + 1).some((p) => p.type === 'RestElement')) return null;
 		if (type?.type === 'TSTupleType') return this.lengthOf(type, f?.params.slice(at));
 		if (type || !f || at < e.arguments.length - 1) return null;
@@ -152,6 +158,24 @@ class TupleSpreads extends NameIndex {
 		return f.params.every(isTaken) ? f.params.length - at : null;
 	}
 
+	/** The arguments a library method has left: `rows.slice(...range)`. */
+	private most(e: Call, at: number): number | null {
+		const c = plain(e.callee);
+		const name = c.type === 'MemberExpression' ? nameOf(c.property, c.computed) : null;
+		const most = name === null || this.hasMethod(name) ? undefined : MOST.get(name);
+		return most === undefined ? null : most - at;
+	}
+
+	private own: ReadonlySet<string> | null = null;
+
+	/** Whether a class of the program has a method of that name. */
+	private hasMethod(name: string): boolean {
+		this.own ??= new Set(
+			this.project.classes().flatMap(({ node }) => membersOf(node).map((m) => keyName(m) ?? '')),
+		);
+		return this.own.has(name);
+	}
+
 	/** A function in a variable, a method of a Map or a text, or `new Date`. */
 	private isPlaced(e: Call): boolean {
 		const c = plain(e.callee);
@@ -160,6 +184,10 @@ class TupleSpreads extends NameIndex {
 				? !!this.binding(c)
 				: c.name === 'Date' && !this.binding(c);
 		const isMethod = c.type === 'MemberExpression' || c.type === 'OptionalMemberExpression';
+		if (isMethod && c.object.type === 'Identifier' && c.object.name === 'Math')
+			return (
+				/^(?:pow|atan2|imul)$/.test(nameOf(c.property, c.computed) ?? '') && !this.binding(c.object)
+			);
 		return isMethod && PLACED.test(nameOf(c.property, c.computed) ?? '');
 	}
 
