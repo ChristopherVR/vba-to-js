@@ -3,14 +3,22 @@
 // what is not the class is then a module beside it, which needs another name. So does `tokens.ts`
 // where a class with a field `tokens` uses what the file has: `tokens.tokenize(s)` would be the field.
 import type * as B from '@babel/types';
+import { isActing } from '../acting-types';
 import { isClassAlone } from '../exports';
-import { moduleName, type HandFile, type Project } from './files';
+import { declared, moduleName, type HandFile, type Project } from './files';
 import { fileOf } from './own-type-names';
 import { membersOf } from './receivers';
 import { find, keyName } from './rewrite';
 
 export function classFiles(project: Project): void {
 	const classes = new Set(project.classes().map((c) => c.name.toLowerCase()));
+	// (An interface with methods is a class module too: `Repo` beside `repo.ts`.)
+	for (const { program } of project.files)
+		for (const s of program.body) {
+			const d = declared(s);
+			if (d.type === 'TSInterfaceDeclaration' && isActing(d.body))
+				classes.add(d.id.name.toLowerCase());
+		}
 	const hidden = hiddenFiles(project);
 	for (const file of project.files) {
 		const name = moduleName(file.fileName);

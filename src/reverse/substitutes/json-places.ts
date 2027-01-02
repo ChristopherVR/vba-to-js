@@ -134,7 +134,7 @@ export class JsonPlaces {
 		if (!this.x.ctx.handwritten || this.x.isString(e)) return text;
 		if (e.type === 'NumericLiteral') return stringOut(String(e.value)).text;
 		const t = this.x.kindOf(e);
-		if (t && (isNumber(t.name) || this.x.ctx.program.enums.has(t.name.toLowerCase())))
+		if (t && (isNumber(t.name) || this.x.ctx.program.isEnum(t.name)))
 			return `CStr(${text})`;
 		return !t || t.name === 'Variant'
 			? `${this.x.ctx.generated.support.call('ToText')}(${text})`

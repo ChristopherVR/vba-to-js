@@ -29,19 +29,33 @@ function given(e: B.Node | null | undefined, known: Bindings, depth = 0): Access
 	return [from.node.init, ...later].flatMap((x) => given(x, known, depth + 1));
 }
 
+/** Methods of lists that take the `this` of the function they are given. */
+export const WALKS =
+	/^(?:forEach|map|filter|some|every|find|findIndex|findLast|findLastIndex|flatMap)$/;
+
+/** The function and its `this` in `f.call(to)`, `f.bind(to)` and `list.map(f, to)`. */
+export function lending(
+	n: B.CallExpression | B.OptionalCallExpression,
+): { readonly f: B.Expression; readonly to: B.Expression } | null {
+	const name = isMember(n.callee) ? memberName(n.callee) : null;
+	const [first, second] = n.arguments as (B.Expression | undefined)[];
+	if (name === null || !first) return null;
+	if (/^(?:call|apply|bind)$/.test(name)) return { f: (n.callee as Access).object, to: first };
+	// (A number is no `this`: `tree.map(f, depth + 1)` calls a method of the program.)
+	const isObject = !!second && !/^(?:Binary|Update|NumericLiteral|Unary)/.test(second.type);
+	return WALKS.test(name) && isObject && n.arguments.length === 2 ? { f: first, to: second } : null;
+}
+
 /** The names of members that a call gives another `this`. */
 function lentNames(project: Project): Set<string> {
 	const out = new Set<string>();
 	for (const { program } of project.files) {
-		const calls = find(program, isCall).filter(
-			({ callee }) => isMember(callee) && /^(?:call|apply)$/.test(memberName(callee) ?? ''),
-		);
-		if (!calls.length) continue;
+		const lent = find(program, isCall).flatMap((c) => lending(c) ?? []);
+		if (!lent.length) continue;
 		const known = new Bindings(program);
-		for (const { callee, arguments: args } of calls) {
-			const [to] = args;
-			if (!to || to.type === 'NullLiteral') continue;
-			for (const m of given((callee as Access).object, known)) {
+		for (const { f, to } of lent) {
+			if (to.type === 'NullLiteral') continue;
+			for (const m of given(f, known)) {
 				const name = memberName(m);
 				if (name !== null && !isSame(plain(m.object), plain(to))) out.add(name);
 			}

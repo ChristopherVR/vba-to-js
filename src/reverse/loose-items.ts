@@ -4,7 +4,7 @@
 // empty (`xs[n] = true`). Everything else stays an index, which is plainer and tells a mistake.
 import type * as B from '@babel/types';
 import { plain } from './array-changes';
-import { find, isNode, keyName, type Made } from './desugar/rewrite';
+import { find, isFunction, isNode, keyName, type Made } from './desugar/rewrite';
 import type { Binding } from './desugar/steps/bindings';
 import { Emptied } from './emptied';
 import { MovingEnds } from './moving-ends';
@@ -40,6 +40,16 @@ export const isNoText = (e: B.Node): boolean => e.type === 'StringLiteral' && e.
 
 const isPrinted = ({ callee: c }: B.CallExpression): boolean =>
 	c.type === 'MemberExpression' && c.object.type === 'Identifier' && c.object.name === 'console';
+
+/** `Boolean(x)`. */
+const isBooleanCall = ({ callee: c }: B.CallExpression): boolean =>
+	c.type === 'Identifier' && c.name === 'Boolean';
+
+/** A value to take instead of one that is not there: `''`, `0`, `[]`, `{}`. */
+const isValue = (e: B.Node): boolean =>
+	/^(?:StringLiteral|NumericLiteral|ArrayExpression|ObjectExpression|TemplateLiteral)$/.test(
+		plain(e).type,
+	);
 
 const isLength = (e: B.Node, of?: string): boolean =>
 	e.type === 'MemberExpression' &&
@@ -90,13 +100,14 @@ export class LooseItems {
 					if (this.isAskedFor(n)) (n as Made).asked = true;
 			for (const n of items) {
 				const isLooked = this.isAsked(n) || (isOpen && !this.isTarget(n) && !this.isChanged(n));
-				if (!stores.has(n) && isLooked && !this.isWithin(n, false)) (n as Made).loose = true;
+				if (!stores.has(n) && isLooked && !this.isWithin(n, this.hasFallback(n)))
+					(n as Made).loose = true;
 			}
 			for (const n of stores) if (this.grows(n, items)) (n as Made).grows = true;
 			if (!isOpen) continue;
 			for (const n of all)
 				if (!this.types.of(n.object) && !this.isTarget(n) && !this.isChanged(n))
-					if (n.property.type !== 'StringLiteral' && !this.isWithin(n, false))
+					if (n.property.type !== 'StringLiteral' && !this.isWithin(n, this.hasFallback(n)))
 						Object.assign(n as Made, { loose: true, open: true });
 			for (const n of all) {
 				if (this.types.of(n.object) || !this.isStored(n) || n.property.type === 'StringLiteral')
@@ -199,6 +210,8 @@ export class LooseItems {
 				return p.object === at && p.optional;
 			case 'OptionalCallExpression':
 				return p.callee === at && p.optional;
+			case 'ArrayExpression':
+				return this.isSifted(p);
 			case 'VariableDeclarator':
 				return p.init === at && this.isTested(p.id);
 			case 'AssignmentExpression':
@@ -209,10 +222,40 @@ export class LooseItems {
 			case 'ArrowFunctionExpression':
 				return p.body === at && this.canGiveNothing(p);
 			case 'CallExpression':
+				if (isBooleanCall(p)) return true;
 				return this.takesNothing(p, p.arguments.indexOf(at as B.Expression));
 			default:
 				return false;
 		}
+	}
+
+	/** Whether what goes over a list looks for missing items: `[a[i - 1], a[i]].find((x) => x && ...)`. */
+	private isSifted(list: B.ArrayExpression): boolean {
+		const { at, around: p } = this.outside(list);
+		if (p?.type === 'VariableDeclarator' && p.init === at && p.id.type === 'Identifier')
+			return !!this.types.binding(p.id)?.uses.some((u) => this.isWalked(u.id));
+		return this.isWalked(at);
+	}
+
+	private isWalked(list: B.Node): boolean {
+		const { at, around: m } = this.outside(list);
+		if (m?.type !== 'MemberExpression' || m.object !== at || m.computed) return false;
+		const call = this.parents.of(m);
+		if (call?.type !== 'CallExpression' || call.callee !== m) return false;
+		const [f] = call.arguments;
+		if (f?.type === 'Identifier') return f.name === 'Boolean';
+		if (!f || !isFunction(f) || !f.params[0]) return false;
+		return f.params[0].type === 'Identifier' && this.isTested(f.params[0]);
+	}
+
+	/** Whether the program says what it takes for an item that is not there: `row[x] ?? 0`. */
+	private hasFallback(n: Item): boolean {
+		const { at, around: p } = this.outside(n);
+		if (p?.type === 'LogicalExpression')
+			return p.left === at && (p.operator === '??' || (p.operator === '||' && isValue(p.right)));
+		if (p?.type !== 'BinaryExpression' || !EQUAL.test(p.operator)) return false;
+		const other = plain(p.left === at ? p.right : p.left);
+		return other.type === 'Identifier' && other.name === 'undefined';
 	}
 
 	private givesNothing(n: B.Node): boolean {
@@ -299,6 +342,7 @@ export class LooseItems {
 			);
 		}
 		if (p?.type === 'ReturnStatement') return this.givesNothing(p);
+		if (p?.type === 'CallExpression' && isBooleanCall(p)) return true;
 		return /^(?:Declarator|Assignment|Call)/.test(p?.type ?? '') ? false : this.isAsked(use);
 	}
 

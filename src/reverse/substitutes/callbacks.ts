@@ -6,7 +6,7 @@
 import type * as B from '@babel/types';
 import type { ExpressionWriter } from '../expressions';
 import { atom, type Out } from '../syntax';
-import { isFunction } from '../desugar/rewrite';
+import { find, isFunction } from '../desugar/rewrite';
 import { isStructured, maybe, part } from '../shapes';
 import { arrayElement, BIGINT, listType, typeNamed, VARIANT, type VbaType } from '../types';
 import { CALLBACK_METHODS, type InlineFunction } from './inline-callbacks';
@@ -21,6 +21,31 @@ interface Method {
 	readonly subject: B.Expression;
 	readonly fn: B.Node;
 	readonly keys?: B.Expression | undefined;
+}
+
+/** Whether `reduce` goes down a path, `(at, key) => at?.[key]`: what it finds may be anything. */
+function stepsInside(fn: B.Node | undefined): boolean {
+	if (!fn || !isFunction(fn) || fn.params[0]?.type !== 'Identifier') return false;
+	const { name } = fn.params[0];
+	const isStep = (e: B.Node | null | undefined): boolean => {
+		switch (e?.type) {
+			case 'ConditionalExpression':
+				return isStep(e.consequent) || isStep(e.alternate);
+			case 'LogicalExpression':
+				return isStep(e.left) || isStep(e.right);
+			case 'MemberExpression':
+			case 'OptionalMemberExpression':
+				return e.computed && e.object.type === 'Identifier' && e.object.name === name;
+			default:
+				return false;
+		}
+	};
+	if (fn.body.type !== 'BlockStatement') return isStep(fn.body);
+	return find(
+		fn.body,
+		(n): n is B.ReturnStatement => n.type === 'ReturnStatement',
+		(n) => !isFunction(n),
+	).some((r) => isStep(r.argument));
 }
 
 /** `list.forEach(...)`, which gives nothing. */
@@ -123,6 +148,7 @@ export class CallbackWriter {
 				const [, first] = e.arguments;
 				if (first?.type === 'NumericLiteral') return typeNamed('Double');
 				if (!this.x.ctx.handwritten) return null;
+				if (!e.typeParameters && stepsInside(m.fn)) return null;
 				const said = this.x.ctx.program.statics.of(e);
 				// `reduce<unknown>(...)` says that nothing is known.
 				const result = said ?? (first && !e.typeParameters ? this.x.kindOf(first) : null);

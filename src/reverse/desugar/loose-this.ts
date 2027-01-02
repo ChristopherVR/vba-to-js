@@ -7,7 +7,7 @@ import { plain } from '../array-changes';
 import type { HandFile, Project } from './files';
 import { functionTables, saysThis } from './function-tables';
 import { ownNamesOf } from './globals';
-import { lentMethods } from './lent-methods';
+import { lentMethods, WALKS } from './lent-methods';
 import { isMember, memberName } from './methods';
 import {
 	block,
@@ -26,8 +26,6 @@ import { patternNames } from './steps/bindings';
 import { keyword, support } from './support-call';
 
 type Plain = B.FunctionExpression | B.FunctionDeclaration;
-
-const WALKS = /^(?:forEach|map|filter|some|every|find|findIndex|findLast|findLastIndex|flatMap)$/;
 
 /** Where the `this` of a function is, the places that only hand it on apart. */
 function selvesOf(f: B.Node): { all: B.ThisExpression[]; asks: boolean } {

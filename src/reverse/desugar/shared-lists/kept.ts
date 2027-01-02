@@ -46,6 +46,22 @@ function keptFunctions(program: B.Program, places: Places): Set<B.Node> {
 		if (isCalled) kept.delete(f);
 		else if (d.type === 'FunctionDeclaration') kept.add(f);
 	}
+	return withInner(kept, places);
+}
+
+/** With the local functions that kept ones call, `() => use(x)`: their variables are kept as well. */
+function withInner(kept: Set<B.Node>, places: Places): Set<B.Node> {
+	const work = [...kept];
+	for (let f = work.pop(); f; f = work.pop())
+		for (const c of find(f, isCall)) {
+			const callee = plain(c.callee);
+			const b = callee.type === 'Identifier' ? places.binding(callee) : null;
+			if (!b || b.fn === null) continue;
+			const d = b.node.type === 'VariableDeclarator' ? b.node.init && plain(b.node.init) : b.node;
+			if (!d || !isFunction(d) || kept.has(d)) continue;
+			kept.add(d);
+			work.push(d);
+		}
 	return kept;
 }
 

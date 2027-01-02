@@ -291,7 +291,7 @@ export function declare(
 			: (shortType(x.ctx, name, type) ?? asClause(type));
 	if (isConst && init) {
 		// VBA has no constant of an enum's type (a syntax error): its members are Longs.
-		const isEnum = x.ctx.program.enums.has(type.name.toLowerCase());
+		const isEnum = x.ctx.program.isEnum(type.name);
 		const as = !id.typeAnnotation ? '' : isEnum ? ' As Long' : asType;
 		const text = `${keyword === 'Dim' ? '' : `${keyword} `}Const ${name}${as} = ${x.text(init)}`;
 		proc.declare(id.name, { vbaName: name, type, ref: false, constant: true }, id);

@@ -24,6 +24,7 @@ import { isPlain, isStructured } from './shapes';
 import { StaticTypes } from './static-types';
 import { ModuleUses } from './module-uses';
 import { NullNames } from './null-names';
+import { withoutMarks } from './own-names';
 
 export { declarationOf, isHelpersSource } from './file-header';
 import { asType, type Generics } from './desugar/type-parameters';
@@ -292,6 +293,11 @@ export class ProgramInfo implements TypeNames {
 			for (const m of members)
 				this.enumMembers.set(lower(m), (this.enumMembers.get(lower(m)) ?? 0) + 1);
 		}
+	}
+
+	/** Whether the name of a type is that of an enum, also of one that hides a VBA function: `Day`. */
+	isEnum(type: string): boolean {
+		return this.enums.has(lower(withoutMarks(type)));
 	}
 
 	/** `type DAO_Recordset = VbObject<'DAO.Recordset'>`, or `type VbMsgBoxResult = Long`, an Enum. */

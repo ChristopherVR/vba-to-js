@@ -4,6 +4,7 @@
 import type * as B from '@babel/types';
 import { plain } from '../array-changes';
 import { boundMethods } from './bound-methods';
+import { lending } from './lent-methods';
 import { boundTo, calledOn } from './loose-this';
 import { isSame, isTest, isValue } from './expression-places';
 import type { Project } from './files';
@@ -54,7 +55,7 @@ class MethodValues {
 			rewrite(program, (n, parent, key) => {
 				if (n.type === 'VariableDeclaration') return this.patterns.declaration(n);
 				if (n.type === 'CallExpression' || n.type === 'OptionalCallExpression')
-					return this.borrowed(n) ?? undefined;
+					return this.borrowed(n) ?? this.walked(n);
 				if (n.type === 'UnaryExpression' && n.operator === 'typeof') {
 					const of = n.argument;
 					if (isMember(of) && (this.methods.mayHave(of) || this.methods.isFoundByName(of)))
@@ -174,6 +175,19 @@ class MethodValues {
 		return how === 'bind'
 			? this.value(f, args)
 			: ({ ...n, callee: f, arguments: args } as B.Expression);
+	}
+
+	/** `list.map(f, to)` as `list.map(f.bind(to))`. */
+	private walked(n: B.CallExpression | B.OptionalCallExpression): undefined {
+		const lent = /^(?:call|apply|bind)$/.test(memberName(n.callee as Access) ?? '')
+			? null
+			: lending(n);
+		if (!lent || !/^(?:Identifier|MemberExpression|FunctionExpression)$/.test(lent.f.type)) return;
+		// (A class can have a method `map` of its own, whose second argument is something else.)
+		const c = n.callee as Access;
+		if (this.methods.isOwn(c, memberName(c) ?? '')) return;
+		const bound = this.borrowed(call(member(lent.f, 'bind'), [lent.to]));
+		if (bound) n.arguments = [bound];
 	}
 
 	/** The object a method is called on with `to` as its `this`. */
