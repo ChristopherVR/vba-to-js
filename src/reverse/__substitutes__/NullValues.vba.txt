@@ -181,7 +181,7 @@ Public Sub main()
     If Not TsSupport.SameValue(env.cur, "a") Then
         change.Apply "a"
     End If
-    Debug.Print TsSupport.ToText(TsSupport.SameValue(env.cur, "a")) & " " & TsSupport.ToText(env.cur)
+    Debug.Print TsSupport.ToText(TsSupport.SameValue(env.cur, "a")) & " " & TsSupport.ShowText(env.cur)
     change.Apply Nothing
     Debug.Print TsSupport.ToText(TsSupport.SameValue(env.cur, "a")) & " " & TsSupport.ToText(TsSupport.SameValue(env.cur, "")) & " " & TsSupport.ToText(TsSupport.IsNullValue(env.cur))
     Dim m As Object

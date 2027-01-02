@@ -16,7 +16,7 @@ export interface Said {
 }
 
 /** The name by which a function is called, when it has one. */
-function nameOfFunction(program: B.Program, f: B.Node): string | null {
+export function nameOfFunction(program: B.Program, f: B.Node): string | null {
 	let out: string | null = null;
 	rewrite(program, (n) => {
 		if (n.type === 'FunctionDeclaration' && n === f) out = n.id?.name ?? null;
@@ -27,7 +27,12 @@ function nameOfFunction(program: B.Program, f: B.Node): string | null {
 }
 
 /** What each call of a function gives one of its parameters; null where one is not to be seen. */
-function given(project: Project, name: string, place: number): (B.Node | null)[] | null {
+export function given(
+	project: Project,
+	name: string,
+	place: number,
+	isRest = false,
+): (B.Node | null)[] | null {
 	const out: (B.Node | null)[] = [];
 	let isSeen = true;
 	for (const { program } of project.files)
@@ -47,6 +52,7 @@ function given(project: Project, name: string, place: number): (B.Node | null)[]
 			if (parent.type !== 'CallExpression' || key !== 'callee') isSeen = false;
 			else if (parent.arguments.slice(0, place + 1).some((a) => a.type === 'SpreadElement'))
 				isSeen = false;
+			else if (isRest) out.push(...parent.arguments.slice(place));
 			else out.push(parent.arguments[place] ?? null);
 		});
 	return isSeen && out.length ? out : null;

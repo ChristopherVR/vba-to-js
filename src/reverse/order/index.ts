@@ -190,6 +190,7 @@ export class OperandOrder {
 	private isSameList(a: Slot, b: Slot): boolean {
 		const at = bare(a.node);
 		if (at.type !== 'Identifier' && (at.type !== 'MemberExpression' || at.computed)) return false;
+		if (at.type === 'MemberExpression' && this.makesList(at)) return false;
 		// (Of a value of no known kind, a store by a name worked out may be into this very member.)
 		if (!this.x.isArray(a.node) && (!this.isOpen(a.node) || b.effects.writes.has('p:*')))
 			return false;
@@ -197,6 +198,16 @@ export class OperandOrder {
 		if (a.effects.reads.has('p:size') || a.effects.reads.has('p:length')) return false;
 		const { reads, writes } = a.effects;
 		return !writes.size && ![...reads].some((p) => p !== 'e' && b.effects.writes.has(p));
+	}
+
+	/** Whether a getter gives the member, and not just what a field holds: `get all() { return [...this.list]; }`. */
+	private makesList({ property: p }: B.MemberExpression): boolean {
+		const all = p.type === 'Identifier' ? this.x.functions.getter(p.name) : [];
+		return all.some((m) => {
+			const [only, ...others] = (m as B.ClassMethod).body.body;
+			const gives = only?.type === 'ReturnStatement' && !others.length ? only.argument : null;
+			return !gives || !/^(?:Identifier|MemberExpression)$/.test(bare(gives).type);
+		});
 	}
 
 	private isSettled(a: Slot): boolean {

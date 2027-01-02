@@ -415,6 +415,7 @@ function partsOf(o: Grown, hidden: ReadonlySet<string>, added: readonly string[]
 	for (const p of o.properties) {
 		const name = p.type === 'SpreadElement' ? null : keyName(p);
 		if (name === null || hidden.has(name) || p.type === 'SpreadElement') continue;
+		if ((p as { unlisted?: true }).unlisted) continue;
 		const before = parts.get(name);
 		if (p.type === 'ObjectProperty') parts.set(name, isFunction(p.value) ? called(name) : null);
 		else if (p.kind === 'method') parts.set(name, called((p as GivenMethod).given ?? name));

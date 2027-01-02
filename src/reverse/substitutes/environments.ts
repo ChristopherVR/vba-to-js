@@ -8,6 +8,8 @@ import type { LambdaSite } from '../lambda-site';
 import type { TurnHooks } from '../loops';
 import type { StatementWriter } from '../statements';
 import { VARIANT, heldArray } from '../types';
+import { find } from '../desugar/rewrite';
+import { bare } from './bare';
 import { patternIds, type Binding, type CaptureAnalysis, type Owner } from './capture';
 
 export class Environments {
@@ -161,7 +163,8 @@ export class Environments {
 			annotation?.type === 'TSTypeAnnotation'
 				? this.ctx.program.typeOf(annotation.typeAnnotation)
 				: null;
-		const type = declared ?? (d.init ? this.x.kindOf(d.init) : null) ?? VARIANT;
+		const isList = !declared && !!d.init && this.getsValues(b, d.init);
+		const type = declared ?? (d.init && !isList ? this.x.kindOf(d.init) : null) ?? VARIANT;
 		b.type = this.ctx.handwritten ? heldArray(type) : type;
 		this.x.proc.bind(d.id.name, { vbaName: p, type: b.type, ref: false });
 		if (d.init) lines.push(this.x.store(p, d.init, this.x.text(d.init), declared));
@@ -169,6 +172,23 @@ export class Environments {
 		else if (this.ctx.handwritten && declared?.object && !declared.list && !declared.array)
 			if (!declared.missing) lines.push(`Set ${p} = Nothing`);
 		return true;
+	}
+
+	/** Whether a variable that begins as null gets something else than an object later: `list = []`. */
+	private getsValues(b: Binding, init: B.Node): boolean {
+		const references = this.covering?.references;
+		if (!this.ctx.handwritten || !references || bare(init).type !== 'NullLiteral') return false;
+		const stores = find(
+			b.owner,
+			(n): n is B.AssignmentExpression => n.type === 'AssignmentExpression',
+		);
+		return stores.some(({ left, right }) => {
+			if (left.type !== 'Identifier' || references.get(left) !== b) return false;
+			const at = bare(right);
+			if (at.type === 'NullLiteral') return false;
+			const t = at.type === 'LogicalExpression' ? this.x.kindOf(at.right) : this.x.kindOf(at);
+			return !t?.object || !!t.list || !!t.array;
+		});
 	}
 
 	/** A function written in place starts: its environment, with its parameters moved in. */

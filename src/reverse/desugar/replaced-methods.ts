@@ -2,12 +2,14 @@
 // runs. VBA cannot change a method, so the name becomes a field that holds a function. In a class the
 // method stays under another name, and the field begins with a function that calls it.
 import type * as B from '@babel/types';
+import { plain } from '../array-changes';
 import type { Project } from './files';
 import { asSigned, isMember, memberName, Methods } from './methods';
 import { membersOf, type Holder } from './receivers';
 import { find, id, isFunction, keyName, member, self, typed } from './rewrite';
+import { StoredNames } from './stored-names';
 import { Signature, type Signed } from './signatures';
-import { usesThis } from './object-members';
+import { usesThis, type Replaced } from './object-members';
 import { isBinding } from './bound-methods';
 
 interface Member {
@@ -25,20 +27,35 @@ class ReplacedMethods {
 	constructor(
 		private readonly project: Project,
 		private readonly methods: Methods,
-	) {}
+	) {
+		this.names = new StoredNames(project, methods);
+	}
+
+	private readonly names: StoredNames;
 
 	/** The functions that fields begin with. */
 	readonly fields = new Set<B.Node>();
 
+	private keep(f: B.Node): void {
+		(f as Replaced).isReplaced = true;
+		this.fields.add(f);
+	}
+
 	apply(stores: readonly B.AssignmentExpression[]): void {
 		const done = new Set<B.Node>();
 		for (const n of stores) {
-			const found = this.methods.of(n.left as B.MemberExpression);
-			if (!found || done.has(found.m)) continue;
-			const name = memberName(n.left as B.MemberExpression) as string;
-			const all = this.family(found.own, name);
-			for (const { m } of all) done.add(m);
-			this.change(name, all);
+			const to = n.left as B.MemberExpression;
+			const found = this.methods.of(to);
+			const targets = found
+				? [{ own: found.own, name: memberName(to) as string }]
+				: this.names.of(to);
+			for (const { own, name } of targets) {
+				const m = this.methods.in(own, name);
+				if (!m || done.has(m.m)) continue;
+				const all = this.family(m.own, name);
+				for (const x of all) done.add(x.m);
+				this.change(name, all);
+			}
 		}
 	}
 
@@ -70,7 +87,9 @@ class ReplacedMethods {
 		// (The fields are written before the names change: a field calls the method by its new one.)
 		for (const { own, m } of all) {
 			const signature = new Signature(this.project, m, own);
-			if (!isClass(own)) this.asField(m, signature);
+			if (own.type === 'ObjectExpression' && m.type === 'ObjectMethod' && usesThis(m))
+				this.beside(own, m, signature);
+			else if (!isClass(own)) this.asField(m, signature);
 			else if (!classes.some((o) => o.own !== own && receivers.extendsFrom(own, o.own)))
 				own.body.body.unshift({
 					type: 'ClassProperty',
@@ -88,10 +107,37 @@ class ReplacedMethods {
 		}
 	}
 
+	/** The method of an object keeps its `this` under another name, which the field begins with. */
+	private beside(o: B.ObjectExpression, m: B.ObjectMethod, signature: Signature): void {
+		const variable = this.variableOf(o);
+		const name = keyName(m);
+		if (variable === null || name === null) return;
+		const made = this.project.names.fresh(`${name}Made`);
+		const value = signature.forward(member(id(variable), made));
+		this.keep(value);
+		const { loc } = m;
+		o.properties.splice(o.properties.indexOf(m), 0, {
+			...{ type: 'ObjectProperty', key: id(name), value, computed: false, shorthand: false, loc },
+		} as B.ObjectProperty);
+		Object.assign(m, { key: id(made), unlisted: true });
+	}
+
+	/** The constant that holds an object. */
+	private variableOf(o: B.ObjectExpression): string | null {
+		for (const { program } of this.project.files)
+			for (const d of find(
+				program,
+				(n): n is B.VariableDeclarator => n.type === 'VariableDeclarator',
+			))
+				if (d.init && plain(d.init) === o && d.id.type === 'Identifier')
+					return this.methods.isSteady(d.id) ? d.id.name : null;
+		return null;
+	}
+
 	/** A method of an interface, or of an object, as a field. */
 	private asField(m: Signed & B.Node, signature: Signature): void {
 		// (`{ run: (x) => x }` has a field already.)
-		if (isFunction(m) && m.type !== 'ObjectMethod' && !usesThis(m)) this.fields.add(m);
+		if (isFunction(m) && m.type !== 'ObjectMethod' && !usesThis(m)) this.keep(m);
 		if (m.type === 'TSMethodSignature') {
 			const t = typed(signature.type());
 			const { key, optional, loc } = m;
@@ -101,7 +147,7 @@ class ReplacedMethods {
 			const { key, loc } = m;
 			const value = { ...m, type: 'ArrowFunctionExpression', expression: false };
 			for (const k of ['key', 'kind', 'computed']) delete (value as Record<string, unknown>)[k];
-			this.fields.add(value as unknown as B.Node);
+			this.keep(value as unknown as B.Node);
 			for (const k of Object.keys(m)) delete (m as unknown as Record<string, unknown>)[k];
 			Object.assign(m, { type: 'ObjectProperty', key, loc, value, computed: false });
 		}

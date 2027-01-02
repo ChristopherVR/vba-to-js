@@ -106,9 +106,13 @@ export const methodOf = (p: B.ObjectProperty): B.ObjectMethod => {
 	} as unknown as B.ObjectMethod;
 };
 
+/** A function that the program replaces by another: it stays in a field. */
+export type Replaced = B.Node & { isReplaced?: true };
+
 /** The same, unless it needs the `this` around the literal. */
 export function asMethod(p: B.ObjectProperty): B.ObjectMethod | null {
 	const f = p.value;
+	if ((f as Replaced).isReplaced) return null;
 	if (f.type !== 'ArrowFunctionExpression' && f.type !== 'FunctionExpression') return null;
 	if (f.type === 'ArrowFunctionExpression' && usesThis(f)) return null;
 	return methodOf(p);

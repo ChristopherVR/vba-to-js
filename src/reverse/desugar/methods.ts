@@ -136,6 +136,12 @@ export class Methods {
 		return /^Class/.test(on.type) || this.isActing(on);
 	}
 
+	/** `o[name]` of an object of which nothing is known. */
+	isUnknown(e: Access): boolean {
+		if (!this.project.files.some((f) => f.untyped)) return false;
+		return e.computed && !this.isConstant(plain(e.property)) && !this.receivers.of(e.object);
+	}
+
 	/** An object with methods, which is one of a class in VBA. */
 	private isActing(on: Holder): on is B.ObjectExpression {
 		return on.type === 'ObjectExpression' && on.properties.some((p) => p.type === 'ObjectMethod');

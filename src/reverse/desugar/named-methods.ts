@@ -42,7 +42,8 @@ export class NamedMethods {
 
 	/** `this[name].call(this, x)` and `this[name].bind(this)` */
 	borrowed(f: Access, how: string, to: B.Expression, rest: B.Expression[]): B.Expression | null {
-		if (!this.methods.isFoundByName(f) || !isSame(f.object, to)) return null;
+		if (!(this.methods.isFoundByName(f) || this.methods.isUnknown(f)) || !isSame(f.object, to))
+			return null;
 		if (how === 'call') return called(f, rest);
 		return how === 'bind' && !rest.length ? asks('MethodOf', f) : null;
 	}
