@@ -8,6 +8,7 @@ import { isMember, memberName, nameOf, ofPrototype } from './constructor-bodies'
 import { declared, type HandFile } from './files';
 import { bodiesOf, type Body } from './prototype-mixins';
 import { call, copyOf, find, id, isFunction, keyName, member, rewrite } from './rewrite';
+import { usesThis } from './object-members';
 import { arrayOf, settled } from './settled-values';
 import { patternNames } from './steps/bindings';
 
@@ -198,12 +199,29 @@ function loopOf(s: B.Statement): Loop | null {
 	return { list: e.callee.object, target, count, body };
 }
 
+/** `Router.methods`, an object of methods that a function has. */
+const dotted = (n: B.Node): string | null =>
+	isMember(n) && nameOf(n.object) && memberName(n) ? `${nameOf(n.object)}.${memberName(n)}` : null;
+
+/** The objects of a file whose functions say `this`: `const methods = { use() { this... } }`. */
+const methodObjects = (program: Body): string[] =>
+	program.body.flatMap((s) => {
+		const isOne = (e: B.Node | null | undefined): boolean =>
+			e?.type === 'ObjectExpression' &&
+			e.properties.some((p) => usesThis(p) && !(p.type === 'ObjectMethod' && p.kind !== 'method'));
+		const e = s.type === 'ExpressionStatement' ? plain(s.expression) : null;
+		if (e?.type === 'AssignmentExpression') return isOne(e.right) ? (dotted(e.left) ?? []) : [];
+		const d = declared(s);
+		if (d.type !== 'VariableDeclaration') return [];
+		return d.declarations.flatMap((v) => (isOne(v.init) ? (nameOf(v.id) ?? []) : []));
+	});
+
 /** `Router.prototype[m] = ...` and `Log[level] = ...` of a class of the file. */
 function isGift(s: B.Statement, classes: ReadonlySet<string>): boolean {
 	const e = s.type === 'ExpressionStatement' ? plain(s.expression) : null;
 	if (e?.type !== 'AssignmentExpression' || e.operator !== '=') return false;
 	if (!isMember(e.left) || !e.left.computed) return false;
-	const of = ofPrototype(e.left.object) ?? nameOf(e.left.object);
+	const of = ofPrototype(e.left.object) ?? nameOf(e.left.object) ?? dotted(e.left.object);
 	return !!of && classes.has(of);
 }
 
@@ -329,6 +347,7 @@ function methodLoops(program: Body): void {
 			);
 		}),
 	);
+	for (const name of methodObjects(program)) classes.add(name);
 	let known: Map<string, B.Expression> | null = null;
 	program.body = program.body.flatMap((s) => {
 		const loop = loopOf(s);

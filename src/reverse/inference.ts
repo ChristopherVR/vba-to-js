@@ -279,7 +279,7 @@ export class TypeInference {
 
 	/** Whether a name is a variable, not a module, a class or something of the library. */
 	private isValue(e: B.Identifier): boolean {
-		if (this.proc.lookup(e.name) || this.x.sub.lambdas.capturedType(e)) return true;
+		if (this.proc.lookup(e.name) || this.x.sub.lambdas.isCaptured(e)) return true;
 		const from = this.ctx.imported.get(e.name);
 		const home = from && this.ctx.program.modules.get(lower(from.module));
 		return !!from && !!home?.variables.has(lower(from.name));

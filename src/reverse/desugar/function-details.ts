@@ -14,11 +14,21 @@ const DETAILS: Readonly<Record<string, readonly ['FunctionLength' | 'FunctionNam
 
 export function functionDetails(project: Project): void {
 	let isAsked = false;
-	for (const { program } of project.files) {
+	const called = calledMembers(project);
+	const isCalledAs = (name: string): boolean => called.has(name) || FUNCTION.test(name);
+	for (const { program, untyped } of project.files) {
 		let bindings: Bindings | null = null;
 		rewrite(program, (n, parent, key) => {
-			if (n.type !== 'MemberExpression' || n.computed || n.object.type !== 'Identifier') return;
+			if (n.type !== 'MemberExpression' || n.computed) return;
 			const name = keyName({ key: n.property } as B.Node) ?? '';
+			// (`layer.fn.length` where the program has `layer.fn(...)`.)
+			if (untyped && name === 'length' && n.object.type === 'MemberExpression') {
+				if (n.object.computed || !isCalledAs(nameIn(n.object))) return;
+				if (isChanged(parent, key)) return;
+				isAsked = true;
+				return support('LengthOfAny', [n.object], keyword('Number'));
+			}
+			if (n.object.type !== 'Identifier') return;
 			const detail = Object.hasOwn(DETAILS, name) ? DETAILS[name] : undefined;
 			if (!detail || (key === 'left' && parent?.type === 'AssignmentExpression')) return;
 			bindings ??= new Bindings(program);
@@ -29,6 +39,27 @@ export function functionDetails(project: Project): void {
 		});
 	}
 	if (isAsked) for (const { program } of project.files) tell(program);
+}
+
+/** What members that hold functions are called. */
+const FUNCTION = /^(?:fn|func|cb|callback|handler|listener|middleware)$/;
+
+const isChanged = (parent: B.Node | null, key: string): boolean =>
+	parent?.type === 'UpdateExpression' ||
+	(key === 'left' && parent?.type === 'AssignmentExpression');
+
+const nameIn = (n: B.MemberExpression): string => keyName({ key: n.property } as B.Node) ?? '';
+
+/** The names of members that the program calls. */
+function calledMembers(project: Project): ReadonlySet<string> {
+	const calls = project.files.flatMap(({ program }) =>
+		find(program, (n): n is B.CallExpression => n.type === 'CallExpression'),
+	);
+	return new Set(
+		calls.flatMap(({ callee }) =>
+			callee.type === 'MemberExpression' && !callee.computed ? [nameIn(callee)] : [],
+		),
+	);
 }
 
 /** The `length` of a function: how many parameters stand before one with a default. */

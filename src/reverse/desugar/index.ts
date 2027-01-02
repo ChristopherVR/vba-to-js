@@ -29,6 +29,7 @@ import { methodValues } from './method-values';
 import { oldIdioms } from './old-idioms';
 import { varScopes } from './var-scopes';
 import { missingArguments } from './missing-arguments';
+import { mixedIn } from './mixed-in';
 import { mixins } from './mixins';
 import { moduleFunctions } from './module-functions';
 import { looseThis } from './loose-this';
@@ -155,6 +156,7 @@ export function desugar(
 	shownClasses(project);
 	localEnums(project);
 	selfNames(project);
+	mixedIn(project);
 	errorDetails(project);
 	new ConstantKeys(project).nameSymbols();
 	addedMembers(project);

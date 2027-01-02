@@ -48,12 +48,48 @@ Public Function FieldsOfAny(ByVal value As Variant) As Variant
 	End If
 End Function`,
 	),
+	CopiedFields: P(
+		['FieldsOfAny', 'MethodOf'],
+		`' FieldsOfAny for a copy: the functions of an object are values that call them on that object.
+Public Function CopiedFields(ByVal value As Variant) As Variant
+	Dim out As Variant, key As Variant
+	If Not IsObject(value) Then
+		CopiedFields = FieldsOfAny(value)
+		Exit Function
+	End If
+	Set out = FieldsOfAny(value)
+	Set CopiedFields = out
+	If out Is value Or out Is Nothing Then Exit Function
+	For Each key In out.Keys
+		If VarType(out(key)) = vbString Then
+			If out(key) Like vbNullChar & "[[]Function*" Then Set out(key) = MethodOf(value, key)
+		End If
+	Next
+End Function`,
+	),
 	FieldsOf: P(
 		['ShowFields', 'IsRecord'],
 		`' The fields of an object of a class, as the Dictionary an object literal would be.
 Public Function FieldsOf(ByVal value As Object) As Object
 	Dim label As String
 	If IsRecord(value) Then Set FieldsOf = value Else Set FieldsOf = ShowFields(value, label)
+End Function`,
+	),
+	AssignAny: P(
+		['SetMember'],
+		`' Stores the items of each source into an object of any kind (Object.assign).
+Public Function AssignAny(ByVal target As Object, ParamArray sources() As Variant) As Object
+	Dim i As Long, key As Variant
+	For i = LBound(sources) To UBound(sources)
+		If IsObject(sources(i)) Then
+			If Not sources(i) Is Nothing Then
+				For Each key In sources(i).Keys
+					SetMember target, key, sources(i)(key)
+				Next
+			End If
+		End If
+	Next
+	Set AssignAny = target
 End Function`,
 	),
 	AssignFields: P(

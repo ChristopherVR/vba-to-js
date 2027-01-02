@@ -45,7 +45,7 @@ export function copied(x: ExpressionWriter, e: B.Expression): string {
 	// A value of no known type may be an object of a class too.
 	const t = x.ctx.handwritten ? x.kindOf(e) : null;
 	const isUnknown = x.ctx.handwritten && (!t || (t.name === 'Variant' && !t.dict && !t.json));
-	return isUnknown ? listable(x.ctx, x.text(e)) : x.text(e);
+	return isUnknown ? listable(x.ctx, x.text(e), true) : x.text(e);
 }
 
 /** `Object.assign(o, ...sources)` into an object of a class, whose members are stored by name. */

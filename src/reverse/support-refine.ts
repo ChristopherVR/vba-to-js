@@ -54,6 +54,17 @@ const REFINEMENTS: readonly Refinement[] = [
 			'\tEnd If',
 		],
 	},
+	{
+		when: 'MethodOf',
+		procedure: 'ShowValue',
+		uses: [],
+		lines: [
+			'\tIf TypeName(value) Like "TsMethod*" Then',
+			'\t\tShowValue = "[Function: " & value.key & "]"',
+			'\t\tExit Function',
+			'\tEnd If',
+		],
+	},
 	...['MakeFunction', 'MethodOf', 'SymbolNew', 'SymbolFor'].map((when) => {
 		const [is, kind] = when.startsWith('M') ? ['IsFunction', 'function'] : ['IsSymbol', 'symbol'];
 		return {
@@ -109,6 +120,12 @@ const REFINEMENTS: readonly Refinement[] = [
 				: '\tIf IsFunction(value) Then Set value = FunctionFields(value)',
 		],
 	})),
+	{
+		when: 'FunctionFields',
+		procedure: 'Prop',
+		uses: ['IsFunction'],
+		lines: ['\tIf IsFunction(o) Then Set o = FunctionFields(o)'],
+	},
 	// (A function has no JSON.)
 	...['JsonText', 'JsonReplaced'].map((procedure) => ({
 		when: 'MakeFunction',

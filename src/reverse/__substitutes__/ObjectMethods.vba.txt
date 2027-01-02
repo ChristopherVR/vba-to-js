@@ -1058,7 +1058,8 @@ Public Function CallMember(ByVal value As Variant, ByVal name As String, ParamAr
     Set target = value
     method = name
     If IsRecord(value) Then
-        If Not value.Exists(name) Then
+        ' (A Set may hold the text "add", and a Map may have a key "get".)
+        If Not IsFunction(DictGet(value, name)) Then
             LetAny out, CollectionCall(value, name, given)
             If IsObject(out) Then Set CallMember = out Else CallMember = out
             Exit Function

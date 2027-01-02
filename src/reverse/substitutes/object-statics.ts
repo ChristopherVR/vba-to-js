@@ -82,8 +82,11 @@ export function objectStatic(
 			x.ctx.substitute(e, 'Object.assign copies the items of each Dictionary into the first');
 			const target = of();
 			const rest = args.slice(1).map((a) => copied(x, a));
+			// (`Object.assign(e, { code })` of an error, and of any other object of a class.)
+			const isOpen = x.types.isUnknown(first) || kind?.error;
+			const isAny = x.ctx.handwritten && isOpen && x.ctx.program.classes.size;
 			return atom(
-				`${x.ctx.generated.support.call('AssignObject')}(${[target, ...rest].join(', ')})`,
+				`${support.call(isAny ? 'AssignAny' : 'AssignObject')}(${[target, ...rest].join(', ')})`,
 			);
 		}
 		case 'freeze':

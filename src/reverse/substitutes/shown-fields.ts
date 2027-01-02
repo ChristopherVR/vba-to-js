@@ -14,6 +14,7 @@ import { membersWithPrivate } from '../support-members';
 import { fieldsWithGetters } from '../support-order';
 import { P, type SupportProcedure } from '../support-procedure';
 import { stringOut } from '../syntax';
+import { provideAsked, provideMethods } from './asked-methods';
 import { fieldsOf, type Field } from './class-fields';
 
 /** Makes `ShowFields` know the classes of the program. */
@@ -30,11 +31,22 @@ export function classFields({ program, generated }: ModuleContext): void {
 	generated.support.provide('ShowFields', () => showFields(classes, generated.shownFields ?? ''));
 }
 
-/** A value of no known type with its keys, as VBA text: an object of a class is read as its fields. */
-export function listable(ctx: ModuleContext, value: string): string {
-	if (!classesOf(ctx.program).some((c) => c.origin.ofProgram ?? c.origin.ofLiteral)) return value;
+/**
+ * A value of no known type with its keys, as VBA text: an object of a class is read as its fields.
+ * `isCopied`: another object gets them, and its functions too.
+ */
+export function listable(ctx: ModuleContext, value: string, isCopied = false): string {
+	const classes = classesOf(ctx.program);
+	if (!classes.some((c) => c.origin.ofProgram ?? c.origin.ofLiteral)) return value;
 	classFields(ctx);
 	ctx.generated.support.replace(membersWithPrivate());
+	const acts = (c: Shown): boolean =>
+		!!c.origin.ofLiteral?.some((p) => p.says?.startsWith('[Function'));
+	if (isCopied && classes.some(acts)) {
+		provideAsked({ ctx });
+		provideMethods({ ctx });
+		return `${ctx.generated.support.call('CopiedFields')}(${value})`;
+	}
 	return `${ctx.generated.support.call('FieldsOfAny')}(${value})`;
 }
 

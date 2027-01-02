@@ -2,7 +2,7 @@
 // `post`: VBA would call the method, so the class of the object is asked first.
 import type * as B from '@babel/types';
 import { keyName } from '../desugar/rewrite';
-import type { ExpressionWriter } from '../expressions';
+import type { ModuleContext } from '../context';
 import type { GeneratedModules } from '../generated';
 import { vbaIdentifier } from '../own-names';
 import { P } from '../support-procedure';
@@ -21,8 +21,12 @@ const isOptional = (p: B.Node): boolean =>
 
 const made = new WeakMap<GeneratedModules, string>();
 
+interface Site {
+	readonly ctx: ModuleContext;
+}
+
 /** The class of a method that is used as a value, made when first used. */
-function methodClass(x: ExpressionWriter): string {
+function methodClass(x: Site): string {
 	const { generated, options } = x.ctx;
 	const known = made.get(generated);
 	if (known !== undefined) return known;
@@ -56,7 +60,7 @@ function methodClass(x: ExpressionWriter): string {
 }
 
 /** Gives TsSupport what makes a function value of a method. */
-export function provideMethods(x: ExpressionWriter): void {
+export function provideMethods(x: Site): void {
 	const name = methodClass(x);
 	provideTakes(x);
 	x.ctx.generated.support.provide('MethodOf', () =>
@@ -80,7 +84,7 @@ End Function`,
 }
 
 /** Gives TsSupport how many arguments the methods of the program take. */
-export function provideTakes(x: ExpressionWriter): void {
+export function provideTakes(x: Site): void {
 	const { program, generated } = x.ctx;
 	generated.support.provide('MethodTakes', () => {
 		const cases = [...program.classes.values()].flatMap((c) => {
@@ -116,7 +120,7 @@ End Function`,
 }
 
 /** Gives TsSupport the methods that the classes of the program have. */
-export function provideAsked(x: ExpressionWriter): void {
+export function provideAsked(x: Site): void {
 	const { support } = x.ctx.generated;
 	support.provide('HasMethod', () => {
 		const { program } = x.ctx;

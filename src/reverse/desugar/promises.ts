@@ -22,6 +22,7 @@ import {
 import { declared, type HandFile, type Project } from './files';
 import { block, copyOf, exported, find, giveBack, id, isFunction, rewrite, typed } from './rewrite';
 import { entryFunctions, entries, entry, touching } from './promise-entries';
+import { privateNames } from './private-names';
 import { PromiseCalls, TIMERS } from './promise-calls';
 import { arrow, support, typeRef } from './support-call';
 import { NotDivided } from './not-divided';
@@ -30,6 +31,10 @@ import { StepDriver } from './suspend-steps';
 
 export function promises(project: Project): void {
 	entryFunctions(project);
+	// `async #run()` is a method like others once its name is one.
+	for (const c of project.classes())
+		if (c.node.body.body.some((m) => m.type === 'ClassPrivateMethod' && m.async))
+			privateNames(project, c);
 	const names = new AsyncNames(project);
 	if (project.files.some((file) => needsQueue(file, names))) new Promises(project, names).run();
 }

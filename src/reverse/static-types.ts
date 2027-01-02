@@ -421,6 +421,9 @@ export class StaticTypes {
 				if (!x || !holds(x)) continue;
 				if (x.type === 'RestElement') {
 					const from = t();
+					// (The rest of a list that several places hold is a list of its own.)
+					const cls = this.classOf(from);
+					if (cls) return cls.members.get(lower(FIELD))?.type ?? null;
 					return from && isString(from) && !from.list ? listType(from) : from;
 				}
 				const index = { type: 'NumericLiteral', value: i } as B.NumericLiteral;

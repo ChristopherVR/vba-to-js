@@ -33,10 +33,54 @@ function ownFields(project: Project): string[] {
 		.filter((n) => n && !OWN.test(n));
 }
 
+/** A parameter that gets an error: `catch (e)`, and `(err) => ...` by what it is called. */
+const ERROR = /^(?:e|ex|err|error|reason|failure)$/i;
+
+/** The names that a file gives errors after they are caught, and those of `new TypeError(...)`. */
+function caughtFields(program: B.Program): string[] {
+	const names = new Bindings(program);
+	const isError = (n: B.Node | undefined): boolean => {
+		const at = n && plain(n);
+		if (at?.type === 'NewExpression') return ofLibrary(at);
+		const b = at?.type === 'Identifier' ? names.of(at) : undefined;
+		if (!b || at?.type !== 'Identifier') return false;
+		const { node } = b;
+		if (node.type === 'VariableDeclarator') return !!node.init && ofLibrary(plain(node.init));
+		const isCaught = find(program, (c): c is B.CatchClause => c.type === 'CatchClause').some(
+			(c) => c.param === node || (c.param?.type === 'Identifier' && c.param.name === b.name),
+		);
+		return isCaught || (b.kind === 'parameter' && ERROR.test(b.name));
+	};
+	const out: string[] = [];
+	for (const n of find(program, (x): x is B.Node => /^(?:Assign|Call)/.test(x.type))) {
+		if (n.type === 'AssignmentExpression' && n.left.type === 'MemberExpression') {
+			const name = nameIn(n.left);
+			if (name && isError(n.left.object)) out.push(name);
+		}
+		if (n.type !== 'CallExpression' || n.callee.type !== 'MemberExpression') continue;
+		const [target, ...given] = n.arguments;
+		const { object } = n.callee;
+		if (nameIn(n.callee) !== 'assign' || object.type !== 'Identifier' || object.name !== 'Object')
+			continue;
+		if (isError(target))
+			for (const g of given)
+				if (g.type === 'ObjectExpression') out.push(...g.properties.map((p) => keyName(p) ?? ''));
+	}
+	return out.filter((name) => /^[a-z_$][\w$]*$/i.test(name) && !OWN.test(name));
+}
+
+const ofLibrary = (n: B.Node): boolean =>
+	n.type === 'NewExpression' &&
+	n.callee.type === 'Identifier' &&
+	/^(?:Type|Range|Syntax|Reference|Eval|URI)Error$/.test(n.callee.name);
+
 export function errorDetails(project: Project): void {
 	// (TypeScript asks for the class before it reads one of its fields.)
 	const isPlain = project.files.some((f) => f.untyped);
-	project.errorDetails = new Set(isPlain ? ownFields(project) : []);
+	const own = ownFields(project);
+	const caught = project.files.flatMap((f) => caughtFields(f.program));
+	project.caughtDetails = new Set(caught.filter((name) => !own.includes(name)));
+	project.errorDetails = new Set(isPlain ? [...own, ...caught] : []);
 	const made = new Set<B.NewExpression>();
 	const details = new Set<string>();
 	const { file, all } = { file: project.files[0], all: project.files };

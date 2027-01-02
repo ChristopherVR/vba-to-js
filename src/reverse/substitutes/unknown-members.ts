@@ -6,6 +6,7 @@ import type { ExpressionWriter } from '../expressions';
 import { plain } from '../array-changes';
 import { keyOf } from '../shapes';
 import { atom, stringOut, type Out } from '../syntax';
+import { provideAsked, provideMethods } from './asked-methods';
 
 type Member = B.MemberExpression | B.OptionalMemberExpression;
 
@@ -88,6 +89,11 @@ export class UnknownMembers {
 		// (A method that is read is not called.)
 		if (name !== null && !this.isMethod(name)) this.support.named.read(name);
 		const object = this.x.text(at.object);
+		if (name !== null && this.isMethod(name)) {
+			provideAsked(this.x);
+			provideMethods(this.x);
+			return atom(`${this.support.call('MethodOf')}(${object}, ${this.key(at.key, e)})`);
+		}
 		return atom(`${this.support.call('GetMember')}(${object}, ${this.key(at.key, e)})`);
 	}
 

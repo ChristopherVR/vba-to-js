@@ -230,6 +230,7 @@ export class ErrorObjects {
 	message: string = '';
 	${cause ? 'cause: any;' : ''}
 	${stack ? 'stack: string = "";' : ''}
+	${[...this.project.caughtDetails].map((name) => `${name}?: any;`).join(' ')}
 	constructor(message?: string${cause ? ', options?: Record<string, any>' : ''}) {
 		this.message = message;
 		${cause ? 'if (options) this.cause = options.cause;' : ''}

@@ -254,6 +254,13 @@ Public Function FunctionLength(ByVal fn As Object) As Long
 	FunctionLength = fn.Length
 End Function`,
 	),
+	LengthOfAny: P(
+		['FunctionLength', 'IsFunction', 'Length'],
+		`' value.length of what may be a function.
+Public Function LengthOfAny(ByVal value As Variant) As Long
+	If IsFunction(value) Then LengthOfAny = FunctionLength(value) Else LengthOfAny = Length(value)
+End Function`,
+	),
 	FunctionName: P(
 		[],
 		`' The name of a function in the TypeScript: f.name.

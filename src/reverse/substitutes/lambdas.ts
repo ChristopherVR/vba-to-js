@@ -97,6 +97,11 @@ export class LambdaWriter {
 		return this.analysis?.references.get(e)?.type ?? null;
 	}
 
+	/** Whether a name is a variable that a closure shares, of whatever type. */
+	isCaptured(e: B.Identifier): boolean {
+		return !!this.analysis?.references.has(e);
+	}
+
 	/** An identifier that is a captured variable (its field) or a module function used as a value. */
 	functionValue(e: B.Identifier): Out | null {
 		const b = this.analysis?.references.get(e);

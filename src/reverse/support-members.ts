@@ -349,7 +349,7 @@ Public Function CallMemberAll(ByVal value As Variant, ByVal name As String, ByVa
 End Function`,
 	),
 	CallMember: P(
-		['CollectionCall', 'GetMember', 'IsRecord', 'LetAny', 'OwnName'],
+		['CollectionCall', 'DictGet', 'GetMember', 'IsFunction', 'IsRecord', 'LetAny', 'OwnName'],
 		`' value.name(args) where the kind of the value is not known: a function that a Dictionary holds, or
 ' a method, also one of a Map, a Set or an array.
 Public Function CallMember(ByVal value As Variant, ByVal name As String, ParamArray args() As Variant) As Variant
@@ -365,7 +365,8 @@ Public Function CallMember(ByVal value As Variant, ByVal name As String, ParamAr
 	Set target = value
 	method = name
 	If IsRecord(value) Then
-		If Not value.Exists(name) Then
+		' (A Set may hold the text "add", and a Map may have a key "get".)
+		If Not IsFunction(DictGet(value, name)) Then
 			LetAny out, CollectionCall(value, name, given)
 			If IsObject(out) Then Set CallMember = out Else CallMember = out
 			Exit Function
