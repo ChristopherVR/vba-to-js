@@ -396,7 +396,11 @@ export class Heap<E> {
 	}
 
 	/** Notes that `value` goes into an object where it may be under another key already. */
-	repeat(h: Holder, value: Value): void {
+	repeat(h: Holder, all: Value): void {
+		// (What is known to be no array may be anywhere.)
+		const value = [...all].some((n) => n.endsWith('~'))
+			? new Set([...all].filter((n) => !n.endsWith('~')))
+			: all;
 		if (h.node === null || !value.size) return;
 		for (const p of this.near) {
 			const [x = '', y = ''] = p.split(' = ');

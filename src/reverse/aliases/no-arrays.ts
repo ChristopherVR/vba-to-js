@@ -4,6 +4,21 @@ import type * as B from '@babel/types';
 import { textOf } from '../loose-items';
 import { plain } from './events';
 
+/** Whether `x` is no array where `Array.isArray(x)` came out as `is`, which an object may be. */
+export function tellsNoArray(test: B.Node, is: boolean, x: B.Node): boolean {
+	const e = plain(test);
+	if (e.type === 'UnaryExpression' && e.operator === '!') return tellsNoArray(e.argument, !is, x);
+	if (e.type !== 'CallExpression' || is || e.callee.type !== 'MemberExpression') return false;
+	const [given] = e.arguments;
+	const { object, property: p } = e.callee;
+	const isAsked =
+		object.type === 'Identifier' &&
+		object.name === 'Array' &&
+		p.type === 'Identifier' &&
+		p.name === 'isArray';
+	return isAsked && !!given && textOf(given) === textOf(x);
+}
+
 /** Whether `x` holds no array and no object where `test` came out as `is`. */
 export function tellsNone(test: B.Node, is: boolean, x: B.Node): boolean {
 	const e = plain(test);

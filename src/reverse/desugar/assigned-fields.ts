@@ -65,6 +65,10 @@ export function assignedFields(project: Project): void {
 				for (const key of filledKeys(n)) declare(c, key, false);
 				const name = n.type === 'AssignmentExpression' ? onThis(n.left) : null;
 				if (name) declare(c, name, top.has(n));
+				// `[this.major, this.minor] = parts;`
+				if (n.type === 'AssignmentExpression' && /^(?:Array|Object)Pattern$/.test(n.left.type))
+					for (const at of find(n.left, (x): x is B.MemberExpression => !!onThis(x)))
+						declare(c, onThis(at) as string, false);
 				// (What only `Object.assign(this, data)` gives the object, or nothing at all.)
 				const read = (isOpen || above(c).some(isFilled)) && isWhole(c) ? onThis(n) : null;
 				if (read && !OF_OBJECTS.test(read)) {

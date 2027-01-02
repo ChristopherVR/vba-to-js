@@ -5,7 +5,7 @@ import { plain } from '../array-changes';
 import { annotationOf } from './annotations';
 import type { Project } from './files';
 import { membersOf, Receivers, type Holder } from './receivers';
-import { isFunction, keyName, rewrite } from './rewrite';
+import { find, isFunction, keyName, rewrite } from './rewrite';
 import type { Signed } from './signatures';
 import { Bindings, type Binding } from './steps/bindings';
 
@@ -45,6 +45,15 @@ export function asSigned(m: B.Node): (Signed & B.Node) | null {
 const method = (m: Signed & B.Node, own: Holder): Method => ({
 	...{ m, own, optional: (m as { optional?: boolean | null }).optional === true },
 });
+
+/** `typeof v === 'function'` of a variable. */
+const asksType = (n: B.Node): n is B.BinaryExpression =>
+	n.type === 'BinaryExpression' &&
+	n.left.type === 'UnaryExpression' &&
+	n.left.operator === 'typeof' &&
+	n.left.argument.type === 'Identifier' &&
+	n.right.type === 'StringLiteral' &&
+	n.right.value === 'function';
 
 export class Methods {
 	readonly receivers: Receivers;
@@ -119,7 +128,9 @@ export class Methods {
 		if (/Literal$/.test(key.type)) return key.type !== 'TemplateLiteral' || !key.expressions.length;
 		const b = this.binding(isMember(key) && !key.computed ? key.object : key);
 		if (isMember(key) && !key.computed && key.object.type === 'Identifier' && !b) return true;
-		const init = b?.node.type === 'VariableDeclarator' && b.node.init ? plain(b.node.init) : null;
+		// (Not `const [head] = path.split('.')`.)
+		const isWhole = b?.node.type === 'VariableDeclarator' && b.node.id.type === 'Identifier';
+		const init = isWhole && b.node.init ? plain(b.node.init) : null;
 		if (isMember(key))
 			return !key.computed && (b?.kind === 'other' || init?.type === 'ObjectExpression');
 		return b?.kind === 'import' || (!!init && /Literal$|^CallExpression$/.test(init.type));
@@ -140,6 +151,33 @@ export class Methods {
 	isUnknown(e: Access): boolean {
 		if (!this.project.files.some((f) => f.untyped)) return false;
 		return e.computed && !this.isConstant(plain(e.property)) && !this.receivers.of(e.object);
+	}
+
+	/**
+	 * Whether the program asks if values are functions, and has objects with methods: what `o[name]`
+	 * gives may be such a method then, `if (typeof v === 'function') v = v.call(data);`.
+	 */
+	get asksForFunctions(): boolean {
+		this.asking ??=
+			this.receivers.holders.some((h) => this.isActing(h)) &&
+			this.project.files.some(({ program }) =>
+				find(program, asksType).some(
+					(n) => this.binding(plain((n.left as B.UnaryExpression).argument))?.kind !== 'parameter',
+				),
+			);
+		return this.asking;
+	}
+
+	private asking: boolean | null = null;
+
+	/** Whether a key is a place in a list: `i - 1`, or the counter of a loop. */
+	isPlace(key: B.Node, depth = 0): boolean {
+		const e = plain(key);
+		if (e.type === 'BinaryExpression') return e.operator !== '+' || this.isPlace(e.left, depth + 1);
+		if (e.type === 'NumericLiteral' || e.type === 'UpdateExpression') return true;
+		const { node } = (e.type === 'Identifier' && this.binding(e)) || {};
+		if (node?.type !== 'VariableDeclarator' || node.id.type !== 'Identifier') return false;
+		return !!node.init && depth < 4 && this.isPlace(node.init, depth + 1);
 	}
 
 	/** An object with methods, which is one of a class in VBA. */

@@ -2,6 +2,7 @@
 // passes no array on as separate arguments (`list.add(...xs)`). The rest parameter of such a method
 // is one array then, and each call of it packs its items.
 import type * as B from '@babel/types';
+import { plain } from '../array-changes';
 import type { Project } from './files';
 import { membersOf, Receivers, type Holder } from './receivers';
 import { find, keyName } from './rewrite';
@@ -67,7 +68,7 @@ class RestMethods {
 				const all = this.families.get(name);
 				if (!all?.some((f) => f.from >= 0)) continue;
 				const on = this.receivers.of(c.object);
-				if (on === 'other') continue;
+				if (on === 'other' || (!on && this.isLiteral(c.object))) continue;
 				const found = on && this.receivers.declaring(on, name);
 				const family = all.find((f) => f.methods.some(({ m }) => m === found?.m));
 				if (family) family.calls.push(n);
@@ -86,6 +87,12 @@ class RestMethods {
 				if (first) this.pack(first);
 			} else for (const f of all) this.pack(f);
 		}
+	}
+
+	/** Whether a name is that of an object written out, which is of no class: `const _ = {}`. */
+	private isLiteral(e: B.Node): boolean {
+		const d = this.receivers.declaredAs(e);
+		return !!d?.init && !d.type && plain(d.init).type === 'ObjectExpression';
 	}
 
 	/** Puts a method with those of the classes above and below its own. */

@@ -85,6 +85,7 @@ import { proxies } from './proxies';
 import { matchForms, regexpForms, type RegexpForms } from './regexps';
 import { restConstructors } from './rest-constructors';
 import { restMethods } from './rest-methods';
+import { returningConstructors } from './returning-constructors';
 import { spreadAssigns } from './spread-assigns';
 import { booleanResults } from './boolean-results';
 import { storedDefaults } from './stored-defaults';
@@ -158,6 +159,7 @@ export function desugar(
 	new ConstantKeys(project).nameSymbols();
 	addedMembers(project);
 	assignedFields(project);
+	returningConstructors(project);
 	functionDetails(project);
 	inheritedStatics(project);
 	missingArguments(project);

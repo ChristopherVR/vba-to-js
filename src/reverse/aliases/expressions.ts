@@ -4,7 +4,7 @@ import { isFunction } from '../desugar/rewrite';
 import { STEPS, plain, type State } from './events';
 import { either, Heap, NOTHING, type Value } from './heap';
 import { ChangeTracker } from './changes';
-import { tellsNone } from './no-arrays';
+import { tellsNoArray, tellsNone } from './no-arrays';
 
 /** `[]` and `{}`. */
 const isEmpty = (e: B.Node): boolean =>
@@ -193,6 +193,11 @@ export abstract class ExpressionFlow extends ChangeTracker {
 				// `Array.isArray(o) ? [] : {}` is one new thing, not one of two.
 				const isNew = [a, b].every((x) => isEmpty(x));
 				if (isNew && a.type !== b.type) return new Set([this.make(e, 'unknown')]);
+				const other = [a, b].find((x) => tellsNoArray(e.test, x === a, x));
+				if (other) {
+					const rest = this.choose([other === a ? e.alternate : e.consequent, null]);
+					return either(rest, this.noArrays(this.eval(other)));
+				}
 				return this.choose([
 					tellsNone(e.test, true, a) ? null : e.consequent,
 					tellsNone(e.test, false, b) ? null : e.alternate,
@@ -243,6 +248,15 @@ export abstract class ExpressionFlow extends ChangeTracker {
 		for (const node of this.made) outer.add(node);
 		this.made = outer;
 		return out;
+	}
+
+	/** What a value may be when it is no array: an object that is known by another name from here on. */
+	private noArrays(value: Value): Value {
+		const out = [...value].flatMap((n) => {
+			if (this.isArray(n)) return [];
+			return this.kinds.get(n) === 'unknown' ? [...this.fresh(`${n}~`, 'object')] : [n];
+		});
+		return new Set(out);
 	}
 
 	protected object(e: B.ObjectExpression): Value {

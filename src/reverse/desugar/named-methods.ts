@@ -5,6 +5,8 @@ import type * as B from '@babel/types';
 import { isSame, isTest, isValue } from './expression-places';
 import { isMember, memberName, type Access, type Methods } from './methods';
 import { text } from './constant-folding';
+import { textOf } from '../loose-items';
+import { find } from './rewrite';
 import { support } from './support-call';
 
 /** What the running program tells of a member that may be a method. */
@@ -27,7 +29,16 @@ export class NamedMethods {
 
 	/** What is read of an object by a name: in a test, or as a value that may be a method. */
 	read(e: Access, parent: B.Node, key: string): B.Expression | null {
-		if (!this.methods.isFoundByName(e)) return null;
+		if (!this.methods.isFoundByName(e)) {
+			const isAny = this.methods.asksForFunctions && this.methods.isUnknown(e);
+			// (`typeof o[k] === 'object' ? copy(o[k]) : o[k]`)
+			const isTold =
+				parent.type === 'ConditionalExpression' &&
+				find(parent.test, (n): n is B.Node => textOf(n) === textOf(e)).length > 0;
+			return isAny && !isTold && isValue(parent, key) && !this.methods.isPlace(e.property)
+				? asks('MethodOf', e)
+				: null;
+		}
 		if (isTest(parent, key) && isOnlyTest(parent)) return asks('IsThere', e);
 		return isValue(parent, key) && this.isCalled(e, parent, key) ? asks('MethodOf', e) : null;
 	}

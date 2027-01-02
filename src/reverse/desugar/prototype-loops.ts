@@ -52,8 +52,64 @@ function constants(program: Body): Map<string, B.Expression> {
 	return out;
 }
 
+/** `_.map = (xs, f) => ...;` at the top: the object, the name and what it gets. */
+function giftOf(s: B.Statement): { of: string; name: string; value: B.Expression } | null {
+	const e = s.type === 'ExpressionStatement' ? plain(s.expression) : null;
+	if (e?.type !== 'AssignmentExpression' || e.operator !== '=' || !isMember(e.left)) return null;
+	const [of, name] = [nameOf(e.left.object), memberName(e.left)];
+	return of && name ? { of, name, value: e.right } : null;
+}
+
+type Fill = (name: string) => B.ObjectExpression | null;
+
+/** An object with the members that the statements before one give it, when nothing else changes it. */
+function filled(program: Body, name: string, before: B.Statement): B.ObjectExpression | null {
+	const end = program.body.indexOf(before);
+	const makers = program.body.flatMap((s) => {
+		const d = declared(s);
+		return d.type === 'VariableDeclaration'
+			? d.declarations.filter((v) => nameOf(v.id) === name)
+			: [];
+	});
+	const init = makers[0]?.init ? plain(makers[0].init) : null;
+	if (makers.length !== 1 || init?.type !== 'ObjectExpression') return null;
+	const gifts = program.body.flatMap((s, i) => {
+		const g = giftOf(s);
+		return g?.of === name ? [{ ...g, isLater: i > end }] : [];
+	});
+	const stores = find(program, (n): n is B.Node => {
+		if (n.type === 'UnaryExpression') return n.operator === 'delete' && isOf(n.argument, name);
+		if (n.type === 'CallExpression')
+			return (
+				isMember(n.callee) &&
+				nameOf(n.callee.object) === 'Object' &&
+				memberName(n.callee) === 'assign' &&
+				nameOf(n.arguments[0]) === name
+			);
+		return n.type === 'AssignmentExpression' && isOf(n.left, name);
+	});
+	const names = [...init.properties.map((p) => keyName(p)), ...gifts.map((g) => g.name)];
+	if (stores.length !== gifts.length || new Set(names).size !== names.length) return null;
+	// (`_.chain = ...` further on is not there yet when the loop runs.)
+	const added = gifts
+		.flatMap((g) => (g.isLater ? [] : [g]))
+		.map((g) => ({ type: 'ObjectProperty', key: id(g.name), value: g.value }) as B.ObjectProperty);
+	return { ...init, properties: [...init.properties, ...added] };
+}
+
+const isOf = (n: B.Node, name: string): boolean =>
+	nameOf(n) === name || (isMember(n) && nameOf(n.object) === name);
+
+/** Whether a function has an object of its own, which a call through another name would lose. */
+const needsThis = (f: B.Node): boolean =>
+	find(f, (n): n is B.Node => n.type === 'ThisExpression').length > 0;
+
 /** The items of a list whose every item the file says: each a value, or a pair of them. */
-function itemsOf(e: B.Node, known: ReadonlyMap<string, B.Expression>): B.Expression[][] | null {
+function itemsOf(
+	e: B.Node,
+	known: ReadonlyMap<string, B.Expression>,
+	fill: Fill,
+): B.Expression[][] | null {
 	const at = known.get(nameOf(e) ?? '') ?? plain(e);
 	if (at.type === 'ArrayExpression') {
 		const items = at.elements.map((x) => {
@@ -67,13 +123,17 @@ function itemsOf(e: B.Node, known: ReadonlyMap<string, B.Expression>): B.Express
 	const how = memberName(at.callee);
 	const [first] = at.arguments;
 	if (nameOf(at.callee.object) !== 'Object' || !first) return null;
-	const of = known.get(nameOf(first) ?? '') ?? first;
+	const name = nameOf(first) ?? '';
+	const of = known.get(name) ?? fill(name) ?? first;
 	if (of.type !== 'ObjectExpression' || (how !== 'keys' && how !== 'entries')) return null;
 	const items = of.properties.map((p) => {
-		const name = p.type === 'ObjectProperty' && !p.computed ? keyName(p) : null;
-		if (p.type !== 'ObjectProperty' || name === null) return null;
-		if (how === 'keys') return [text(name)];
-		return isSimple(p.value) ? [text(name), p.value] : null;
+		const key = p.type !== 'SpreadElement' && !p.computed ? keyName(p) : null;
+		if (p.type === 'SpreadElement' || key === null) return null;
+		if (how === 'keys') return [text(key)];
+		if (p.type === 'ObjectProperty' && isSimple(p.value)) return [text(key), p.value];
+		// (A function of it is called where it is: `_.map(...)`.)
+		const f = p.type === 'ObjectProperty' ? p.value : p;
+		return name && isFunction(f) && !needsThis(f) ? [text(key), member(id(name), key)] : null;
 	});
 	return items.every((x) => !!x) ? items : null;
 }
@@ -106,6 +166,11 @@ interface Loop {
 	readonly body: readonly B.Statement[];
 }
 
+const copies = (s: B.ForInStatement): boolean =>
+	find(s.body, (n): n is B.AssignmentExpression => n.type === 'AssignmentExpression').some(
+		(n) => isMember(n.right) && n.right.computed,
+	);
+
 function loopOf(s: B.Statement): Loop | null {
 	const inner = (b: B.Node): readonly B.Statement[] =>
 		b.type === 'BlockStatement' ? b.body : [b as B.Statement];
@@ -113,6 +178,12 @@ function loopOf(s: B.Statement): Loop | null {
 		return {
 			...{ list: s.right, target: s.left.declarations[0]?.id, count: undefined },
 			body: inner(s.body),
+		};
+	// (`for (k in props) C.prototype[k] = props[k]` copies what is there: see prototype-mixins.ts.)
+	if (s.type === 'ForInStatement' && s.left.type === 'VariableDeclaration' && !copies(s))
+		return {
+			list: call(member(id('Object'), 'keys'), [s.right]),
+			...{ target: s.left.declarations[0]?.id, count: undefined, body: inner(s.body) },
 		};
 	const e = s.type === 'ExpressionStatement' ? plain(s.expression) : null;
 	if (e?.type !== 'CallExpression' || !isMember(e.callee)) return null;
@@ -175,6 +246,7 @@ function turned(
 	s: B.Statement,
 	turn: Turn,
 	known: ReadonlyMap<string, B.Expression>,
+	fill: Fill,
 ): B.Statement | null {
 	const made = given(s, turn);
 	rewrite(made, (n) => {
@@ -189,13 +261,46 @@ function turned(
 		at.property = id(at.property.value);
 		at.computed = false;
 	}
+	const { right } = plain((made as B.ExpressionStatement).expression) as B.AssignmentExpression;
+	if (isFunction(right)) fitted(right, fill);
 	return Object.assign(made, { loc: s.loc ?? null });
 }
 
+/**
+ * `function (...a) { return new Chain(_.map(this.v, ...a)); }`, where `_.map` takes a list and a
+ * function: it takes the function. VBA passes no array on as separate arguments.
+ */
+function fitted(f: B.Function, fill: Fill): void {
+	const [rest, more] = f.params;
+	const name = rest?.type === 'RestElement' ? nameOf(rest.argument) : null;
+	if (!name || more) return;
+	const uses = find(f.body, (n): n is B.Identifier => nameOf(n) === name);
+	const call = find(f.body, (n): n is B.CallExpression => {
+		const last = n.type === 'CallExpression' ? n.arguments.at(-1) : null;
+		return last?.type === 'SpreadElement' && nameOf(last.argument) === name;
+	})[0];
+	if (uses.length !== 1 || !call || !isMember(call.callee)) return;
+	const [of, key] = [nameOf(call.callee.object), memberName(call.callee)];
+	const member = of && fill(of)?.properties.find((p) => keyName(p) === key);
+	const target = member && (member.type === 'ObjectProperty' ? member.value : member);
+	if (!target || !isFunction(target)) return;
+	const given = target.params.slice(call.arguments.length - 1);
+	if (target.params.some((p) => p.type === 'RestElement')) return;
+	const names = given.map((p, i) => nameOf(p.type === 'AssignmentPattern' ? p.left : p) ?? `a${i}`);
+	const taken = find(f.body, (n): n is B.Identifier => names.includes(nameOf(n) ?? ''));
+	const own = taken.length ? names.map((_, i) => `${name}${i + 1}`) : names;
+	f.params = own.map((n) => id(n));
+	call.arguments = [...call.arguments.slice(0, -1), ...own.map((n) => id(n))];
+}
+
 /** The statements that a loop stands for; null when it has to stay a loop. */
-function turnsOf(loop: Loop, known: ReadonlyMap<string, B.Expression>): B.Statement[] | null {
+function turnsOf(
+	loop: Loop,
+	known: ReadonlyMap<string, B.Expression>,
+	fill: Fill,
+): B.Statement[] | null {
 	const out: B.Statement[] = [];
-	for (const [i, item] of (itemsOf(loop.list, known) ?? [null]).entries()) {
+	for (const [i, item] of (itemsOf(loop.list, known, fill) ?? [null]).entries()) {
 		const turn = item && turnOf(loop.target, item, i, loop.count);
 		if (!turn) return null;
 		for (const s of loop.body) {
@@ -203,7 +308,7 @@ function turnsOf(loop: Loop, known: ReadonlyMap<string, B.Expression>): B.Statem
 				if (!locals(s, turn, known)) return null;
 				continue;
 			}
-			const made = turned(s, turn, known);
+			const made = turned(s, turn, known, fill);
 			if (!made) return null;
 			out.push(made);
 		}
@@ -245,7 +350,8 @@ function methodLoops(program: Body): void {
 				),
 			),
 		);
-		return (!isTaken && turnsOf(loop, known)) || [s];
+		const fill: Fill = (name) => filled(program, name, s);
+		return (!isTaken && turnsOf(loop, known, fill)) || [s];
 	});
 }
 

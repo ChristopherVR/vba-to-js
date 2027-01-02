@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.296](./0.1.296) | 2027-01-02 | Constructors that give another object, chains over helpers, methods found by name      |
 | [0.1.295](./0.1.295) | 2027-01-02 | Conversions that never ended, key in shared lists, helpers that fill prototypes        |
 | [0.1.294](./0.1.294) | 2027-01-02 | Objects of classes where a type asks only for fields, lists beside texts               |
 | [0.1.293](./0.1.293) | 2027-01-02 | Helpers with a map of their own, replace as a statement, spreads into slice            |

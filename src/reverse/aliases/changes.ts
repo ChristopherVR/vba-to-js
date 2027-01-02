@@ -179,6 +179,9 @@ export abstract class ChangeTracker extends CopyReader {
 
 	/** `g[i]` and `g[j]` may be one item. */
 	protected maybeSame(a: string, b: string): boolean {
+		// (`x.list`, and `o.list` of `const o = Array.isArray(x) ? x[0] : x`: see noArrays.)
+		if (a !== b && (a.includes('~.') || b.includes('~.')))
+			if (a.replaceAll('~.', '.') === b.replaceAll('~.', '.')) return true;
 		const [i, j] = [a.lastIndexOf('.'), b.lastIndexOf('.')];
 		if (i < 0 || a.slice(0, i) !== b.slice(0, j) || a.slice(0, i) === ROOT) return false;
 		return overlaps(a.slice(i + 1), b.slice(j + 1));
