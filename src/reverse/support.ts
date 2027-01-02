@@ -27,6 +27,7 @@ import { TYPED_PROCEDURES } from './support-typed';
 import { NUMBER_TEXT_PROCEDURES } from './support-number-text';
 import { PATTERN_PROCEDURES } from './support-pattern';
 import type { SupportProcedure } from './support-procedure';
+import { OTHER_PROCEDURES } from './support-others';
 import { PROXY_PROCEDURES } from './support-proxies';
 import { SYMBOL_PROCEDURES } from './support-symbols';
 import { JOB_PROCEDURES } from './support-jobs';
@@ -64,6 +65,7 @@ const PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
 	...PROMISE_PROCEDURES,
 	...SYMBOL_PROCEDURES,
 	...PROXY_PROCEDURES,
+	...OTHER_PROCEDURES,
 	...FETCH_PROCEDURES,
 	...FILE_PROCEDURES,
 	...LOCALE_PROCEDURES,
@@ -184,6 +186,11 @@ export class SupportLibrary {
 	/** Whether a function of the program has properties of its own. */
 	get hasFunctionFields(): boolean {
 		return this.used.has('FunctionFields');
+	}
+
+	/** Whether objects of classes may have fields that their class does not have. */
+	get hasOthers(): boolean {
+		return this.used.has('OthersOf');
 	}
 
 	/** Whether the program asks a function for its name, or how many arguments it takes. */

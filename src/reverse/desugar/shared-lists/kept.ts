@@ -137,6 +137,10 @@ function changedInside(places: Places, kept: ReadonlySet<B.Node>): Set<Cell> {
 	return out;
 }
 
+/** A call, or `new Job(log)`. */
+const isMaking = (n: B.Node): n is B.CallExpression | B.NewExpression =>
+	n.type === 'CallExpression' || n.type === 'NewExpression';
+
 const isCall = (n: B.Node): n is B.CallExpression | B.OptionalCallExpression =>
 	n.type === 'CallExpression' || n.type === 'OptionalCallExpression';
 
@@ -225,7 +229,7 @@ export function changedLater(project: Project, places: Places): Set<Cell> {
 			}
 		// `hooks.forEach((h) => h(log))`: an object that keeps `log` hands over a copy of it, so what
 		// changes the list there, through the name of a parameter, changes only that.
-		for (const c of find(program, (n): n is B.CallExpression => n.type === 'CallExpression'))
+		for (const c of find(program, isMaking))
 			for (const a of c.arguments) {
 				const own = a.type === 'Identifier' ? places.binding(a) : null;
 				if (handed.size) {

@@ -182,7 +182,8 @@ export class CollectionWriter {
 				e,
 				'delete works on a property of an object literal (a Dictionary)',
 			);
-		return atom(`${this.support.call('DictDelete')}(${target.object}, ${target.key})`);
+		const call = this.support.call(this.support.hasOthers ? 'DeleteMember' : 'DictDelete');
+		return atom(`${call}(${target.object}, ${target.key})`);
 	}
 
 	deleteStatement(e: B.UnaryExpression): string[] {
@@ -191,14 +192,16 @@ export class CollectionWriter {
 			this.x.ctx.unsupported(e, 'delete works on a property of an object literal (a Dictionary)');
 			return [];
 		}
-		return [`${this.support.call('DictDelete')} ${target.object}, ${target.key}`];
+		const call = this.support.call(this.support.hasOthers ? 'DeleteMember' : 'DictDelete');
+		return [`${call} ${target.object}, ${target.key}`];
 	}
 
 	private deleteTarget(e: B.UnaryExpression): { object: string; key: string } | null {
 		const a = e.argument;
 		if (this.json.isPart(e.argument)) return this.json.removal(e.argument);
 		if (a.type !== 'MemberExpression') return null;
-		if (this.dictOf(a.object) !== 'record' && !this.x.types.isUnknown(a.object)) return null;
+		if (this.dictOf(a.object) !== 'record' && !this.x.types.isUnknown(a.object))
+			if (!this.support.hasOthers) return null;
 		const name = memberName(a);
 		return {
 			object: this.x.text(a.object),

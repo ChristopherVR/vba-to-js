@@ -17,7 +17,8 @@ const isConstructor = (n: B.Node): n is B.MemberExpression =>
 	n.property.name === 'constructor';
 
 /** Puts `classOf(x)` where the class of an object is a value. */
-export function constructorValues(project: Project): void {
+/** `isUsed`: whether variables hold what stands for a class, which `x.constructor === kind` asks of. */
+export function constructorValues(project: Project, isUsed = false): void {
 	const classes = project.classes();
 	if (!classes.length) return;
 	const names = new Set(classes.map((c) => c.name));
@@ -38,6 +39,9 @@ export function constructorValues(project: Project): void {
 				named.add(plain(n.left));
 				named.add(plain(n.right));
 			}
+			// `x.constructor === kind` of a variable: class-objects.ts.
+			if (isUsed && n.type === 'BinaryExpression' && plain(n.right).type === 'Identifier')
+				named.add(plain(n.left));
 			if (n.type === 'AssignmentExpression') named.add(n.left);
 			// `new this.constructor()` is known where each class has its methods (own-class.ts).
 			if (n.type === 'NewExpression') {

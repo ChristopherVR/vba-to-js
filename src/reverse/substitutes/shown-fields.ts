@@ -26,6 +26,7 @@ export function classFields({ program, generated }: ModuleContext): void {
 	generated.support.call('NewObject');
 	if (classes.some((c) => c.loose.size)) generated.support.call('OrUndefined');
 	if (classes.some(hasAdded)) generated.support.call('GivenOnly');
+	if (classes.some((c) => c.origin.others)) generated.support.call('WithOthers');
 	if (classes.some((c) => c.origin.ofLiteral?.some(isGetter)))
 		generated.support.provide('FieldsOf', fieldsWithGetters);
 	generated.support.provide('ShowFields', () => showFields(classes, generated.shownFields ?? ''));
@@ -70,14 +71,25 @@ function classesOf(program: ProgramInfo): Shown[] {
 	});
 }
 
+const addedNames = (c: Shown): string[] =>
+	c.fields.flatMap((f) => (f.added ? [stringOut(f.name).text] : []));
+
 const hasAdded = (c: Shown): boolean => c.fields.some((f) => f.added);
 
-/** The object that lists the fields, without those that only other objects got. */
-function listed(c: Shown, pairsOf: string, support = ''): string {
+/** The object that lists the fields, with those that the class does not have. */
+function listed(c: Shown, pairsOf: string, support = '', on = ''): string {
+	const own = ownFields(c, pairsOf, support);
+	const { others } = c.origin;
+	if (!others) return own;
+	const later = addedNames(c).map((name) => `, ${name}`);
+	return `${support}WithOthers(${own}, ${on}${vbaIdentifier(others)}${later.join('')})`;
+}
+
+/** Those of the class, without those that only other objects got. */
+function ownFields(c: Shown, pairsOf: string, support: string): string {
 	const all = `${support}NewObject(${pairsOf})`;
 	if (!hasAdded(c)) return all;
-	const names = c.fields.flatMap((f) => (f.added ? [stringOut(f.name).text] : []));
-	return `${support}GivenOnly(${[all, ...names].join(', ')})`;
+	return `${support}GivenOnly(${[all, ...addedNames(c)].join(', ')})`;
 }
 
 /** The fields, and the functions of an object literal, as arguments of `NewObject`. */
@@ -132,6 +144,8 @@ function showFields(classes: readonly Shown[], hidden: string): SupportProcedure
 				: `\t\t\tSet ShowFields = ${listed(
 						c,
 						pairs(c, (f) => `value.${vbaMember(f)}`, '\t\t\t\t'),
+						'',
+						'value.',
 					)}`,
 		];
 	});
@@ -147,6 +161,7 @@ function showFields(classes: readonly Shown[], hidden: string): SupportProcedure
 			'NewObject',
 			...(classes.some((c) => c.loose.size) ? ['OrUndefined'] : []),
 			...(classes.some(hasAdded) ? ['GivenOnly'] : []),
+			...(classes.some((c) => c.origin.others) ? ['WithOthers'] : []),
 		],
 		`' The fields of an object of a class of the program, or Nothing for another object.
 Private Function ShowFields(ByVal value As Object, ByRef label As String) As Object

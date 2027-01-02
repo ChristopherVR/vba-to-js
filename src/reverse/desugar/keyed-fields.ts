@@ -14,17 +14,27 @@ const isStore = (n: B.Node): n is B.AssignmentExpression => {
 export const storesKeys = (c: B.Node): boolean => find(c, isStore).length > 0;
 
 /** The names of the fields that a member of a class stores so, as far as they are written down. */
-export function storedKeys(member: B.Node, program: B.Node): string[] {
+export const storedKeys = (member: B.Node, program: B.Node): string[] =>
+	keysIn(member, program).names;
+
+/** Whether it stores some under names that are written down nowhere. */
+export const unknownKeys = (member: B.Node, program: B.Node): boolean =>
+	keysIn(member, program).isOpen;
+
+function keysIn(member: B.Node, program: B.Node): { names: string[]; isOpen: boolean } {
 	const stores = find(member, isStore);
-	if (!stores.length) return [];
-	const keys = new Set(
-		stores.flatMap(({ left }) => {
-			const key = plain((left as B.MemberExpression).property);
-			return key.type === 'Identifier' ? [key.name] : [];
-		}),
-	);
+	if (!stores.length) return { names: [], isOpen: false };
+	const given = stores.map(({ left }) => plain((left as B.MemberExpression).property));
+	const keys = new Set(given.flatMap((key) => (key.type === 'Identifier' ? [key.name] : [])));
+	/** The keys whose names are written down. */
+	const told = new Set<string>();
+	let at = '';
 	const out: string[] = [];
-	const from = (list: B.Node | null): void => void out.push(...(list ? textsOf(list) : []));
+	const from = (list: B.Node | null): void => {
+		if (!list) return;
+		out.push(...textsOf(list));
+		if (isWhole(list)) told.add(at);
+	};
 	const known = (e: B.Node): B.Node | null => valueOf(e, member) ?? valueOf(e, program);
 	const keysOf = (e: B.Node): B.Node | null => {
 		const o = known(e);
@@ -32,32 +42,44 @@ export function storedKeys(member: B.Node, program: B.Node): string[] {
 	};
 	/** What a loop or a callback gets one by one: the items of a list, or the keys of an object. */
 	const walked = (e: B.Node): void => {
-		const at = plain(e);
-		const called = at.type === 'CallExpression' ? at : null;
+		const list = plain(e);
+		const called = list.type === 'CallExpression' ? list : null;
 		const callee = called?.callee.type === 'MemberExpression' ? called.callee : null;
 		if (called?.arguments[0] && callee?.object.type === 'Identifier') {
 			const name = keyName({ key: callee.property } as B.Node);
 			if (callee.object.name === 'Object' && name === 'keys') from(keysOf(called.arguments[0]));
 			return;
 		}
-		const list = known(at);
-		if (list?.type === 'ArrayExpression') from(list);
+		const items = known(list);
+		if (items?.type === 'ArrayExpression') from(items);
 	};
 	for (const n of find(member, (x): x is B.Node => /^(?:For(?:In|Of)S|Call)/.test(x.type))) {
 		if (n.type === 'ForInStatement' || n.type === 'ForOfStatement') {
 			const left = n.left.type === 'VariableDeclaration' ? n.left.declarations[0]?.id : n.left;
 			if (left?.type !== 'Identifier' || !keys.has(left.name)) continue;
+			at = left.name;
 			if (n.type === 'ForInStatement') from(keysOf(n.right));
 			else walked(n.right);
 		} else if (n.type === 'CallExpression' && n.callee.type === 'MemberExpression') {
 			const [f] = n.arguments;
 			const first = f && isFunction(f) && 'params' in f ? f.params[0] : undefined;
 			if (keyName({ key: n.callee.property } as B.Node) !== 'forEach') continue;
-			if (first?.type === 'Identifier' && keys.has(first.name)) walked(n.callee.object);
+			if (first?.type !== 'Identifier' || !keys.has(first.name)) continue;
+			at = first.name;
+			walked(n.callee.object);
 		}
 	}
-	return out.filter((name) => /^[A-Za-z]\w*$/.test(name));
+	return {
+		names: out.filter((name) => /^[A-Za-z]\w*$/.test(name)),
+		isOpen: given.some((key) => !(key.type === 'Identifier' && told.has(key.name))),
+	};
 }
+
+/** Whether a literal says all its keys or items. */
+const isWhole = (e: B.Node): boolean =>
+	e.type === 'ObjectExpression'
+		? e.properties.every((p) => keyName(p) !== null)
+		: e.type === 'ArrayExpression' && e.elements.every((x) => x?.type === 'StringLiteral');
 
 /** The literal that an expression is, or the one that its constant holds. */
 function valueOf(e: B.Node, home: B.Node): B.Node | null {

@@ -196,6 +196,9 @@ describe('names on the way back', () => {
 		expect(messages).toContainEqual(expect.stringMatching(/warning \$\$x is not a name/));
 		expect(messages).toContainEqual(expect.stringMatching(/error \$\$x and x are both/));
 		expect(messages).toContainEqual(expect.stringMatching(/error "q\\n" is a name with/));
-		expect(messages).toContainEqual(expect.stringMatching(/error Y and y are both/));
+		// (Variables of one function that differ only by case get names of their own.)
+		expect(messages).not.toContainEqual(expect.stringMatching(/error Y and y are both/));
+		const names = [...(r.modules[0]?.code ?? '').matchAll(/^\s*(\w+) = [45]$/gm)].map((m) => m[1]);
+		expect(new Set(names.map((n) => n?.toLowerCase())).size).toBe(2);
 	});
 });

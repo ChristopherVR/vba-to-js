@@ -103,7 +103,7 @@ export function classObjects(x: ExpressionWriter): ReadonlyMap<string, string> {
 		const hidden = fields.find((f) => f.hidden);
 		let why = '';
 		if (method?.params.length) why = 'its toJSON takes an argument, which VBA does not give it';
-		else if (!method && hidden && origin.ofProgram && !origin.ofError) {
+		else if (!method && (hidden || origin.others) && origin.ofProgram && !origin.ofError) {
 			classFields(x.ctx);
 			uses.add('FieldsOf');
 			generated.support.call('FieldsOf');

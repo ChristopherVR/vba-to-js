@@ -7,8 +7,11 @@
 //   array or string as text ("0", "1", ...), as TypeScript gives them.
 // The loop variable is a Variant (`For Each` needs one), declared in the procedure.
 import type * as B from '@babel/types';
+import type { ClassOrigin } from '../desugar/class-origin';
+import type { Unlisted } from '../desugar/private-names';
 import type { Made } from '../desugar/rewrite';
 import type { ExpressionWriter } from '../expressions';
+import { fieldsAsRecord } from './class-members';
 import { walkingOf } from './locked-loops';
 import { listsInOrder } from './object-statics';
 import type { TurnHooks } from '../loops';
@@ -240,6 +243,11 @@ export class IterationWriter {
 			return { header: `For Each ${element} In ${keys}`, item: null, kind: 'For' };
 		}
 		if (cls) {
+			const known = this.isWhole(cls.name) ? null : fieldsAsRecord(this.x, right, true);
+			if (known !== null) {
+				this.x.ctx.substitute(s, 'for ... in over a class instance walks the names of its fields');
+				return { header: `For Each ${element} In ${known}.Keys`, item: null, kind: 'For' };
+			}
 			const fields = [...cls.members.values()]
 				.filter((m) => m.kind === 'field')
 				.map((m) => stringOut(m.name).text);
@@ -272,6 +280,15 @@ export class IterationWriter {
 			item: null,
 			kind: 'For',
 		};
+	}
+
+	/** Whether each object of a class has the fields that it declares, and no others. */
+	private isWhole(name: string): boolean {
+		const { program } = this.x.ctx;
+		const d = program.classDeclaration(name);
+		if (!d || (d.body as ClassOrigin).others) return false;
+		if (d.body.body.some((m) => (m as Unlisted).unlisted || (m as Unlisted).added)) return false;
+		return !program.isBase(name);
 	}
 
 	private counter(): string {

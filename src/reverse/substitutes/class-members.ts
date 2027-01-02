@@ -3,6 +3,7 @@
 // whether its class has a member of that name.
 import type * as B from '@babel/types';
 import type { ClassOrigin } from '../desugar/class-origin';
+import type { Unlisted } from '../desugar/private-names';
 import type { ExpressionWriter } from '../expressions';
 import type { ClassInfo } from '../class-info';
 import { vbaIdentifier } from '../own-names';
@@ -74,12 +75,24 @@ export function assignFields(
 export function hasMember(x: ExpressionWriter, key: string, of: B.Expression): Out {
 	const { support } = x.ctx.generated;
 	const { program } = x.ctx;
+	const isOpen = (d: B.ClassDeclaration): boolean =>
+		!!(d.body as ClassOrigin).others || d.body.body.some((m) => (m as Unlisted).added);
+	const some = program.files.some(({ name, kind, handwritten }) => {
+		const d = kind === 'class' && handwritten ? program.classDeclaration(name) : null;
+		return !!d && isOpen(d);
+	});
+	if (some) {
+		classFields(x.ctx);
+		support.call('FieldsOf');
+	}
 	support.provide('HasMember', () => {
 		const cases = program.files.flatMap(({ name, kind, handwritten }) => {
 			const d = kind === 'class' && handwritten ? program.classDeclaration(name) : null;
 			if (!d) return [];
 			const names = new Set<string>();
 			for (const m of d.body.body) {
+				// (Only some objects have these.)
+				if ((m as Unlisted).added || (m as Unlisted).unlisted) continue;
 				const at = m as { key?: B.Node; static?: boolean; kind?: string; params?: B.Node[] };
 				if (at.static) continue;
 				if (at.kind === 'constructor')
@@ -92,7 +105,9 @@ export function hasMember(x: ExpressionWriter, key: string, of: B.Expression): O
 			}
 			const list = stringOut(`,${[...names].join(',')},`).text;
 			const named = stringOut(vbaIdentifier(name)).text;
-			return [`\t\tCase ${named}: HasMember = InStr(${list}, "," & key & ",") > 0`];
+			return [
+				`\t\tCase ${named}: HasMember = InStr(${list}, "," & key & ",") > 0${isOpen(d) ? ' Or FieldsOf(value).Exists(key)' : ''}`,
+			];
 		});
 		const inObject = cases.length
 			? `	Select Case TypeName(value)
@@ -101,7 +116,7 @@ ${cases.join('\n')}
 	End Select`
 			: '	If IsRecord(value) Then HasMember = value.Exists(key)';
 		return P(
-			['IsRecord', 'ArrayLength'],
+			['IsRecord', 'ArrayLength', ...(some ? ['FieldsOf'] : [])],
 			`' Whether an object has a member of this name, or an array an item at this position (key in value).
 Public Function HasMember(ByVal value As Variant, ByVal key As String) As Boolean
 	If IsArray(value) Then

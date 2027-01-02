@@ -2,6 +2,7 @@
 // object literal is a Dictionary, whose item is `u("a")`, an object of a class has a member `u.a`.
 // Where a Dictionary may be there, a procedure of the support module looks when the program runs.
 import type * as B from '@babel/types';
+import type { ClassOrigin } from '../desugar/class-origin';
 import type { ExpressionWriter } from '../expressions';
 import { plain } from '../array-changes';
 import { keyOf } from '../shapes';
@@ -39,6 +40,8 @@ export class UnknownMembers {
 		const name = keyOf(key, e.computed);
 		if (this.isFunctionField(e.object, name)) return { object: e.object, key: key as B.Expression };
 		if (e.computed && this.isKeyed(e.object)) return { object: e.object, key: key as B.Expression };
+		if (name !== null && this.isOther(e.object, name))
+			return { object: e.object, key: key as B.Expression };
 		const isLength = name === 'length' && this.isMember(name);
 		const isKnown = name === 'size' || isLength || (name !== null && COLLECTION.has(name));
 		const { program } = this.x.ctx;
@@ -46,10 +49,19 @@ export class UnknownMembers {
 			program.keys.mayBeKey(n, e.object) ||
 			program.errorDetails.has(n) ||
 			this.isHeld(n) ||
+			(this.support.hasOthers && !this.isMethod(n)) ||
 			(isCall && this.isOpen(n));
 		if (name !== null && !isKnown && !mayBe(name)) return null;
 		if (!this.x.types.isUnknown(e.object)) return null;
 		return { object: e.object, key: key as B.Expression };
+	}
+
+	/** Whether an object of a class can only have a member among those its class does not have. */
+	private isOther(from: B.Expression, name: string): boolean {
+		if (!this.support.hasOthers) return false;
+		const cls = this.classOf(from);
+		const d = cls && this.x.ctx.program.classDeclaration(cls.name);
+		return !!d && !!(d.body as ClassOrigin).others && !cls.members.has(name.toLowerCase());
 	}
 
 	/** Whether an object is one of a class without items, whose `box[name]` is a field. */

@@ -30,8 +30,10 @@ export function takeAlong(
 	c: B.ClassDeclaration | B.ClassExpression,
 	sites: readonly B.NewExpression[],
 	root: B.Statement,
+	/** The variables it uses, where they are known to keep their values. */
+	known?: readonly string[],
 ): boolean {
-	const names = free(c, root);
+	const names = known ?? free(c, root);
 	if (!names.length) return true;
 	const own = c.id?.name;
 	const isUse = (n: B.Node): n is B.Identifier => n.type === 'Identifier' && n.name === own;
@@ -39,10 +41,10 @@ export function takeAlong(
 	const base = c.superClass;
 	if (
 		(base && base.type !== 'Identifier') ||
-		changes(root, names) ||
+		(!known && changes(root, names)) ||
 		(made && find(made, (x): x is B.Node => x.type === 'RestElement').length) ||
 		// (Another class below it, or the class as a value, would be made without them.)
-		(own && find(root, isUse).length > sites.length + 1) ||
+		(!known && own && find(root, isUse).length > sites.length + 1) ||
 		sites.some((s) => s.arguments.some((a) => a.type === 'SpreadElement')) ||
 		(!made && new Set(sites.map((s) => s.arguments.length)).size > 1)
 	)
@@ -75,6 +77,8 @@ export function takeAlong(
 					value: null,
 					static: false,
 					computed: false,
+					// (Neither console.log nor Object.keys shows it.)
+					unlisted: true,
 				}) as unknown as B.ClassProperty,
 		),
 	);
@@ -126,7 +130,7 @@ const changes = (root: B.Node, names: readonly string[]): boolean =>
 		.some((t) => t.type === 'Identifier' && names.includes(t.name));
 
 /** The names a subtree uses that the function around it, `root`, declares. */
-function free(node: B.Node, root: B.Node): string[] {
+export function free(node: B.Node, root: B.Node): string[] {
 	const inside = new Set(bindings(node));
 	const around = new Set(bindings(root));
 	const used = new Set<string>();

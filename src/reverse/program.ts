@@ -55,6 +55,7 @@ import { nodeModules, supportOf } from './node-modules';
 import { ownCallbacks } from './own-callbacks';
 import { ProgramInfo } from './program-info';
 import { markClasses } from './desugar/class-origin';
+import { provideOthers } from './substitutes/other-fields';
 import { addShownFields } from './substitutes/shown-fields';
 import { parseAsObject } from './support-json';
 import { inKeyOrder } from './support-order';
@@ -267,6 +268,7 @@ function written(
 	generated.support.named.functionFields = (member) => fieldsOf(member, (t) => !!t?.callable);
 	generated.support.named.openFields = (member) =>
 		fieldsOf(member, (t) => !t?.callable && isAnything(t));
+	provideOthers(program, generated.support);
 	if (program.wholeKeys) generated.support.replace(inKeyOrder());
 	if (program.errorClass) {
 		const { type, range, all } = program.errorKinds;

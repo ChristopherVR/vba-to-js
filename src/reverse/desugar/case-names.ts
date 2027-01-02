@@ -67,9 +67,33 @@ function twins(project: Project): void {
 	}
 }
 
+/** `const N = xs.length; let n = 0;` in one function: the later one gets another name. */
+function localTwins(project: Project): void {
+	for (const { program } of project.files) {
+		const top = new Set(topNames(program).map((t) => t.id.name));
+		for (const s of program.body) {
+			const root = { type: 'File', body: [s] } as unknown as B.Node;
+			const outer = find(root, isFunction, (n) => !isFunction(n));
+			for (const f of outer) {
+				const wrapped = { type: 'File', body: [f] } as unknown as B.Node;
+				const seen = new Map<string, string>();
+				const names = new Map<string, string>();
+				for (const name of find(wrapped, isFunction).flatMap((x) => locals(x))) {
+					const first = seen.get(name.toLowerCase());
+					if (first === undefined) seen.set(name.toLowerCase(), name);
+					if (first === undefined || first === name || names.has(name)) continue;
+					if (!top.has(name)) names.set(name, project.names.fresh(name));
+				}
+				if (names.size) rename(wrapped, names);
+			}
+		}
+	}
+}
+
 export function caseNames(project: Project): void {
 	errNames(project);
 	twins(project);
+	localTwins(project);
 	for (const { program } of project.files) {
 		const top = new Map<string, string>();
 		for (const s of program.body) {
@@ -102,7 +126,7 @@ export function caseNames(project: Project): void {
 	}
 }
 
-function rename(program: B.Program, names: ReadonlyMap<string, string>): void {
+function rename(program: B.Node, names: ReadonlyMap<string, string>): void {
 	rewrite(program, (n, parent, key) => {
 		if (n.type === 'ObjectProperty' && n.shorthand && n.value.type === 'Identifier')
 			n.shorthand = !names.has(n.value.name);

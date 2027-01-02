@@ -7,7 +7,7 @@ import { ANY, annotationOf, valueType } from './annotations';
 import type { HandFile, Project } from './files';
 import { isMember, memberName } from './methods';
 import { usesThis } from './object-members';
-import { call, find, id, isFunction, member, typed } from './rewrite';
+import { call, find, id, isFunction, keyName, member, typed } from './rewrite';
 import { Bindings } from './steps/bindings';
 import { arrow } from './support-call';
 
@@ -16,15 +16,43 @@ export interface Owner {
 	readonly node: B.ClassDeclaration;
 }
 
+/** What the object that stands for a class calls making one and testing one. */
+export interface StandInNames {
+	readonly make: string;
+	readonly is: string;
+}
+
+const known = new WeakMap<Project, StandInNames>();
+
+/** `make` and `is`, where no class of the program has a static member of that name. */
+export function standInNames(project: Project): StandInNames {
+	const found = known.get(project);
+	if (found) return found;
+	const taken = new Set(
+		project.files.flatMap(({ program }) =>
+			find(program, (n): n is B.ClassMethod => /^Class(?:Method|Property)$/.test(n.type)).flatMap(
+				(m) => (m.static ? (keyName(m) ?? []) : []),
+			),
+		),
+	);
+	const isTaken = taken.has('make') || taken.has('is');
+	const names = isTaken ? { make: 'makeNew', is: 'isMade' } : { make: 'make', is: 'is' };
+	known.set(project, names);
+	return names;
+}
+
 export class ClassStatics {
 	/** The members asked of something else than a class by its name, and those that get a value. */
 	private readonly asked = new Set<string>();
 	private readonly changed = new Set<string>();
+	private readonly own: ReadonlySet<string>;
 
 	constructor(
 		private readonly project: Project,
 		private readonly classes: ReadonlyMap<string, Owner>,
 	) {
+		const { make, is } = standInNames(project);
+		this.own = new Set(['name', make, is]);
 		const isClass = (e: B.Node): boolean => e.type === 'Identifier' && classes.has(e.name);
 		for (const { program } of project.files) {
 			const names = new Bindings(program);
@@ -58,7 +86,7 @@ export class ClassStatics {
 				if ((m.type !== 'ClassMethod' && m.type !== 'ClassProperty') || !m.static) continue;
 				if (m.computed || m.key.type !== 'Identifier' || !node.id) continue;
 				const key = m.key.name;
-				if (out.has(key) || !this.asked.has(key) || /^(?:name|make|is)$/.test(key)) continue;
+				if (out.has(key) || !this.asked.has(key) || this.own.has(key)) continue;
 				// (`this` is the class that is asked, and a field that changes is one of the class.)
 				if (m.type === 'ClassMethod' ? m.kind !== 'method' : this.changed.has(key)) continue;
 				if (at !== own && usesThis(m)) continue;

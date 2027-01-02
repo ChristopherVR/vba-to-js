@@ -126,6 +126,45 @@ const REFINEMENTS: readonly Refinement[] = [
 			'\tEnd If',
 		],
 	},
+	// (The fields that a class does not have: desugar/open-classes.ts.)
+	{
+		when: 'OthersOf',
+		procedure: 'SetMember',
+		uses: ['StoredOther'],
+		lines: [
+			'\tIf IsObject(value) Then',
+			'\t\tIf StoredOther(value, name, item) Then Exit Sub',
+			'\tEnd If',
+		],
+	},
+	{
+		when: 'OthersOf',
+		procedure: 'GetMember',
+		uses: ['OthersOf'],
+		lines: [
+			'\tDim others As Object',
+			'\tSet others = OthersOf(value)',
+			'\tIf Not others Is Nothing Then',
+			'\t\tIf others.Exists(name) Then LetAny out, others(name)',
+			'\t\tIf Not IsEmpty(out) Then',
+			'\t\t\tIf IsObject(out) Then Set GetMember = out Else GetMember = out',
+			'\t\t\tExit Function',
+			'\t\tEnd If',
+			'\tEnd If',
+		],
+	},
+	{
+		when: 'OthersOf',
+		procedure: 'CallMember',
+		uses: ['GetMember', 'IsFunction', 'LetAny', 'NewObject', 'OthersOf'],
+		lines: [
+			'\tDim held As Variant',
+			'\tIf Not OthersOf(value) Is Nothing Then',
+			'\t\tIf OthersOf(value).Exists(name) Then LetAny held, GetMember(value, name)',
+			'\t\tIf IsFunction(held) Then Set value = NewObject(name, held)',
+			'\tEnd If',
+		],
+	},
 	// (The properties of a function are in a Dictionary of its own.)
 	...['GetMember', 'SetMember', 'CallMember'].map((procedure) => ({
 		when: 'FunctionFields',

@@ -9,10 +9,20 @@
 import type * as B from '@babel/types';
 import { ANY, annotationOf } from './annotations';
 import type { ClassOrigin } from './class-origin';
-import { ClassStatics, field, named, newOf, optional, type Owner } from './class-statics';
+import {
+	ClassStatics,
+	field,
+	named,
+	newOf,
+	optional,
+	standInNames,
+	type Owner,
+	type StandInNames,
+} from './class-statics';
 import { isNamed } from './class-values';
 import { declared, type HandFile, type Project } from './files';
 import { plain } from '../array-changes';
+import { isMember, memberName } from './methods';
 import { NameIndex } from './name-index';
 import { call, copyOf, find, id, member, rewrite, typed, variable, type Made } from './rewrite';
 import { arrow, keyword, typeRef } from './support-call';
@@ -31,9 +41,10 @@ function isReflective(n: B.Node): boolean {
 	return object.name === 'Reflect' || p.name === 'captureStackTrace';
 }
 
-export function classObjects(project: Project): void {
+/** `isUsed`: whether other objects that stand for a class are there already (made-classes.ts). */
+export function classObjects(project: Project, isUsed = false): void {
 	const objects = new ClassObjects(project);
-	if (objects.make()) objects.use();
+	if (objects.make() || isUsed) objects.use();
 }
 
 class ClassObjects {
@@ -42,6 +53,7 @@ class ClassObjects {
 	/** The object of each class that is a value somewhere. */
 	private readonly made = new Map<string, string>();
 	private readonly members: ClassStatics;
+	private readonly names: StandInNames;
 	private readonly added: {
 		home: HandFile;
 		after: B.Node | null;
@@ -50,6 +62,7 @@ class ClassObjects {
 
 	constructor(private readonly project: Project) {
 		this.index = new NameIndex(project);
+		this.names = standInNames(project);
 		for (const { file, node, name } of project.classes()) this.classes.set(name, { file, node });
 		this.members = new ClassStatics(project, this.classes);
 	}
@@ -103,18 +116,25 @@ class ClassObjects {
 		for (const { program } of this.project.files)
 			rewrite(program, (n) => {
 				if (n.type === 'NewExpression' && isHeld(n.callee))
-					return this.at(n, call(member(n.callee as B.Expression, 'make'), n.arguments));
+					return this.at(n, call(member(n.callee as B.Expression, this.names.make), n.arguments));
 				if (n.type === 'BinaryExpression' && n.operator === 'instanceof' && isHeld(n.right))
-					return this.at(n, call(member(n.right, 'is'), [n.left as B.Expression]));
-				if (n.type === 'TSConstructorType') return objectType(n);
-				if (n.type === 'TSInterfaceDeclaration') inInterface(n);
+					return this.at(n, call(member(n.right, this.names.is), [n.left as B.Expression]));
+				// `x.constructor === kind`
+				if (n.type === 'BinaryExpression' && /^[!=]==?$/.test(n.operator) && isHeld(n.right))
+					if (isMember(n.left) && memberName(n.left) === 'constructor') {
+						const of = n.left.object as B.Expression;
+						const test = this.at(n, call(member(n.right, this.names.is), [of]));
+						return n.operator.startsWith('!') ? ({ ...not, argument: test } as B.Node) : test;
+					}
+				if (n.type === 'TSConstructorType') return objectType(n, this.names);
+				if (n.type === 'TSInterfaceDeclaration') inInterface(n, this.names);
 				if (n.type === 'TSTypeReference' && /^(?:Instance|Constructor)/.test(nameOfType(n) ?? ''))
 					return false;
 				if (n.type === 'TSTypeQuery' && n.exprName.type === 'Identifier') {
 					const own = this.made.has(n.exprName.name) && this.classes.get(n.exprName.name);
 					// (What has static members may go by an interface that names them.)
 					if (own && this.members.fields(own).length) return ANY;
-					if (own) return objectType(this.signature(n.exprName.name, own));
+					if (own) return objectType(this.signature(n.exprName.name, own), this.names);
 				}
 				return undefined;
 			});
@@ -159,8 +179,8 @@ class ClassObjects {
 		};
 		const fields = [
 			field('name', text),
-			...(own?.node.abstract ? [] : [field('make', make)]),
-			field('is', arrow([x], test as B.BinaryExpression)),
+			...(own?.node.abstract ? [] : [field(this.names.make, make)]),
+			field(this.names.is, arrow([x], test as B.BinaryExpression)),
 			...(own ? this.members.fields(own) : []),
 		];
 		const value = { type: 'ObjectExpression', properties: fields } as B.ObjectExpression;
@@ -211,6 +231,8 @@ class ClassObjects {
 	}
 }
 
+const not = { type: 'UnaryExpression', operator: '!', prefix: true };
+
 const property = (key: string, t: B.TSType): B.TSPropertySignature =>
 	({
 		type: 'TSPropertySignature',
@@ -222,13 +244,14 @@ const property = (key: string, t: B.TSType): B.TSPropertySignature =>
 /** What the object of a class has, for `new (n: number) => Shape`. */
 const membersFor = (
 	t: B.TSConstructorType | B.TSConstructSignatureDeclaration,
+	names: StandInNames,
 ): B.TSPropertySignature[] => {
 	const gives = annotationOf(t) ?? ANY;
 	const tested = [{ ...id('x'), typeAnnotation: typed(ANY) } as B.Identifier];
 	return [
 		property('name', keyword('String')),
-		property('make', functionOf(t.parameters, gives)),
-		property('is', functionOf(tested, keyword('Boolean'))),
+		property(names.make, functionOf(t.parameters, gives)),
+		property(names.is, functionOf(tested, keyword('Boolean'))),
 	];
 };
 
@@ -239,15 +262,17 @@ const functionOf = (parameters: readonly B.Node[], gives: B.TSType): B.TSFunctio
 		typeAnnotation: typed(copyOf(gives)),
 	}) as unknown as B.TSFunctionType;
 
-const objectType = (t: B.TSConstructorType): B.TSTypeLiteral =>
-	({ type: 'TSTypeLiteral', members: membersFor(t), loc: t.loc ?? null }) as B.TSTypeLiteral;
+const objectType = (t: B.TSConstructorType, names: StandInNames): B.TSTypeLiteral =>
+	({ type: 'TSTypeLiteral', members: membersFor(t, names), loc: t.loc ?? null }) as B.TSTypeLiteral;
 
 /** `interface Type<T> extends Function { new (...args: any[]): T }`. */
-function inInterface(d: B.TSInterfaceDeclaration): void {
+function inInterface(d: B.TSInterfaceDeclaration, names: StandInNames): void {
 	const isMade = (m: B.Node): m is B.TSConstructSignatureDeclaration =>
 		m.type === 'TSConstructSignatureDeclaration';
 	if (!d.body.body.some(isMade)) return;
-	d.body.body = d.body.body.flatMap((m): B.TSTypeElement[] => (isMade(m) ? membersFor(m) : [m]));
+	d.body.body = d.body.body.flatMap((m): B.TSTypeElement[] =>
+		isMade(m) ? membersFor(m, names) : [m],
+	);
 	d.extends = (d.extends ?? []).filter(
 		(x) => x.expression.type !== 'Identifier' || x.expression.name !== 'Function',
 	);
