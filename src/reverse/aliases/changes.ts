@@ -4,6 +4,7 @@ import { find, isFunction, type Made } from '../desugar/rewrite';
 import { patternNames, type Binding } from '../desugar/steps/bindings';
 import { ROOT, plain, type Change } from './events';
 import { family, keyOf, NOTHING, overlaps, type Holder, type Value } from './heap';
+import { CHANGING, isReplaced } from './model';
 import { PlaceReader } from './places';
 
 /** Tells the holders of an array of its changes. */
@@ -71,6 +72,23 @@ export abstract class ChangeTracker extends PlaceReader {
 			const inside = (way[i] ?? []).flatMap(({ node }) => (node && this.isArray(node) ? node : []));
 			if (!inside.length) break;
 			this.spread(change, new Set(inside), way[i - 1] ?? []);
+		}
+	}
+
+	/** A function that is running calls itself: a parameter without a type is a copy in VBA. */
+	protected changedCopy(b: Binding, given: Value): void {
+		if (isReplaced(b)) return;
+		for (const { id, parent: p } of b.uses) {
+			if (p.type !== 'MemberExpression' || p.object !== id || p.property.type !== 'Identifier')
+				continue;
+			if (p.computed || !CHANGING.has(p.property.name)) continue;
+			for (const n of given) if (this.kinds.get(n) === 'unknown') this.kinds.set(n, 'array');
+			const changed = new Set([...given].filter((n) => this.isArray(n)));
+			const change = changed.size ? this.note(p) : null;
+			if (!change) return;
+			for (const n of changed) change.touched.add(n);
+			this.spread(change, changed, []);
+			return;
 		}
 	}
 

@@ -176,7 +176,7 @@ export class MemberWriter {
 		// (So does one of another block: VBA has one scope for the procedure.)
 		const shadowed =
 			(local !== undefined && lower(local.vbaName) === lower(name)) ||
-			(this.ctx.handwritten && this.proc.isLocal(name));
+			(this.ctx.handwritten && this.proc.isTaken(name));
 		// A name a form does not declare is its host object's.
 		const undeclared =
 			this.ctx.isForm && !this.ctx.info.cls?.members.has(lower(prop)) && !this.ctx.handwritten;

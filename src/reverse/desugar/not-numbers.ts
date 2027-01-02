@@ -14,6 +14,8 @@ import { notNumber, NumberReads } from './number-reads';
 import { support } from './support-call';
 
 const QUESTIONS = /^(?:isNaN|isFinite|isInteger|isSafeInteger)$/;
+/** The methods of a number. */
+const OF_NUMBERS = /^(?:to(?:Fixed|String|Precision|Exponential|LocaleString)|valueOf)$/;
 const INFINITE = /^(?:NaN|(?:POSITIVE_|NEGATIVE_)?(?:Infinity|INFINITY))$/;
 const MATH: Readonly<Record<string, string>> = { sqrt: 'SquareRoot', log: 'Logarithm' };
 
@@ -271,7 +273,25 @@ class NotNumbers {
 					: null;
 		if (own?.type !== 'Identifier' || (own.typeAnnotation && !this.isNumber(own.typeAnnotation)))
 			return;
+		// (`if (!Array.isArray(x)) return x;` of a parameter without a type: it has more than numbers.)
+		if (!own.typeAnnotation && b.uses.some((u) => this.isOfObject(u.parent, u.id))) return;
 		this.changes.set(own, () => void (own.typeAnnotation = typed(notNumber())));
+	}
+
+	/** Whether a use of a variable is that of an object, an array or a text. */
+	private isOfObject(p: B.Node, use: B.Node): boolean {
+		if (p.type === 'CallExpression') return p.callee !== use && this.isArrayTest(p.callee);
+		if (p.type !== 'MemberExpression' && p.type !== 'OptionalMemberExpression') return false;
+		if (p.object !== use) return false;
+		return p.computed || !OF_NUMBERS.test(nameOf(p.property) ?? '');
+	}
+
+	private isArrayTest(callee: B.Node): boolean {
+		return (
+			callee.type === 'MemberExpression' &&
+			nameOf(callee.object) === 'Array' &&
+			nameOf(callee.property) === 'isArray'
+		);
 	}
 
 	private holdField(name: string): void {

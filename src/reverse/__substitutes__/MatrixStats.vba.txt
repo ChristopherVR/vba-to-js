@@ -1530,6 +1530,7 @@ Public Function ToInt32(ByVal n As Variant) As Long
     Dim d As Double
     If IsNull(n) Then Exit Function
     d = Fix(CDbl(n))
+    If VarType(n) = vbBoolean Then d = -d
     d = d - Int(d / 4294967296#) * 4294967296#
     If d >= 2147483648# Then d = d - 4294967296#
     ToInt32 = d

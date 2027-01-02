@@ -91,7 +91,30 @@ function go(go) {
 	return go * 2;
 }
 
+// A parameter, a variable inside that hides it, and the field of that name.
+class Robot {
+	x = 0;
+	y = 0;
+	#dir = 0;
+
+	go(x) {
+		for (const c of x) {
+			if (c === 'R') this.#dir = (this.#dir + 1) % 2;
+			else {
+				const [x, y] = [
+					[0, 1],
+					[1, 0],
+				][this.#dir];
+				this.x += x;
+				this.y += y;
+			}
+		}
+		return this.x + ',' + this.y;
+	}
+}
+
 exports.main = function () {
+	console.log(new Robot().go('FFRF'));
 	const r = new Roster();
 	console.log(r.before(['p', 'q']), r.after(['a', 'b']), r.same(['x', 'y', 'x']));
 	console.log(r.pairs(), r.loops(), r.add([1, 2]), r.hidden([3, 4]));

@@ -47,6 +47,15 @@ export function operand<T extends B.Node>(x: ExpressionWriter, e: T): T {
 	return Object.assign(value, { loc: e.loc }) as B.Node as T;
 }
 
+/** `operand` for what a number is made of: `(a > b) - (a < b)` counts True as 1, where VBA has -1. */
+export function counted<T extends B.Node>(x: ExpressionWriter, e: T): T {
+	const own = operand(x, e);
+	const t = own === e && x.ctx.handwritten ? x.kindOf(e) : null;
+	if (t?.name !== 'Boolean' || t.array || t.list) return own;
+	const number = { type: 'UnaryExpression', operator: '+', prefix: true, argument: e, loc: e.loc };
+	return number as B.Node as T;
+}
+
 /** A number or a text. */
 function isSimple(x: ExpressionWriter, e: B.Node): boolean {
 	const t = e.type === 'NumericLiteral' || e.type === 'StringLiteral' ? null : x.kindOf(e);
@@ -63,15 +72,17 @@ export function ofValues<T extends B.UnaryExpression | B.BinaryExpression | B.Lo
 	// `price == 5`: an object is compared by its value with what is none.
 	if ((e.operator === '==' || e.operator === '!=') && e.type === 'BinaryExpression') {
 		const [l, r] = [isSimple(x, e.right), isSimple(x, e.left)];
-		const left = l ? operand(x, e.left) : e.left;
-		const right = r ? operand(x, e.right) : e.right;
+		const left = l ? counted(x, e.left) : e.left;
+		const right = r ? counted(x, e.right) : e.right;
 		return left === e.left && right === e.right ? e : { ...e, left, right };
 	}
 	if (!COUNTS.test(e.operator)) return e;
+	// (`+` tells by itself whether it adds numbers or joins texts.)
+	const of = e.operator === '+' ? operand : counted;
 	if (e.type === 'UnaryExpression') {
-		const argument = operand(x, e.argument);
+		const argument = of(x, e.argument);
 		return argument === e.argument ? e : { ...e, argument };
 	}
-	const [left, right] = [operand(x, e.left), operand(x, e.right)];
+	const [left, right] = [of(x, e.left), of(x, e.right)];
 	return left === e.left && right === e.right ? e : { ...e, left, right };
 }

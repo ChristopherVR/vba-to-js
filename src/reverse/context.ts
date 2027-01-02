@@ -393,6 +393,11 @@ export class ProcedureContext {
 		return name;
 	}
 
+	/** Whether a VBA name is a variable or a parameter of the procedure, in scope or not. */
+	isTaken(vbaName: string): boolean {
+		return this.isLocal(vbaName) || this.vbaNames.has(lower(vbaName));
+	}
+
 	/** Whether a VBA name is a variable declared here. */
 	isLocal(vbaName: string): boolean {
 		return this.dims.has(lower(vbaName));

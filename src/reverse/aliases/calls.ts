@@ -144,6 +144,7 @@ export abstract class CallFlow extends LibraryFlow {
 			for (const v of [...values, self ?? NOTHING]) this.deep(v);
 			fn.params.forEach((p, i) => {
 				const [b, a] = [p.type === 'Identifier' ? this.model.binding(p) : undefined, args[i]];
+				if (b && a && call && !this.paths.isList(p, fn)) this.changedCopy(b, values[i] ?? NOTHING);
 				if (!b || !a || !call || !this.isGiven(p, b, fn) || !this.paths.mayChange(b)) return;
 				this.change(a, null, 'call', call);
 				const from = this.places(a);

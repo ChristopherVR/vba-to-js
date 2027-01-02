@@ -80,6 +80,7 @@ import { matchForms, regexpForms, type RegexpForms } from './regexps';
 import { restConstructors } from './rest-constructors';
 import { restMethods } from './rest-methods';
 import { spreadAssigns } from './spread-assigns';
+import { booleanResults } from './boolean-results';
 import { storedDefaults } from './stored-defaults';
 import { startCode } from './start-code';
 import { Statics } from './statics';
@@ -133,6 +134,7 @@ export function desugar(
 		return { bases: new Map(), collections: new Map(), errorClass: null, regexps: {} };
 	const project = new Project(files, names);
 	oldIdioms(project);
+	booleanResults(project);
 	storedDefaults(project);
 	spreadAssigns(project);
 	varScopes(project);
