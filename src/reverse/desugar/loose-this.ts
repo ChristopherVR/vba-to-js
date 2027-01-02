@@ -3,10 +3,22 @@
 // module (`WithThis`), and the function takes it from there before it does anything else. And
 // `list.forEach(function (x) { this.add(x); }, this)`, whose function stands where its `this` is.
 import type * as B from '@babel/types';
+import { plain } from '../array-changes';
 import type { HandFile, Project } from './files';
 import { functionTables } from './function-tables';
 import { isMember, memberName } from './methods';
-import { block, call, find, id, isFunction, rewrite, typed, variable } from './rewrite';
+import {
+	block,
+	call,
+	copyOf,
+	find,
+	id,
+	isFunction,
+	keyName,
+	rewrite,
+	typed,
+	variable,
+} from './rewrite';
 import { Signature, type Signed } from './signatures';
 import { patternNames } from './steps/bindings';
 import { keyword, support } from './support-call';
@@ -94,7 +106,49 @@ export function looseThis(project: Project): ReadonlySet<B.Node> {
 		if (said) target.typeAnnotation = typed(t);
 		f.body.body.unshift(taken);
 	}
+	for (const { program } of project.files) heldCalls(program, keptIn(project));
 	return new Set(found.keys());
+}
+
+/**
+ * The fields that keep a function which something else gave them: `this.fn = fn`. What is written in
+ * its place is a method, and so is what a class or an object has under the same name.
+ */
+function keptIn(project: Project): ReadonlySet<string> {
+	const kept = new Set<string>();
+	const methods = new Set<string>();
+	const say = (name: string | null, value: B.Node | null | undefined): void => {
+		const v = value ? plain(value) : null;
+		if (name === null || !v) return;
+		if (isFunction(v)) methods.add(name);
+		else if (!/Literal$|^(?:Object|Array|New|Call)Expression$/.test(v.type)) kept.add(name);
+	};
+	for (const { program } of project.files)
+		rewrite(program, (n) => {
+			if (n.type === 'AssignmentExpression' && isMember(n.left)) say(memberName(n.left), n.right);
+			else if (n.type === 'ClassProperty' || n.type === 'ObjectProperty') say(keyName(n), n.value);
+			else if (/^(?:Class|Object)Method$|^TS(?:Method|DeclareMethod)/.test(n.type))
+				methods.add(keyName(n) ?? '');
+			return undefined;
+		});
+	for (const name of methods) kept.delete(name);
+	return kept;
+}
+
+/** `this.fn(x)` of such a field: the object that has it is the `this` of the function. */
+function heldCalls(program: B.Program, kept: ReadonlySet<string>): void {
+	const made = new Set<B.Node>();
+	rewrite(program, (n) => {
+		if (n.type !== 'CallExpression' || made.has(n) || !isMember(n.callee)) return undefined;
+		const { object } = n.callee;
+		const name = memberName(n.callee);
+		if (n.callee.computed || !name || !kept.has(name)) return undefined;
+		if (object.type === 'Super' || hasCall(object)) return undefined;
+		const to = copyOf(object) as B.Expression;
+		const on = calledOn(n.callee, to, n.arguments as B.Expression[]);
+		made.add(on);
+		return Object.assign(on, { loc: n.loc });
+	});
 }
 
 const hasCall = (n: B.Node): boolean =>

@@ -21,8 +21,9 @@ import {
 	prototypeMixins,
 	standsAlone,
 } from './prototype-mixins';
+import { inheriting } from './inherits-calls';
 import { prototypeLoops } from './prototype-loops';
-import { find, id, isFunction, keyName, member } from './rewrite';
+import { find, id, isFunction, keyName } from './rewrite';
 
 /** What a statement at the top of a file does to a constructor function. */
 interface Change {
@@ -35,7 +36,7 @@ export function constructorFunctions(files: readonly HandFile[]): void {
 	for (const file of files) {
 		prototypeLoops(file);
 		prototypeMixins(file);
-		inheriting(file);
+		inheriting(file, isInheriting);
 	}
 	for (const file of files) {
 		unwrap(file);
@@ -60,48 +61,6 @@ function isInheriting(f: B.Node | null | undefined): boolean {
 		changes.every((x) => x?.of === c && (x?.base ? x.base === p : !!x?.members?.every(isSaid))) &&
 		changes.some((x) => x?.base)
 	);
-}
-
-/** `function extend(C, P) { C.prototype = Object.create(P.prototype); }` with its calls `extend(Dog, Animal);`. */
-function inheriting({ program }: HandFile): void {
-	const made = new Set<string>();
-	if (!find(program, (n): n is B.Node => ofPrototype(n) !== null).length) return;
-	// (A program that asks for `super_` has to find it.)
-	const asks = (n: B.Node): boolean => isMember(n) && memberName(n) === 'super_';
-	const isRead = find(program, (n): n is B.Node => asks(n)).length > 1;
-	const isIt = (f: B.Node | null | undefined): boolean => !isRead && isInheriting(f);
-	program.body = program.body.filter((s) => {
-		if (s.type === 'FunctionDeclaration' && s.id && isIt(s)) {
-			made.add(s.id.name);
-			return false;
-		}
-		if (s.type !== 'VariableDeclaration') return true;
-		s.declarations = s.declarations.filter((v) => {
-			const name = nameOf(v.id);
-			if (name && isIt(v.init)) {
-				made.add(name);
-				return false;
-			}
-			// `var util = { inherits: function (C, P) { ... } };`
-			if (!name || v.init?.type !== 'ObjectExpression') return true;
-			v.init.properties = v.init.properties.filter((p) => {
-				const isOne = p.type !== 'SpreadElement' && isIt(p.type === 'ObjectMethod' ? p : p.value);
-				if (isOne) made.add(`${name}.${keyName(p)}`);
-				return !isOne;
-			});
-			return true;
-		});
-		return s.declarations.length > 0;
-	});
-	if (!made.size) return;
-	for (const s of program.body) {
-		const e = s.type === 'ExpressionStatement' ? plain(s.expression) : null;
-		if (e?.type !== 'CallExpression') continue;
-		const f = e.callee;
-		const name = isMember(f) ? `${nameOf(f.object)}.${memberName(f)}` : (nameOf(f) ?? '');
-		// (As Node's `util.inherits(Dog, Animal)`.)
-		if (made.has(name)) e.callee = member(id('util'), 'inherits');
-	}
 }
 
 /** `var Box = (function () { function Box() {} ...; return Box; })();`: what it holds, without it. */

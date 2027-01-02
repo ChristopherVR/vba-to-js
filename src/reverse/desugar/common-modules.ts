@@ -3,6 +3,7 @@
 import type * as B from '@babel/types';
 import { plain } from '../array-changes';
 import type { NameAllocator } from '../names-alloc';
+import { swapped } from './exported-names';
 import { declared, moduleName, type HandFile } from './files';
 import { find, id, keyName, member, rewrite, variable } from './rewrite';
 
@@ -60,6 +61,8 @@ class Exports {
 	private readonly out: B.Statement[] = [];
 	private readonly own: Set<string>;
 	private shape: Kind | null = null;
+	/** Exported names that something else has in this file, with what was given instead. */
+	private readonly moved = new Map<string, string>();
 	private readonly also = new Map<string, boolean>();
 	/** The name of the one value in this file. */
 	private one: string | null = null;
@@ -97,6 +100,7 @@ class Exports {
 			const local = name ? said.get(name) : undefined;
 			return local ? id(local) : undefined;
 		});
+		for (const [name, local] of this.moved) swapped(program, name, local);
 		return { kind: this.shape, also: this.also };
 	}
 
@@ -173,6 +177,7 @@ class Exports {
 		const isFree = !this.own.has(name) && /^[\p{L}_$][\p{L}\p{N}_$]*$/u.test(name);
 		const own = isFree ? name : this.names.fresh(name);
 		this.own.add(own);
+		if (!isFree && this.own.has(name) && own !== name) this.moved.set(name, own);
 		const d =
 			at.type === 'FunctionExpression'
 				? ({ ...at, type: 'FunctionDeclaration', id: id(own) } as unknown as B.Statement)

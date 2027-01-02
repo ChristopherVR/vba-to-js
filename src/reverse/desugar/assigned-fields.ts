@@ -7,6 +7,7 @@ import type { Project } from './files';
 import { storedKeys, storesKeys } from './keyed-fields';
 import { membersOf, Receivers, type Holder } from './receivers';
 import { block, copyOf, find, id, isFunction, keyName, rewrite, typed } from './rewrite';
+import { valuesOf } from './variable-values';
 import { code } from './steps/code';
 import { keyword } from './support-call';
 
@@ -123,13 +124,20 @@ export function assignedFields(project: Project): void {
 		const c = receivers.of(e);
 		return c && c !== 'other' && isClass(c) && isWhole(c) ? c : null;
 	};
+	const values = valuesOf(project);
+	const madeIn = (e: B.Node): Class[] =>
+		values(e).flatMap((v) => byName.get(ofClass(plain(v)) ?? '') ?? []);
 	/** What objects of a kind that nothing tells get: `parts[i].parent = this`. */
 	const unsaid = new Set<string>();
 	for (const { object, property } of outside) {
 		const c = classOf(object);
 		const name = keyName({ key: property } as B.Node) ?? '';
 		if (c) declare(c, name, false);
-		else if (isOpen && !receivers.of(object)) unsaid.add(name);
+		else if (isOpen && !receivers.of(object)) {
+			unsaid.add(name);
+			// `let n = map.get(k); if (!n) n = new Entry(k); n.expires = 5;`
+			for (const k of madeIn(object)) if (isWhole(k)) declare(k, name, false);
+		}
 	}
 	// `box.label` of an object that never gets one is undefined.
 	for (const { program } of project.files)
