@@ -178,7 +178,11 @@ export class DestructureWriter {
 						property: ident(key),
 						computed: false,
 					} as B.MemberExpression)
-				: this.x.alias(`${this.support.call('Prop')}(${source}, ${stringOut(key).text})`, null);
+				: // (A list and a text have one too.)
+					this.x.alias(
+						`${this.support.call(key === 'length' ? 'GetMember' : 'Prop')}(${source}, ${stringOut(key).text})`,
+						null,
+					);
 			this.part(p.value as B.LVal, read, declared);
 		}
 	}

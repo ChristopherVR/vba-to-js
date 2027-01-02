@@ -157,8 +157,13 @@ export class Paths {
 		const { root } = this;
 		const isIn = (outer: B.Node, inner: B.Node): boolean =>
 			outer === inner || find(outer, (n): n is B.Node => n === inner).length > 0;
-		return !fn || fn === root || isIn(root, fn) || isIn(fn, root);
+		if (!fn || fn === root) return true;
+		const seen = this.seen.get(fn) ?? (isIn(root, fn) || isIn(fn, root));
+		this.seen.set(fn, seen);
+		return seen;
 	}
+
+	private readonly seen = new Map<B.Node, boolean>();
 
 	/** A variable by its name, where no other of that name hides it. */
 	private variable(cell: string, s: Heap<unknown>): B.Expression | null {
@@ -191,11 +196,9 @@ export class Paths {
 	/** An expression for an object or array, by variables and fields that are up to date. */
 	private object(node: string, s: Heap<unknown>, depth: number): B.Expression | null {
 		if (depth > 4) return null;
-		const found = [...s.holders()].filter(
-			([h, v]) => v.size === 1 && v.has(node) && !s.many.has(node) && !s.stale.get(keyOf(h))?.size,
-		);
-		found.sort(([a], [b]) => Number(a.node !== null) - Number(b.node !== null));
-		for (const [h] of found) {
+		if (s.many.has(node)) return null;
+		for (const h of s.withOnly(node)) {
+			if (s.stale.get(keyOf(h))?.size) continue;
 			const e = this.read(h, s, depth + 1);
 			if (e) return e;
 		}

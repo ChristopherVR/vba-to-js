@@ -18,13 +18,37 @@ export type Value = ReadonlySet<string>;
 
 export const NOTHING: Value = new Set();
 
-export const either = (a: Value, b: Value): Value =>
-	!b.size || a === b ? a : !a.size ? b : new Set([...a, ...b]);
+export function either(a: Value, b: Value): Value {
+	if (!b.size || a === b) return a;
+	if (!a.size) return b;
+	// (Most paths that meet have nothing new: no set is made for those.)
+	for (const n of b) if (!a.has(n)) return new Set([...a, ...b]);
+	return a;
+}
 
 /** Whether two keys can be of the same item. */
 export function overlaps(a: string, b: string): boolean {
 	if (a === b) return true;
 	return !(a.startsWith('k:') && b.startsWith('k:'));
+}
+
+/** The one array that a holder has; empty for none, null where it may be one of several. */
+type Sole = string | null;
+
+const settled = new WeakMap<ReadonlyMap<string, Value>, boolean>();
+
+/** Whether each item has all that one stored since may have put there: meeting itself adds nothing. */
+function isSettled(fields: ReadonlyMap<string, Value>): boolean {
+	const known = settled.get(fields);
+	if (known !== undefined) return known;
+	const all = [...fields];
+	const is = all.every(
+		([step, v], i) =>
+			step === '*' ||
+			all.slice(i + 1).every(([s, held]) => !overlaps(s, step) || [...held].every((n) => v.has(n))),
+	);
+	settled.set(fields, is);
+	return is;
 }
 
 /** An object and the older ones of the same place in the program. */
@@ -39,6 +63,8 @@ const pair = (a: string, b: string): string => (a < b ? `${a} = ${b}` : `${b} = 
 export class Heap<E> {
 	readonly cells = new Map<string, Value>();
 	readonly items = new Map<string, Map<string, Value>>();
+	/** The nodes whose items only this heap has: a copy shares the rest until one of them changes. */
+	private readonly own = new Set<string>();
 	/** The changes a holder has not seen, by its key, with the key it had at the change. */
 	readonly stale = new Map<string, Map<E, string>>();
 	/** Holders known to have the same array, or both none, where paths of the program met. */
@@ -66,7 +92,8 @@ export class Heap<E> {
 		const out = new Heap<E>();
 		for (const [k, t] of this.told) out.told.set(k, t);
 		for (const [k, v] of this.cells) out.cells.set(k, v);
-		for (const [k, v] of this.items) out.items.set(k, new Map(v));
+		for (const [k, v] of this.items) out.items.set(k, v);
+		this.own.clear();
 		for (const [k, v] of this.stale) out.stale.set(k, new Map(v));
 		for (const p of this.same) out.same.add(p);
 		for (const p of this.near) out.near.add(p);
@@ -249,8 +276,11 @@ export class Heap<E> {
 	}
 
 	fields(node: string): Map<string, Value> {
-		let fields = this.items.get(node);
-		if (!fields) this.items.set(node, (fields = new Map()));
+		const known = this.items.get(node);
+		if (known && this.own.has(node)) return known;
+		const fields = new Map(known);
+		this.items.set(node, fields);
+		this.own.add(node);
 		return fields;
 	}
 
@@ -292,6 +322,13 @@ export class Heap<E> {
 			for (const [step, v] of fields) yield [{ node, step }, v];
 	}
 
+	/** The holders that have one array or object and nothing else: the variables first. */
+	*withOnly(node: string): Iterable<Holder> {
+		for (const [step, v] of this.cells) if (v.size === 1 && v.has(node)) yield { node: null, step };
+		for (const [of, fields] of this.items)
+			for (const [step, v] of fields) if (v.size === 1 && v.has(node)) yield { node: of, step };
+	}
+
 	private one(v: Value | undefined): string | null {
 		const [first] = v ?? [];
 		return v?.size === 1 && !this.many.has(first as string) ? (first as string) : null;
@@ -300,21 +337,18 @@ export class Heap<E> {
 	/** Whether two holders hold the same array for certain (or both hold none). */
 	isSame(a: Holder, b: Holder): boolean {
 		if (this.same.has(pair(keyOf(a), keyOf(b)))) return true;
-		for (const h of [a, b])
-			if (this.unsure.has(keyOf(h)) || h.step === '*' || (h.node !== null && this.many.has(h.node)))
-				return false;
-		const [x, y] = [this.value(a), this.value(b)];
-		if (!x?.size && !y?.size) return true;
-		const node = this.one(x);
-		return node !== null && node === this.one(y);
+		const held = this.sole(a);
+		return held !== null && held === this.sole(b);
 	}
 
 	/** Items whose key no longer says which one they are: all of them, or those `test` names. */
 	blur(node: string, test: (step: string) => boolean): void {
-		const fields = this.items.get(node);
-		if (!fields) return;
-		const before = [...fields];
+		const known = this.items.get(node);
+		if (!known) return;
+		const before = [...known];
 		const isBlurred = (step: string): boolean => step === '*' || test(step);
+		if (!before.some(([step]) => isBlurred(step))) return;
+		const fields = this.fields(node);
 		const last = before.map(([step]) => isBlurred(step)).lastIndexOf(true);
 		for (const [step, held] of before) {
 			if (step === '*' || !test(step)) continue;
@@ -390,7 +424,11 @@ export class Heap<E> {
 		const swap = (v: Value): Value =>
 			v.has(node) ? new Set([...v].map((n) => (n === node ? old : n))) : v;
 		for (const [k, v] of this.cells) this.cells.set(k, swap(v));
-		for (const fields of this.items.values()) for (const [k, v] of fields) fields.set(k, swap(v));
+		for (const [n, held] of [...this.items])
+			if ([...held.values()].some((v) => v.has(node))) {
+				const fields = this.fields(n);
+				for (const [k, v] of held) fields.set(k, swap(v));
+			}
 		const fields = this.items.get(node);
 		this.items.delete(node);
 		const into = this.fields(old);
@@ -429,27 +467,46 @@ export class Heap<E> {
 		for (const u of b.unsure) out.unsure.add(u);
 		for (const n of b.once) out.once.add(n);
 		for (const n of b.again) out.again.add(n);
-		const holders = new Map<string, Holder>();
-		for (const from of [a, b]) for (const [h] of from.holders()) holders.set(keyOf(h), h);
 		const byNode = new Map<string, Holder[]>();
 		const later = (h: Holder): Value => either(a.value(h) ?? NOTHING, b.value(h) ?? NOTHING);
-		for (const h of holders.values()) {
+		const note = (h: Holder, v: Value): void => {
+			for (const n of v) {
+				const group = byNode.get(n);
+				if (!group) byNode.set(n, [h]);
+				else if (group.length < 12) group.push(h);
+			}
+		};
+		const met = (h: Holder): void => {
 			const [x, y] = [
 				a.get(h) ?? either(initial(h), a.under(h)),
 				b.get(h) ?? either(initial(h), b.under(h)),
 			];
 			if (x.size ? !y.size : y.size) out.unsure.add(keyOf(h));
-			a.init(h, x);
-			b.init(h, y);
+			if (!a.get(h)) a.init(h, x);
+			if (!b.get(h)) b.init(h, y);
 			// (`rows[i]` stored on one path may be the item: the keys have no one order here.)
 			const v = either(either(x, y), h.step === '*' ? NOTHING : later(h));
-			out.init(h, v);
-			for (const n of v) byNode.set(n, [...(byNode.get(n) ?? []), h]);
+			if (out.get(h) !== v) out.init(h, v);
+			note(h, v);
+		};
+		for (const step of new Set([...a.cells.keys(), ...b.cells.keys()])) met({ node: null, step });
+		for (const node of new Set([...a.items.keys(), ...b.items.keys()])) {
+			const [x, y] = [a.items.get(node), b.items.get(node)];
+			// (Neither path changed it.)
+			if (x && x === y && isSettled(x)) for (const [step, v] of x) note({ node, step }, v);
+			else
+				for (const step of new Set([...(x?.keys() ?? []), ...(y?.keys() ?? [])]))
+					met({ node, step });
 		}
+		const holderOf = (key: string): Holder | undefined => {
+			const at = key.indexOf('|');
+			const h = { node: key.slice(0, at) || null, step: key.slice(at + 1) };
+			return out.get(h) && h;
+		};
 		for (const [key, changes] of b.stale) for (const [c, at] of changes) out.mark(key, c, at);
 		out.near.clear();
 		for (const p of new Set([...a.same, ...a.near, ...b.same, ...b.near])) {
-			const [x, y] = p.split(' = ').map((k) => holders.get(k));
+			const [x, y] = p.split(' = ').map(holderOf);
 			const [cell, item] = x?.node === null ? [x, y] : [y, x];
 			if (cell?.node === null && item && item.node !== null)
 				if (a.isNear(cell, item) && b.isNear(cell, item)) out.near.add(p);
@@ -457,11 +514,31 @@ export class Heap<E> {
 		out.same.clear();
 		for (const p of a.same) if (b.same.has(p)) out.same.add(p);
 		for (const p of a.taken) if (!b.taken.has(p)) out.taken.delete(p);
-		for (const [, group] of byNode)
-			for (const [i, h] of group.slice(0, 12).entries())
-				for (const other of group.slice(i + 1, 12))
-					if (a.isSame(h, other) && b.isSame(h, other)) out.same.add(pair(keyOf(h), keyOf(other)));
+		const known = new Map<Holder, readonly [Sole, Sole]>();
+		const sole = (h: Holder): readonly [Sole, Sole] => {
+			const at = known.get(h) ?? ([a.sole(h), b.sole(h)] as const);
+			known.set(h, at);
+			return at;
+		};
+		for (const [, group] of byNode) {
+			for (const [i, h] of group.entries())
+				for (const other of group.slice(i + 1)) {
+					const key = pair(keyOf(h), keyOf(other));
+					const [x, y] = [sole(h), sole(other)];
+					if (!a.same.has(key) && (x[0] === null || x[0] !== y[0])) continue;
+					if (!b.same.has(key) && (x[1] === null || x[1] !== y[1])) continue;
+					out.same.add(key);
+				}
+		}
 		return out;
+	}
+
+	/** What a holder holds for certain: one array, or none (an empty text); null for what may be more. */
+	private sole(h: Holder): Sole {
+		if (this.unsure.has(keyOf(h)) || h.step === '*') return null;
+		if (h.node !== null && this.many.has(h.node)) return null;
+		const v = this.value(h);
+		return v?.size ? this.one(v) : '';
 	}
 
 	/** A text that is the same for heaps that hold the same. */

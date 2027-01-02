@@ -6,6 +6,7 @@
 // asks keeps `a / b`, which is plainer and tells a mistake.
 import type * as B from '@babel/types';
 import { plain } from '../array-changes';
+import { ANY } from './annotations';
 import type { Project } from './files';
 import { nameOf } from './name-index';
 import { isArithmetic, NumberFlow } from './number-flow';
@@ -16,6 +17,10 @@ import { support } from './support-call';
 const QUESTIONS = /^(?:isNaN|isFinite|isInteger|isSafeInteger)$/;
 /** The methods of a number. */
 const OF_NUMBERS = /^(?:to(?:Fixed|String|Precision|Exponential|LocaleString)|valueOf)$/;
+const NO_NUMBER = /^(?:String|Template|Boolean)Literal$|^(?:Array|Object)Expression$/;
+/** Methods that give a text or a list. */
+const OF_TEXTS =
+	/^(?:charAt|concat|join|padEnd|padStart|repeat|replace|replaceAll|slice|split|substr|substring|toFixed|toLowerCase|toString|toUpperCase|trim|trimEnd|trimStart)$/;
 const INFINITE = /^(?:NaN|(?:POSITIVE_|NEGATIVE_)?(?:Infinity|INFINITY))$/;
 const MATH: Readonly<Record<string, string>> = { sqrt: 'SquareRoot', log: 'Logarithm' };
 
@@ -275,7 +280,25 @@ class NotNumbers {
 			return;
 		// (`if (!Array.isArray(x)) return x;` of a parameter without a type: it has more than numbers.)
 		if (!own.typeAnnotation && b.uses.some((u) => this.isOfObject(u.parent, u.id))) return;
-		this.changes.set(own, () => void (own.typeAnnotation = typed(notNumber())));
+		const isOpen = !own.typeAnnotation && this.isMixed(e);
+		this.changes.set(own, () => void (own.typeAnnotation = typed(isOpen ? ANY : notNumber())));
+	}
+
+	/** Whether what an expression comes from is a text in some place, so that `+` may join it. */
+	private isMixed(node: B.Node): boolean {
+		const all = new Set([plain(node)]);
+		for (const at of all) {
+			if (NO_NUMBER.test(at.type)) return true;
+			if (at.type === 'CallExpression' || at.type === 'OptionalCallExpression') {
+				const c = plain(at.callee);
+				const name = c.type === 'MemberExpression' ? nameOf(c.property, c.computed) : null;
+				if (OF_TEXTS.test(name ?? '')) return true;
+			}
+			if (at.type === 'BinaryExpression' && at.operator !== '+') continue;
+			if (at.type === 'LogicalExpression') all.add(plain(at.left));
+			for (const s of this.flow.sources(at)) all.add(plain(s));
+		}
+		return false;
 	}
 
 	/** Whether a use of a variable is that of an object, an array or a text. */

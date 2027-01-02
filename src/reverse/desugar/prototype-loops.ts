@@ -6,6 +6,7 @@ import type * as B from '@babel/types';
 import { plain } from '../array-changes';
 import { isMember, memberName, nameOf, ofPrototype } from './constructor-bodies';
 import { declared, type HandFile } from './files';
+import { bodiesOf, type Body } from './prototype-mixins';
 import { call, copyOf, find, id, isFunction, keyName, member, rewrite } from './rewrite';
 import { arrayOf, settled } from './settled-values';
 import { patternNames } from './steps/bindings';
@@ -23,7 +24,7 @@ const isSimple = (n: B.Node | null | undefined): n is B.StringLiteral | B.UnaryE
 const text = (value: string): B.Expression => ({ type: 'StringLiteral', value }) as B.StringLiteral;
 
 /** The arrays and objects of the file that nothing gives another value, by name. */
-function constants(program: B.Program): Map<string, B.Expression> {
+function constants(program: Body): Map<string, B.Expression> {
 	const out = new Map<string, B.Expression>();
 	for (const s of program.body) {
 		const d = declared(s);
@@ -211,7 +212,7 @@ function turnsOf(loop: Loop, known: ReadonlyMap<string, B.Expression>): B.Statem
 }
 
 /** Writes each turn of a loop that gives classes their members. */
-function methodLoops(program: B.Program): void {
+function methodLoops(program: Body): void {
 	const classes = new Set(
 		program.body.flatMap((s) => {
 			const d = declared(s);
@@ -248,19 +249,32 @@ function methodLoops(program: B.Program): void {
 	});
 }
 
-/** Whether a function copies the members of its second argument into its first. */
+/** Whether a function takes any number of objects after its first parameter. */
+function takesMore(f: B.Function): boolean {
+	const [, rest] = f.params;
+	if (rest) return rest.type === 'RestElement';
+	return find(f.body, (n): n is B.Identifier => nameOf(n) === 'arguments').length > 0;
+}
+
+/** Whether a function copies the members of its other arguments into its first. */
 function isCopier(f: B.Node | null | undefined): boolean {
-	if (!f || !isFunction(f) || f.params.length !== 2) return false;
-	const [to, from] = f.params.map(nameOf);
+	if (!f || !isFunction(f) || !f.params.length || f.params.length > 2) return false;
+	const [to, second] = f.params.map(nameOf);
+	const isOpen = takesMore(f);
 	const stores = find(
 		f.body,
 		(n): n is B.AssignmentExpression => n.type === 'AssignmentExpression',
-	);
+	).filter((n) => !isOpen || nameOf(n.left) === null || nameOf(n.left) === to);
 	const [only, more] = stores;
-	if (!to || !from || !only || more || only.operator !== '=') return false;
+	if (!to || (!second && !isOpen) || !only || more || only.operator !== '=') return false;
 	const [left, right] = [only.left, plain(only.right)];
 	if (!isMember(left) || !isMember(right) || !left.computed || !right.computed) return false;
-	const isIt = nameOf(left.object) === to && nameOf(right.object) === from;
+	// (`from` is a name inside, or `arguments[i]`.)
+	const from = nameOf(right.object);
+	const isFrom = isOpen
+		? from !== to && (from !== null || (isMember(right.object) && right.object.computed))
+		: from === second;
+	const isIt = nameOf(left.object) === to && isFrom;
 	const calls = find(f.body, (n): n is B.CallExpression => n.type === 'CallExpression');
 	return (
 		isIt &&
@@ -269,7 +283,7 @@ function isCopier(f: B.Node | null | undefined): boolean {
 		calls.every(
 			(c) =>
 				isMember(c.callee) &&
-				/^(?:keys|getOwnPropertyNames|forEach|hasOwnProperty|hasOwn|call)$/.test(
+				/^(?:keys|getOwnPropertyNames|forEach|hasOwnProperty|hasOwn|call|slice)$/.test(
 					memberName(c.callee) ?? '',
 				),
 		)
@@ -278,23 +292,26 @@ function isCopier(f: B.Node | null | undefined): boolean {
 
 /** `extend(Box.prototype, { ... })` as `Object.assign(Box.prototype, { ... })`. */
 function copiers(program: B.Program): void {
-	const names = new Set<string>();
-	for (const s of program.body) {
-		const d = declared(s);
-		if (d.type === 'FunctionDeclaration' && d.id && isCopier(d)) names.add(d.id.name);
-		if (d.type !== 'VariableDeclaration') continue;
-		for (const v of d.declarations) if (isCopier(v.init)) names.add(nameOf(v.id) ?? '');
-	}
-	if (!names.size) return;
-	for (const s of program.body) {
-		const e = s.type === 'ExpressionStatement' ? plain(s.expression) : null;
-		if (e?.type !== 'CallExpression' || !names.has(nameOf(e.callee) ?? '')) continue;
+	const names = new Map<string, boolean>();
+	const add = (name: string | null | undefined, f: B.Node | null | undefined): void => {
+		if (name && f && isFunction(f)) names.set(name, isCopier(f) && names.get(name) !== false);
+	};
+	for (const n of find(program, (x): x is B.Node => /^(?:Function|Variable)Decl/.test(x.type)))
+		if (n.type === 'FunctionDeclaration') add(n.id?.name, n);
+		else if (n.type === 'VariableDeclarator') add(nameOf(n.id), n.init);
+	if (![...names.values()].includes(true)) return;
+	for (const s of find(
+		program,
+		(n): n is B.ExpressionStatement => n.type === 'ExpressionStatement',
+	)) {
+		const e = plain(s.expression);
+		if (e.type !== 'CallExpression' || !names.get(nameOf(e.callee) ?? '')) continue;
 		const [to] = e.arguments;
 		if (ofPrototype(to)) e.callee = call(member(id('Object'), 'assign')).callee;
 	}
 }
 
 export function prototypeLoops({ program }: HandFile): void {
-	methodLoops(program);
+	for (const body of bodiesOf(program)) methodLoops(body);
 	copiers(program);
 }

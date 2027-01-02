@@ -133,7 +133,7 @@ Public Function num(ByVal v As Variant) As Variant
     If TsSupport.IsNotNumber(n) Then
         TsSupport.ThrowValue TsSupport.NewFormulaError("#VALUE!")
     End If
-    num = n
+    If IsObject(n) Then Set num = n Else num = n
 End Function
 Public Sub main()
     If Not initialised Then Initialise
@@ -397,11 +397,11 @@ Public Function getValue(ByVal name As String) As Variant
     End If
     Dim v As Variant
     v = compute(value2)
-    cache(name) = v
+    If IsObject(v) Then Set cache(name) = v Else cache(name) = v
     Dim returning As Boolean
     returning = False
     Dim returnValue As Variant
-    returnValue = v
+    TsSupport.LetAny returnValue, v
     returning = True
     GoTo Finally
     On Error GoTo 0
@@ -600,7 +600,7 @@ Public Function value(ByVal e As Object) As Variant
                 Case "^"
                     value = TsSupport.Calculate(CellFormulas.num(l), "**", CellFormulas.num(r))
                 Case "&"
-                    value = TsSupport.TextOfNumber(l) & TsSupport.TextOfNumber(r)
+                    value = TsSupport.ObjectText(l) & TsSupport.ObjectText(r)
                 Case "="
                     value = TsSupport.SameValue(l, r)
                 Case "<"
@@ -821,25 +821,6 @@ Public Function Calculate(ByVal a As Variant, ByVal operation As String, ByVal b
 TooLarge:
     If Err.Number <> 6 Then Err.Raise Err.Number
     Calculate = sign * Largest
-End Function
-
-' A number as text where Null stands for NaN and the largest number for Infinity.
-Public Function TextOfNumber(ByVal value As Variant) As String
-    If IsNull(value) Then
-        TextOfNumber = "NaN"
-    ElseIf IsEmpty(value) Then
-        TextOfNumber = "undefined"
-    ElseIf VarType(value) = vbString Then
-        TextOfNumber = value
-    ElseIf VarType(value) = vbBoolean Then
-        If value Then TextOfNumber = "true" Else TextOfNumber = "false"
-    ElseIf Abs(value) < 1.79769313486231E+308 Then
-        TextOfNumber = CStr(value)
-    ElseIf value > 0 Then
-        TextOfNumber = "Infinity"
-    Else
-        TextOfNumber = "-Infinity"
-    End If
 End Function
 
 Public Function JsRemainder(ByVal a As Double, ByVal b As Double) As Double

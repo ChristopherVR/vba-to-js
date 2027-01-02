@@ -131,6 +131,8 @@ export abstract class ExpressionFlow extends ChangeTracker {
 	}
 
 	protected join(a: State, b: State): State {
+		// (Paths that meet with many objects in them cost more than an expression does.)
+		this.steps += (a.cells.size + a.items.size) >> 3;
 		return Heap.join(a, b, (h) => this.initial(h));
 	}
 

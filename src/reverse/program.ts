@@ -35,6 +35,8 @@ import { constructorFunctions } from './desugar/constructor-functions';
 import { ownProperties } from './desugar/own-properties';
 import { namedFunctions } from './desugar/named-functions';
 import { objectPrototypes } from './desugar/object-prototypes';
+import { isPlain } from './shapes';
+import type { VbaType } from './types';
 import { madeByHand } from './desugar/made-by-hand';
 import { parentObjects } from './desugar/parent-objects';
 import { desugar, moduleName, type HandFile, type RegexpForms } from './desugar';
@@ -251,11 +253,16 @@ function written(
 	const generated = new GeneratedModules(names, resolved);
 	if (program.hasToString) generated.support.replace(textsOfObjects());
 	generated.support.lists = listClasses(program);
-	generated.support.named.functionFields = (member) =>
+	const isAnything = (t: VbaType | null): boolean =>
+		!t || (t.name === 'Variant' && isPlain(t) && !t.plain && !t.nan && !t.mixed);
+	const fieldsOf = (member: string, test: (t: VbaType | null) => boolean): string[] =>
 		[...program.classes.values()].flatMap(({ name, members }) => {
 			const m = members.get(member.toLowerCase());
-			return m?.kind === 'field' && m.type?.callable ? [vbaIdentifier(name)] : [];
+			return m?.kind === 'field' && test(m.type) ? [vbaIdentifier(name)] : [];
 		});
+	generated.support.named.functionFields = (member) => fieldsOf(member, (t) => !!t?.callable);
+	generated.support.named.openFields = (member) =>
+		fieldsOf(member, (t) => !t?.callable && isAnything(t));
 	if (program.wholeKeys) generated.support.replace(inKeyOrder());
 	if (program.errorClass) {
 		const { type, range, all } = program.errorKinds;

@@ -268,17 +268,15 @@ Public Function IsFunction(ByVal value As Variant) As Boolean
 End Function`,
 	),
 	Prop: P(
-		[],
+		['LetAny', 'ReadProperty'],
 		`' A property of an object read by name: a Dictionary's item, or an object's property.
 Public Function Prop(ByVal o As Object, ByVal name As String) As Variant
 	If TypeName(o) = "Dictionary" Then
 		If o.Exists(name) Then
 			If IsObject(o(name)) Then Set Prop = o(name) Else Prop = o(name)
 		End If
-	ElseIf IsObject(CallByName(o, name, VbGet)) Then
-		Set Prop = CallByName(o, name, VbGet)
 	Else
-		Prop = CallByName(o, name, VbGet)
+		LetAny Prop, ReadProperty(o, name)
 	End If
 End Function`,
 	),

@@ -14,6 +14,8 @@ export class NamedMembers {
 	private readonly stores = new Set<string>();
 	/** The classes that have a function in a field of that name: `step = (n: number) => n + 1`. */
 	functionFields: (name: string) => readonly string[] = () => [];
+	/** Those where nothing says what the field holds: what is called there is a function. */
+	openFields: (name: string) => readonly string[] = () => [];
 
 	/** `value.name(...)` with so many arguments; what a Dictionary holds is a function value. */
 	call(name: string, count: number): void {
@@ -45,7 +47,7 @@ export class NamedMembers {
 					[...counts].map((n) => {
 						const args = Array.from({ length: n }, (_, i) => `args(${i})`).join(', ');
 						const own = `LetAny out, target.${vbaIdentifier(method)}`;
-						const held = this.functionFields(method)
+						const held = [...this.functionFields(method), ...this.openFields(method)]
 							.map((c) => `TypeName(target) = "${c}"`)
 							.join(' Or ');
 						const call = held

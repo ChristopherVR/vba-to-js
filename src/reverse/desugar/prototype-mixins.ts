@@ -56,6 +56,16 @@ function copied(s: B.Statement): B.Statement {
 	return { type: 'ExpressionStatement', expression: made, loc: s.loc } as B.ExpressionStatement;
 }
 
+/** What declares constructors: a file, or the function around a module of its own. */
+export type Body = B.Program | B.BlockStatement;
+
+/** A file, and each block in it that puts something on a prototype. */
+export function bodiesOf(program: B.Program): Body[] {
+	const isOne = (n: B.Node): n is B.BlockStatement =>
+		n.type === 'BlockStatement' && find(n, (x): x is B.Node => !!ofPrototype(x)).length > 0;
+	return [program, ...find(program, isOne)];
+}
+
 /** What a prototype gets under a name, as the member of a class. */
 export function memberOf(
 	name: string,
@@ -91,7 +101,7 @@ function mixerOf(f: B.Node): { name: string; copy: B.Statement; param: string } 
 }
 
 /** The statements with each call of such a function, `mixin(Box);`, as what it does. */
-function mixed(program: B.Program): B.Statement[] {
+function mixed(program: Body): B.Statement[] {
 	const mixers = new Map(
 		program.body.flatMap((s) => {
 			const m = mixerOf(s);
@@ -118,7 +128,7 @@ function mixed(program: B.Program): B.Statement[] {
 
 /** What the file has given the prototype of a function before a statement, as a literal. */
 function givenBefore(
-	program: B.Program,
+	program: Body,
 	at: B.Statement | undefined,
 	of: string,
 ): B.ObjectExpression | undefined {
@@ -144,6 +154,10 @@ function givenBefore(
 
 /** Writes the literals that prototypes get in the place of their names. */
 export function prototypeMixins({ program }: HandFile): void {
+	for (const body of bodiesOf(program)) mixedIn(body);
+}
+
+function mixedIn(program: Body): void {
 	program.body = mixed(program).map(copied);
 	const calls = program.body.flatMap((s) => assigned(s) ?? []);
 	if (!calls.length) return;
@@ -165,9 +179,10 @@ export function prototypeMixins({ program }: HandFile): void {
 					: literals.get(nameOf(a)),
 		);
 		// (A list or an object in it would be the same one for every class.)
-		const isPlain = all.every((o) =>
+		const isPlain = all.every((o, i) =>
 			o?.properties.every(
 				(p) =>
+					(o === from[i] && p.type === 'ObjectProperty' && !p.computed) ||
 					p.type === 'ObjectMethod' ||
 					(p.type === 'ObjectProperty' &&
 						!p.computed &&

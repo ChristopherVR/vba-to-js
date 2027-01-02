@@ -10,6 +10,9 @@ import { LibraryFlow } from './library';
 import { isReplaced } from './model';
 import { givesNew } from './new-values';
 
+/** With more implementations of a method than this, a call of it from inside one isn't followed. */
+const MANY = 3;
+
 /** What calls of the program do to arrays. */
 export abstract class CallFlow extends LibraryFlow {
 	protected call(e: B.CallExpression | B.OptionalCallExpression): Value {
@@ -28,10 +31,15 @@ export abstract class CallFlow extends LibraryFlow {
 		const others = model.implementers(callee);
 		if (others.length) {
 			const self = this.eval((callee as B.MemberExpression).object);
+			const all = [...(target ? [target.fn] : []), ...others];
+			// (`inner.check(v)` in a class that wraps another: each of many would call all of them again.)
+			const isAgain =
+				all.length > MANY && all.some((fn) => this.frames.some((frame) => frame.fn === fn));
 			let out = NOTHING;
 			this.branches(
-				[...(target ? [target.fn] : []), ...others].map((fn) => () => {
-					out = either(out, this.enter(fn, e.arguments, self, e as B.CallExpression, true));
+				all.map((fn) => () => {
+					const call = e as B.CallExpression;
+					out = either(out, this.enter(fn, e.arguments, self, call, true, isAgain));
 				}),
 			);
 			return out;
@@ -137,9 +145,10 @@ export abstract class CallFlow extends LibraryFlow {
 		self: Value | null,
 		call: B.CallExpression | B.NewExpression | null,
 		byRef: boolean,
+		isAgain = false,
 	): Value {
 		const values = this.given(args, fn.params.length);
-		const busy = this.frames.some((f) => f.fn === fn) || this.frames.length > DEPTH;
+		const busy = isAgain || this.frames.some((f) => f.fn === fn) || this.frames.length > DEPTH;
 		if (busy || fn.generator || fn === this.root) {
 			for (const v of [...values, self ?? NOTHING]) this.deep(v);
 			fn.params.forEach((p, i) => {

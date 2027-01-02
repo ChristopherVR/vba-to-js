@@ -502,10 +502,8 @@ Public Function Prop(ByVal o As Object, ByVal name As String) As Variant
         If o.Exists(name) Then
             If IsObject(o(name)) Then Set Prop = o(name) Else Prop = o(name)
         End If
-    ElseIf IsObject(CallByName(o, name, VbGet)) Then
-        Set Prop = CallByName(o, name, VbGet)
     Else
-        Prop = CallByName(o, name, VbGet)
+        LetAny Prop, ReadProperty(o, name)
     End If
 End Function
 
@@ -731,6 +729,28 @@ Private Function ShowFields(ByVal value As Object, ByRef label As String) As Obj
             label = "Object [Generator]"
             Set ShowFields = NewObject()
     End Select
+End Function
+
+' The name that a member of a class has in VBA, where Visual Basic refuses the one of TypeScript.
+Private Function OwnName(ByVal name As String) As String
+    Select Case name
+        Case "_": OwnName = "unusedValue"
+        Case Else: OwnName = name
+    End Select
+End Function
+
+' A member of an object of a class: Empty where the class has none of that name.
+Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Variant
+    Dim number As Long
+    Dim source As String
+    Dim text As String
+    On Error Resume Next
+    LetAny ReadProperty, CallByName(value, OwnName(name), VbGet)
+    number = Err.Number
+    source = Err.Source
+    text = Err.Description
+    On Error GoTo 0
+    If number <> 0 And number <> 438 Then Err.Raise number, source, text
 End Function
 
 ' The number of items of an array (0 for one without bounds yet).

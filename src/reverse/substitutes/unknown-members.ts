@@ -30,7 +30,7 @@ export class UnknownMembers {
 	}
 
 	/** The object and key of a member that is looked up when the program runs. */
-	private lookup(e: B.Node): { object: B.Expression; key: B.Expression } | null {
+	private lookup(e: B.Node, isCall = false): { object: B.Expression; key: B.Expression } | null {
 		if (e.type !== 'MemberExpression' && e.type !== 'OptionalMemberExpression') return null;
 		if (!this.x.ctx.handwritten || e.object.type === 'Super') return null;
 		const key = e.property;
@@ -42,7 +42,10 @@ export class UnknownMembers {
 		const isKnown = name === 'size' || isLength || (name !== null && COLLECTION.has(name));
 		const { program } = this.x.ctx;
 		const mayBe = (n: string): boolean =>
-			program.keys.mayBeKey(n, e.object) || program.errorDetails.has(n) || this.isHeld(n);
+			program.keys.mayBeKey(n, e.object) ||
+			program.errorDetails.has(n) ||
+			this.isHeld(n) ||
+			(isCall && this.isOpen(n));
 		if (name !== null && !isKnown && !mayBe(name)) return null;
 		if (!this.x.types.isUnknown(e.object)) return null;
 		return { object: e.object, key: key as B.Expression };
@@ -115,7 +118,7 @@ export class UnknownMembers {
 		const { callee, arguments: args } = e;
 		if (callee.type !== 'MemberExpression' || args.length > ARGUMENTS) return null;
 		if (callee.computed) return this.isCalledByName(callee) ? this.callKeyed(e, callee) : null;
-		const at = this.lookup(callee);
+		const at = this.lookup(callee, true);
 		if (args.some((a) => a.type === 'SpreadElement'))
 			return at && this.callAll(e, callee, at.object);
 		if (at && (callee.property as B.Identifier).name === 'at' && args.length < 2) {
@@ -200,11 +203,16 @@ export class UnknownMembers {
 		return this.support.named.functionFields(name).length > 0;
 	}
 
+	/** Whether a class has a field of that name of which nothing tells what it holds. */
+	private isOpen(name: string): boolean {
+		return this.support.named.openFields(name).length > 0;
+	}
+
 	/** Whether an object literal may hold a function of that name: else a method is meant. */
 	private mayCall(callee: B.MemberExpression): boolean {
 		const { name } = callee.property as B.Identifier;
 		if (this.x.kindOf(callee.object)?.callable) return true;
-		if (COLLECTION.has(name) || this.isHeld(name)) return true;
+		if (COLLECTION.has(name) || this.isHeld(name) || this.isOpen(name)) return true;
 		// (Where nothing has such a member, the call fails when the program runs, as in TypeScript.)
 		return this.x.ctx.program.keys.isKey(name) || !this.isMember(name);
 	}

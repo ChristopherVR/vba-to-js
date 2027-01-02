@@ -221,12 +221,22 @@ export class Model {
 		const cls = this.types.classOf(this.types.of(e.object));
 		if (!cls) return [];
 		const { name } = e.property;
+		const key = `${cls.name}.${name}`;
+		const known = this.implementations.get(key) ?? this.implementationsOf(cls.name, name);
+		this.implementations.set(key, known);
+		return known;
+	}
+
+	private readonly implementations = new Map<string, readonly B.ClassMethod[]>();
+
+	private implementationsOf(cls: string, name: string): readonly B.ClassMethod[] {
+		const named = this.program.classes.get(lower(cls));
 		return this.files()
 			.flatMap((p) => find(p, (n): n is B.ClassDeclaration => n.type === 'ClassDeclaration'))
 			.filter((d) => {
 				const own = d.id && this.program.classes.get(lower(d.id.name));
 				const above = own ? [...own.implements, ...((d as Made).above ?? [])] : [];
-				return own !== cls && above.some((i) => lower(i) === lower(cls.name));
+				return own !== named && above.some((i) => lower(i) === lower(cls));
 			})
 			.flatMap((d) => d.body.body)
 			.filter(

@@ -22,6 +22,8 @@ const TAKES: Readonly<Record<string, string>> = {
 		ItemAt: 'value',
 		ItemOf: 'value',
 		Prop: 'o',
+		HasKey: 'value',
+		HasMember: 'value',
 		Entries: 'd',
 	},
 	...{ PlainKeys: 'value', PlainValues: 'o', PlainEntries: 'o', PlainObject: 'value' },
