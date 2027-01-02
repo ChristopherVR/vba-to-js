@@ -447,7 +447,7 @@ Private Function expr(ByVal min As Double) As Object
         Dim choice As Variant
         Dim kept As Variant
         TsSupport.LetAny kept, t("value")
-        If side = "left" Then
+        If TsSupport.SameValue(side, "left") Then
             TsSupport.LetAny choice, TsSupport.Add(p, 1)
         Else
             TsSupport.LetAny choice, p

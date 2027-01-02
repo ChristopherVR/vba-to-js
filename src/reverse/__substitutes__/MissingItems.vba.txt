@@ -166,7 +166,7 @@ Public Function case13() As String
     ok = True
     Dim c As Variant
     For Each c In TsSupport.StrLetters("())")
-        If c = "(" Then
+        If TsSupport.SameValue(c, "(") Then
             TsSupport.ArrayPush st, c
         ElseIf TsSupport.ArrayItem(st, TsSupport.ArrayLength(st) - 1) = "(" Then
             TsSupport.ArrayPop st

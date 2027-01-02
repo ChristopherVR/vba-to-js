@@ -490,7 +490,7 @@ Private Sub term()
         TsSupport.LetAny o, take()("v")
         atom
         Dim choice As Long
-        If o = "*" Then
+        If TsSupport.SameValue(o, "*") Then
             choice = Mul
         Else
             choice = Div

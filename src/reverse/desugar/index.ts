@@ -207,6 +207,8 @@ export function desugar(
 	accessorObjects(project);
 	interfaceBases(project);
 	localClasses(project);
+	// (Objects with methods are classes by now.)
+	restMethods(project);
 	copiedObjects(project);
 	plainCatches(project);
 	const errors = new ErrorObjects(project);

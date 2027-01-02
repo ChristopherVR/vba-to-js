@@ -50,6 +50,12 @@ export class FieldTypes {
 						? NUMBER
 						: ANY;
 			case 'TSUnionType': {
+				// An object that may be null is still that object, and so is one of a class that may be
+				// undefined: a list that is shared, mostly.
+				const there = t.types.filter((x) => !/^TS(?:Undefined|Null)Keyword$/.test(x.type));
+				const object = there.length === 1 ? this.safe(there[0], depth + 1) : ANY;
+				const isMissing = t.types.some((x) => x.type === 'TSUndefinedKeyword');
+				if (object.type === 'TSTypeReference' && (!isMissing || this.isOwn(object))) return object;
 				const all = t.types.map((x) => this.safe(x, depth + 1));
 				const [first] = all;
 				return first && all.every((x) => x.type === first.type && /Keyword$/.test(x.type))
@@ -79,7 +85,12 @@ export class FieldTypes {
 	/** The type of a variable: the one it is declared with, else that of what it is given. */
 	variable(file: HandFile, b: Binding, depth = 0): B.TSType {
 		const typed = annotation(b);
-		if (typed) return this.safe(typed);
+		if (typed) {
+			const t = this.safe(typed);
+			// (A record that may be left out is no object then.)
+			const isOptional = b.node.type === 'Identifier' && b.node.optional === true;
+			return isOptional && t.type === 'TSTypeReference' && !this.isOwn(t) ? ANY : t;
+		}
 		if (depth > 8) return ANY;
 		const { node } = b;
 		const pattern = declaring(b);
@@ -114,6 +125,11 @@ export class FieldTypes {
 			return this.of(file, parent.right, depth + 1).type === first.type;
 		});
 		return same ? first : ANY;
+	}
+
+	/** Whether a type names a class of the program. */
+	private isOwn(t: B.TSTypeReference): boolean {
+		return t.typeName.type === 'Identifier' && !!this.model.classNamed(t.typeName.name);
 	}
 
 	/** The type of what `for (const x of xs)` gives. */

@@ -143,7 +143,9 @@ export class OperatorWriter {
 		if (isFilled(other)) {
 			// (A Variant of which nothing else is known.)
 			const isOpen = !!t && isPlain(t) && !t.plain;
-			return !t || !!t.nul || !!t.json || ((isOpen || !!t.mixed) && isAmbiguous(other));
+			if (!t || t.nul || t.json) return true;
+			if (!isOpen && !t.mixed) return false;
+			return isAmbiguous(other) || this.x.ctx.program.nullNames.mayBe(e);
 		}
 		if (!t || isPlain(t) || (t.missing && !t.object)) return true;
 		// A Variant that holds an object of a class or a Dictionary.

@@ -73,7 +73,6 @@
 ' warning substitute 107:10 An array literal with spread items is TsSupport.ArrayConcat of its parts
 ' warning substitute 112:2 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init4, and new TreeEntriesSteps(...) is a support function that makes the object and calls it
-' warning substitute 33:23 Nothing says what this value is: its members are looked up by name when the program runs, as items of a Dictionary (an object literal) or members of an object of a class (reported at its first use in the module)
 ' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init3, and new ListSteps(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 Visual Basic refuses set as the name of something a project declares: it is setValue
 ' warning substitute 1:1 Visual Basic refuses get as the name of something a project declares: it is getValue
@@ -561,14 +560,14 @@ Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
 Private owner As Tree
-Private n As Variant
+Private n As Object
 Private inner As Variant
 Private inner2 As Variant
 Public current As Variant
 Private state As Double
-Public Sub Init4(ByVal ownerGiven As Tree, ByVal nGiven As Variant)
+Public Sub Init4(ByVal ownerGiven As Tree, ByVal nGiven As Object)
     Set owner = ownerGiven
-    TsSupport.LetAny n, nGiven
+    Set n = nGiven
 End Sub
 Public Function moveNext() As Boolean
     Dim at As Double
@@ -581,7 +580,7 @@ Public Function moveNext() As Boolean
                     moveNext = False
                     Exit Function
                 End If
-                Set inner = owner.entries(TsSupport.GetMember(n, "l"))
+                Set inner = owner.entries(n("l"))
                 at = 1
             Case 1
                 If TsSupport.IsTruthy(inner.moveNext) Then
@@ -590,12 +589,12 @@ Public Function moveNext() As Boolean
                     moveNext = True
                     Exit Function
                 End If
-                current = Array(TsSupport.GetMember(n, "k"), TsSupport.GetMember(n, "v"))
+                current = Array(n("k"), n("v"))
                 state = 2
                 moveNext = True
                 Exit Function
             Case 2
-                Set inner2 = owner.entries(TsSupport.GetMember(n, "r"))
+                Set inner2 = owner.entries(n("r"))
                 at = 3
             Case 3
                 If TsSupport.IsTruthy(inner2.moveNext) Then
@@ -1165,10 +1164,6 @@ Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Va
     On Error Resume Next
     Select Case name
         Case "length": LetAny ReadProperty, value.length
-        Case "l": LetAny ReadProperty, value.l
-        Case "k": LetAny ReadProperty, value.k
-        Case "v": LetAny ReadProperty, value.v
-        Case "r": LetAny ReadProperty, value.r
         Case Else
             LetAny ReadProperty, CallByName(value, OwnName(name), VbGet)
     End Select

@@ -21,6 +21,15 @@ function* children(node: Any): Iterable<[child: Any, replace: (by: Any) => void]
 	}
 }
 
+/** `n` and `n.value`, where `n` is a cell. */
+const isVariable = (e: Any): boolean =>
+	e.type === 'Identifier' ||
+	(e.type === 'MemberExpression' &&
+		!e['computed'] &&
+		isNode(e['object']) &&
+		e['object'].type === 'Identifier' &&
+		(e['property'] as Any)['name'] === 'value');
+
 /** What the call stands for, or undefined when it is not written as the translator does. */
 function restored(e: B.CallExpression): Any | undefined {
 	const rest = e.arguments.at(-1);
@@ -57,7 +66,9 @@ function restored(e: B.CallExpression): Any | undefined {
 			replace(value);
 		}
 	}
-	return used.size === byName.size ? (holder['body'] as Any) : undefined;
+	// (A variable that is handed on by its address was read for nothing.)
+	const isDone = [...byName].every(([name, value]) => used.has(name) || isVariable(value));
+	return isDone ? (holder['body'] as Any) : undefined;
 }
 
 /** Puts back what every `vbFirst` of a module evaluates first. */

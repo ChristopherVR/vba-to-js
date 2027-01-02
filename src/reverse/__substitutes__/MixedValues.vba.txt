@@ -36,7 +36,7 @@ Private Function eq(ByVal v As Variant) As Variant
 End Function
 Private Function two(ByVal v As Variant) As Variant
     Dim items As Variant
-    items = Array(v = "abc", TsSupport.SameValue(v, 5), TsSupport.SameValue(v, "5"), v <> "abc")
+    items = Array(TsSupport.SameValue(v, "abc"), TsSupport.SameValue(v, 5), TsSupport.SameValue(v, "5"), Not TsSupport.SameValue(v, "abc"))
     Dim mapped As Variant
     Dim result As Long
     Dim i As Long
@@ -51,7 +51,7 @@ Private Function two(ByVal v As Variant) As Variant
 End Function
 Private Function sw(ByVal v As Variant) As String
     Select Case True
-        Case v = "abc"
+        Case TsSupport.SameValue(v, "abc")
             sw = "text"
         Case TsSupport.SameValue(v, 5)
             sw = "five"

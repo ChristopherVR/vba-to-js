@@ -57,6 +57,13 @@ describe('objects of the host', () => {
 		expect(out).toContain('Set .Area = Union(.Area, cell)');
 	});
 
+	it('hands on a variable that may be a name of the host', () => {
+		const out = back(
+			standard('Sub Main()\nCall Take((i), s)\nEnd Sub\nSub Take(a, b)\nb = a\nEnd Sub'),
+		);
+		expect(out).toContain('Take (i), s');
+	});
+
 	it('stores into an item of what a function gives', () => {
 		const out = back(
 			standard(

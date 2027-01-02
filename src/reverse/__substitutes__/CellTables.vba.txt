@@ -185,7 +185,7 @@ Public Function TsLambdabyLambda(ByVal env As CellTablesEnv, ByVal a As Object, 
         c = compare(TsSupport.DictGet(a, TsSupport.ToText(k)), TsSupport.DictGet(b, TsSupport.ToText(k)))
         If c <> 0 Then
             Dim choice As Double
-            If d = "asc" Then
+            If TsSupport.SameValue(d, "asc") Then
                 choice = c
             Else
                 choice = -c

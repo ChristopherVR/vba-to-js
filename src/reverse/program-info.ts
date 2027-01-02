@@ -23,6 +23,7 @@ import { hasWholeKeys } from './key-order';
 import { isPlain, isStructured } from './shapes';
 import { StaticTypes } from './static-types';
 import { ModuleUses } from './module-uses';
+import { NullNames } from './null-names';
 
 export { declarationOf, isHelpersSource } from './file-header';
 import { asType, type Generics } from './desugar/type-parameters';
@@ -126,6 +127,7 @@ export class ProgramInfo implements TypeNames {
 	readonly keys: KeyNames;
 	/** The types of hand-written files, read before they are written. */
 	readonly statics: StaticTypes;
+	private nulls: NullNames | null = null;
 	/** What the modules of hand-written files use of each other's variables. */
 	readonly uses: ModuleUses;
 	private readonly bases: Bases;
@@ -195,6 +197,15 @@ export class ProgramInfo implements TypeNames {
 			[...new Set(byHand)].filter((p) => !!p),
 			this.statics,
 		);
+	}
+
+	/** The names that may hold null or an object, which VBA compares with no text. */
+	get nullNames(): NullNames {
+		const all = this.files.flatMap(({ handwritten, source: { program: p } }) =>
+			handwritten && p ? [p] : [],
+		);
+		this.nulls ??= new NullNames([...new Set(all)]);
+		return this.nulls;
 	}
 
 	/** Adds what functions, methods and variables without an annotation give, for objects. */

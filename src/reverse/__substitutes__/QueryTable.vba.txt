@@ -432,15 +432,15 @@ Friend Function TsLambdagroupByLambda(ByVal env As QueryEnv3, ByVal arg As Varia
         Dim vs
         vs = choice
         Dim choice2 As Variant
-        If fn = "count" Then
+        If TsSupport.SameValue(fn, "count") Then
             choice2 = TsSupport.ArrayLength(rs)
         Else
             Dim choice3 As Variant
-            If fn = "max" Then
+            If TsSupport.SameValue(fn, "max") Then
                 TsSupport.LetAny choice3, TsSupport.MaxOf(vs)
             Else
                 Dim choice4 As Double
-                If fn = "sum" Then
+                If TsSupport.SameValue(fn, "sum") Then
                     Dim result2 As Variant
                     Dim i2 As Long
                     result2 = 0
