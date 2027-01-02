@@ -7,7 +7,9 @@
 // `new kind(n)` is `kind.make(n)` then, `x instanceof kind` is `kind.is(x)`, and a type such as
 // `new (n: number) => Shape` says what the object has.
 import type * as B from '@babel/types';
-import { ANY, annotationOf, valueType } from './annotations';
+import { ANY, annotationOf } from './annotations';
+import type { ClassOrigin } from './class-origin';
+import { ClassStatics, field, named, newOf, optional, type Owner } from './class-statics';
 import { isNamed } from './class-values';
 import { declared, type HandFile, type Project } from './files';
 import { plain } from '../array-changes';
@@ -29,11 +31,6 @@ function isReflective(n: B.Node): boolean {
 	return object.name === 'Reflect' || p.name === 'captureStackTrace';
 }
 
-interface Owner {
-	readonly file: HandFile;
-	readonly node: B.ClassDeclaration;
-}
-
 export function classObjects(project: Project): void {
 	const objects = new ClassObjects(project);
 	if (objects.make()) objects.use();
@@ -44,6 +41,7 @@ class ClassObjects {
 	private readonly classes = new Map<string, Owner>();
 	/** The object of each class that is a value somewhere. */
 	private readonly made = new Map<string, string>();
+	private readonly members: ClassStatics;
 	private readonly added: {
 		home: HandFile;
 		after: B.Node | null;
@@ -53,6 +51,7 @@ class ClassObjects {
 	constructor(private readonly project: Project) {
 		this.index = new NameIndex(project);
 		for (const { file, node, name } of project.classes()) this.classes.set(name, { file, node });
+		this.members = new ClassStatics(project, this.classes);
 	}
 
 	/** Puts the object of a class in the place of its name; false when no class is a value. */
@@ -113,6 +112,8 @@ class ClassObjects {
 					return false;
 				if (n.type === 'TSTypeQuery' && n.exprName.type === 'Identifier') {
 					const own = this.made.has(n.exprName.name) && this.classes.get(n.exprName.name);
+					// (What has static members may go by an interface that names them.)
+					if (own && this.members.fields(own).length) return ANY;
 					if (own) return objectType(this.signature(n.exprName.name, own));
 				}
 				return undefined;
@@ -145,7 +146,8 @@ class ClassObjects {
 		this.made.set(key, made);
 		const own = this.classes.get(name);
 		const params = own ? this.parameters(own, 0) : [optional('message', keyword('String'))];
-		const text = { type: 'StringLiteral', value: name } as B.StringLiteral;
+		const said = (own?.node.body as ClassOrigin | undefined)?.named ?? name;
+		const text = { type: 'StringLiteral', value: said } as B.StringLiteral;
 		const x = { ...id('x'), typeAnnotation: typed(ANY) } as B.Identifier;
 		const make = arrow(params, { ...newOf(name, params) });
 		if (own) make.returnType = typed(typeRef(name));
@@ -159,6 +161,7 @@ class ClassObjects {
 			field('name', text),
 			...(own?.node.abstract ? [] : [field('make', make)]),
 			field('is', arrow([x], test as B.BinaryExpression)),
+			...(own ? this.members.fields(own) : []),
 		];
 		const value = { type: 'ObjectExpression', properties: fields } as B.ObjectExpression;
 		if (own)
@@ -192,22 +195,7 @@ class ClassObjects {
 		);
 		const open = (t: B.TSType | null): B.TSType =>
 			t ? substituted(t, (r) => (generic.has(nameOfType(r) ?? '') ? ANY : undefined)) : ANY;
-		if (own)
-			return own.params.map((given, i): B.Identifier => {
-				const p = given.type === 'TSParameterProperty' ? given.parameter : given;
-				if (p.type === 'AssignmentPattern') {
-					const t = annotationOf(p.left) ?? valueType(p.right, this.project);
-					return optional(nameOf(p.left, i), open(t));
-				}
-				if (p.type === 'RestElement') {
-					const rest = { type: 'RestElement', argument: id(nameOf(p.argument, i)) };
-					const t = open(annotationOf(p) ?? annotationOf(p.argument));
-					return { ...rest, typeAnnotation: typed(t) } as unknown as B.Identifier;
-				}
-				const t = typed(open(annotationOf(p)));
-				const isOptional = p.type === 'Identifier' && !!p.optional;
-				return { ...id(nameOf(p, i)), typeAnnotation: t, optional: isOptional } as B.Identifier;
-			});
+		if (own) return named(own.params, open, this.project);
 		const base = node.superClass?.type === 'Identifier' ? node.superClass.name : null;
 		const next = base === null ? undefined : this.classes.get(base);
 		if (next && depth < 50) return this.parameters(next, depth + 1);
@@ -222,32 +210,6 @@ class ClassObjects {
 		} as unknown as B.TSConstructorType;
 	}
 }
-
-const nameOf = (p: B.Node, at: number): string =>
-	p.type === 'Identifier' ? p.name : `part${at + 1}`;
-
-const optional = (name: string, t: B.TSType): B.Identifier =>
-	({ ...id(name), typeAnnotation: typed(t), optional: true }) as B.Identifier;
-
-const newOf = (name: string, params: readonly B.Node[]): B.NewExpression =>
-	({
-		type: 'NewExpression',
-		callee: id(name),
-		arguments: params.map((p) =>
-			p.type === 'RestElement'
-				? { type: 'SpreadElement', argument: id((p.argument as B.Identifier).name) }
-				: id((p as B.Identifier).name),
-		),
-	}) as unknown as B.NewExpression;
-
-const field = (key: string, value: B.Expression): B.ObjectProperty =>
-	({
-		type: 'ObjectProperty',
-		key: id(key),
-		value,
-		computed: false,
-		shorthand: false,
-	}) as B.ObjectProperty;
 
 const property = (key: string, t: B.TSType): B.TSPropertySignature =>
 	({

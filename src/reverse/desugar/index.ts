@@ -19,6 +19,7 @@ import { caught } from './caught';
 import { classFiles } from './class-files';
 import { classObjects } from './class-objects';
 import { classValues } from './class-values';
+import { shownClasses } from './shown-classes';
 import { constructorValues } from './constructor-values';
 import { CollectionClasses, type Collections } from './collections';
 import { ConstantKeys } from './constant-keys';
@@ -143,6 +144,7 @@ export function desugar(
 	moduleFunctions(project);
 	plainHeads(project);
 	namedClasses(project);
+	shownClasses(project);
 	localEnums(project);
 	selfNames(project);
 	errorDetails(project);

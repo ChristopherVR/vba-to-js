@@ -7,7 +7,7 @@ import { plain } from '../array-changes';
 import type { NameAllocator } from '../names-alloc';
 import { declared, type HandFile } from './files';
 import { usesThis } from './object-members';
-import { find, id, isFunction, rewrite } from './rewrite';
+import { find, id, isFunction, rewrite, variable } from './rewrite';
 import { Bindings, patternNames, type Binding } from './steps/bindings';
 
 type Written = B.FunctionExpression | B.ArrowFunctionExpression;
@@ -71,7 +71,7 @@ function givenBack(body: readonly B.Statement[], names: Bindings): Binding | nul
 	return isMade || usesThis(at.body) ? b : null;
 }
 
-function rename(b: Binding, to: string): void {
+export function rename(b: Binding, to: string): void {
 	const ids = new Set<B.Node>(b.uses.map((u) => u.id));
 	const { node } = b;
 	const own = node.type === 'VariableDeclarator' ? patternNames(node.id) : [];
@@ -94,9 +94,7 @@ function opened(
 	if (!made || !target || target.uses.some((u) => u.write)) return null;
 	const inner = body.slice(0, -1);
 	const file = { type: 'File', body: inner } as unknown as B.Node;
-	const isPlain = (n: B.Node): boolean => !isFunction(n) || n.type === 'ArrowFunctionExpression';
-	if (find(file, (n): n is B.Node => isOwn(n), isPlain).some((n) => !isInArrow(file, n)))
-		return null;
+	if (leaves(file)) return null;
 	// `(function (Base) { ... })(Base)`: a name for what the file has.
 	for (const [i, p] of f.params.entries()) {
 		const given = args[i];
@@ -106,19 +104,71 @@ function opened(
 		if (!from || from.fn || [...b.uses, ...from.uses].some((u) => u.write)) return null;
 		if (p.name !== given.name) rename(b, given.name);
 	}
-	// A name that the rest of the file has as well is another one there.
+	const own = [...all.all()].filter((b) => b !== made && b.fn === f && b.kind !== 'parameter');
+	apart(own, f, program, names);
+	if (made.name !== name.name) rename(made, name.name);
+	return inner;
+}
+
+/** Gives what a function declares other names where the rest of the file has them as well. */
+function apart(own: readonly Binding[], f: B.Node, program: B.Program, names: NameAllocator): void {
 	const inside = new Set<B.Node>(find(f, (n): n is B.Node => n.type === 'Identifier'));
 	const taken = new Set(
 		find(program, (n): n is B.Identifier => n.type === 'Identifier' && !inside.has(n)).map(
 			(n) => n.name,
 		),
 	);
-	for (const b of all.all())
-		if (b !== made && b.fn === f && b.kind !== 'parameter' && taken.has(b.name))
-			rename(b, names.fresh(b.name));
-	if (made.name !== name.name) rename(made, name.name);
-	return inner;
+	for (const b of own) if (taken.has(b.name)) rename(b, names.fresh(b.name));
 }
+
+/** Whether statements of a function have a `return`, a `this` or the `arguments` of it. */
+function leaves(file: B.Node): boolean {
+	const isPlain = (n: B.Node): boolean => !isFunction(n) || n.type === 'ArrowFunctionExpression';
+	return find(file, (n): n is B.Node => isOwn(n), isPlain).some((n) => !isInArrow(file, n));
+}
+
+/**
+ * `const shop = (() => { const rate = 2; class Cart { ... rate ... } return { Cart, open }; })();`: a
+ * class that uses what the function holds, which a class of the file can only find in the file.
+ */
+function openedModule(
+	{ f, args }: Wrapped,
+	s: B.Statement,
+	program: B.Program,
+	names: NameAllocator,
+): B.Statement[] | null {
+	const { body } = f.body as B.BlockStatement;
+	const last = body.at(-1);
+	if (last?.type !== 'ReturnStatement' || last.argument?.type !== 'ObjectExpression') return null;
+	const inner = body.slice(0, -1);
+	if (leaves({ type: 'File', body: inner } as unknown as B.Node)) return null;
+	const given = f.params.map((p, i) => ({ p, value: args[i] }));
+	if (given.some(({ p, value }) => p.type !== 'Identifier' || !value || !isValue(value)))
+		return null;
+	const all = [...new Bindings(program).all()];
+	const own = all.filter((b) => b.fn === f);
+	const isUsing = own.some((c) => {
+		if (!isClassLike(c)) return false;
+		const inside = new Set<B.Node>(find(c.node, (n): n is B.Node => n.type === 'Identifier'));
+		return own.some((b) => !isClassLike(b) && b.uses.some((u) => inside.has(u.id)));
+	});
+	if (!isUsing) return null;
+	apart(own, f, program, names);
+	const d = declared(s) as B.VariableDeclaration;
+	(d.declarations[0] as B.VariableDeclarator).init = last.argument;
+	const params = given.map(({ p, value }) =>
+		variable('let', (p as B.Identifier).name, value as B.Expression),
+	);
+	return [...params, ...inner, s];
+}
+
+const isValue = (n: B.Node): boolean =>
+	n.type !== 'SpreadElement' && n.type !== 'ArgumentPlaceholder';
+
+const isClassLike = ({ node, uses }: Binding): boolean =>
+	node.type === 'ClassDeclaration' ||
+	(node.type === 'FunctionDeclaration' &&
+		(usesThis(node.body) || uses.some((u) => u.parent.type === 'NewExpression')));
 
 /** Whether a `return` or a `this` is in an arrow, which has its own `return`. */
 const isInArrow = (root: B.Node, at: B.Node): boolean =>
@@ -127,16 +177,26 @@ const isInArrow = (root: B.Node, at: B.Node): boolean =>
 		(a) => find(a, (n): n is B.Node => n === at).length > 0,
 	);
 
+/** `{ P }` where `P` has another name now: the key keeps its own. */
+export function ownKeys(program: B.Program): void {
+	rewrite(program, (n) => {
+		if (n.type !== 'ObjectProperty' || !n.shorthand) return;
+		if (n.key.type !== 'Identifier' || n.value.type !== 'Identifier') return;
+		if (n.key.name !== n.value.name) n.shorthand = false;
+	});
+}
+
 export function classWrappers(files: readonly HandFile[], names: NameAllocator): void {
 	for (const { program } of files)
 		for (let guard = 0; guard < 200; guard++) {
 			let isOpened = false;
 			program.body = program.body.flatMap((s) => {
 				const at = isOpened ? null : wrapped(s);
-				const inner = at && opened(at, program, names);
+				const whole = at && opened(at, program, names);
+				const inner = whole ?? (at && openedModule(at, s, program, names));
 				if (!at || !inner) return [s];
 				isOpened = true;
-				if (s.type !== 'ExportNamedDeclaration') return inner;
+				if (!whole || s.type !== 'ExportNamedDeclaration') return inner;
 				// The class is what the file exports.
 				return inner.map((x) => {
 					const isMade =
@@ -148,11 +208,6 @@ export function classWrappers(files: readonly HandFile[], names: NameAllocator):
 				});
 			});
 			if (!isOpened) break;
-			// (Shorthand properties keep the name of the key.)
-			rewrite(program, (n) => {
-				if (n.type !== 'ObjectProperty' || !n.shorthand) return;
-				if (n.key.type !== 'Identifier' || n.value.type !== 'Identifier') return;
-				if (n.key.name !== n.value.name) n.shorthand = false;
-			});
+			ownKeys(program);
 		}
 }

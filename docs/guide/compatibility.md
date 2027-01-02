@@ -79,6 +79,8 @@ raises error 429, and a host offers its own objects through `globals` instead.
   `x` keeps the value it had. The error is the same, so a test of `Err.Number` behaves alike.
 - `Set a.Item = list(1)` raises error 450 in Excel where `Item` is a Variant of a class and `list` a Variant that holds
   an array. Here it stores the object. A variable in between works in both.
+- A `For Each` over a Collection that is released while the loop runs ends early in Excel, and a class whose
+  `NewEnum` returns the `[_NewEnum]` of a local Collection gives no items at all. Here the loop goes through all of them.
 - `Format(v)` with an empty Variant turns `v` itself into Null in Excel. Here `v` stays Empty.
 - `Len(s + "a")`, a `+` of two texts, does not compile here. Excel accepts it; `Len(s & "a")` works in both.
 - A record that a function returns lets go of its objects as soon as it has been used. Excel keeps them until the
