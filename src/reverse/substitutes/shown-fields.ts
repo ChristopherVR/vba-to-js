@@ -96,7 +96,7 @@ const isStep = (c: Shown): boolean =>
 
 /** The name in TypeScript of a class that has another in VBA. */
 const labelled = ({ origin }: Shown): string[] =>
-	origin.named === undefined ? [] : [`\t\t\tlabel = ${stringOut(origin.named).text}`];
+	origin.named === undefined ? [] : [`\t\t\tlabel = ${stringOut(origin.named || 'Object').text}`];
 
 function showFields(classes: readonly Shown[], hidden: string): SupportProcedure {
 	const made: string[] = [];

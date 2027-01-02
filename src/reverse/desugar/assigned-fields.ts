@@ -175,7 +175,9 @@ function fromBelow(
 	if (!first) return;
 	if (found.every(({ m }) => m.type === 'ClassProperty' && !m.value)) {
 		for (const { k, m } of found) k.body.body.splice(k.body.body.indexOf(m), 1);
-		c.body.body.unshift({ ...(first.m as B.ClassProperty), optional: true });
+		// (Only the objects that get it have it.)
+		const field = { ...(first.m as B.ClassProperty), optional: true, added: true };
+		c.body.body.splice(c.body.body.filter(isField).length, 0, field);
 		return;
 	}
 	const isMethod = (m: B.Node): m is B.ClassMethod =>

@@ -227,8 +227,12 @@ function inBody(holder: { body: B.Statement[] }, program: B.Node): void {
 		changes.set(s, c);
 		if (c.base || c.members?.some((m) => !m.isStatic) || !c.members?.length) made.add(c.of);
 	}
+	const isOpen = find(program, (n): n is B.Node => isOpenNew(n)).length > 0;
 	for (const [name, f] of functions)
-		if (usesThis(f.body) && find(program, (n): n is B.Node => isNew(n, name)).length)
+		if (
+			usesThis(f.body) &&
+			((isOpen && /^[A-Z]/.test(name)) || find(program, (n): n is B.Node => isNew(n, name)).length)
+		)
 			made.add(name);
 	if (!made.size) return;
 	const classes = new Map<string, B.ClassDeclaration>();
@@ -269,6 +273,10 @@ function inBody(holder: { body: B.Statement[] }, program: B.Node): void {
 	});
 }
 
+/** `new kinds[name](...)`, which may make an object with any of the functions. */
+const isOpenNew = (n: B.Node): boolean =>
+	n.type === 'NewExpression' && n.callee.type === 'MemberExpression' && n.callee.computed;
+
 const isNew = (n: B.Node, name: string): boolean =>
 	n.type === 'NewExpression' && nameOf(n.callee) === name;
 
@@ -279,6 +287,7 @@ function classOf(name: string, f: B.FunctionDeclaration): B.ClassDeclaration {
 	} as unknown as B.ClassMethod;
 	return {
 		...{ type: 'ClassDeclaration', id: id(name), superClass: null, loc: f.loc },
-		body: { type: 'ClassBody', body: [made] },
+		// (The name that it was written with: see namespaced-classes.ts.)
+		body: { type: 'ClassBody', body: [made], named: (f.body as { named?: string }).named },
 	} as unknown as B.ClassDeclaration;
 }

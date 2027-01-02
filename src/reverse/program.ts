@@ -27,6 +27,7 @@ import type {
 import { ownTypeNames } from './desugar/own-type-names';
 import { commonModules } from './desugar/common-modules';
 import { moduleWrappers } from './desugar/module-wrappers';
+import { namespacedClasses } from './desugar/namespaced-classes';
 import { classWrappers } from './desugar/class-wrappers';
 import { compiledClasses } from './desugar/compiled-classes';
 import { constructorFunctions } from './desugar/constructor-functions';
@@ -210,6 +211,7 @@ function written(
 	namedFunctions(byHand, names);
 	compiledClasses(byHand);
 	classWrappers(byHand, names);
+	namespacedClasses(byHand, names);
 	constructorFunctions(byHand);
 	ownProperties(byHand, names);
 	objectPrototypes(byHand, names);
