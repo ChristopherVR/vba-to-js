@@ -638,6 +638,9 @@ export class CallWriter {
 
 	/** `new Collection()`: `New Collection`. */
 	newObject(e: B.NewExpression): Out {
+		// (`Object.create(Box.prototype)`: an object whose constructor does not run.)
+		if ((e as { bare?: boolean }).bare && e.callee.type === 'Identifier')
+			return atom(`New ${e.callee.name}`);
 		const refused = refusedGlobal(this.x, e.callee);
 		if (refused) return this.x.unsupported(e, refused);
 		const substituted =

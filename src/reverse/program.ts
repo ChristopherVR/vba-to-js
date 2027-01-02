@@ -35,6 +35,7 @@ import { constructorFunctions } from './desugar/constructor-functions';
 import { ownProperties } from './desugar/own-properties';
 import { namedFunctions } from './desugar/named-functions';
 import { objectPrototypes } from './desugar/object-prototypes';
+import { parentObjects } from './desugar/parent-objects';
 import { desugar, moduleName, type HandFile, type RegexpForms } from './desugar';
 import { isUntyped } from './desugar/files';
 import { dropExactMembers } from './exact';
@@ -218,6 +219,7 @@ function written(
 	constructorFunctions(byHand);
 	ownProperties(byHand, names);
 	objectPrototypes(byHand, names);
+	parentObjects(byHand, names);
 	plainSources(byHand);
 	namespaceNames(byHand, names);
 	ownTypeNames(byHand, names);

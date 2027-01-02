@@ -1,12 +1,42 @@
 // The support module's part of a proxy (substitutes/proxies.ts): how one is made, and the procedures
 // that read a Dictionary as they are written in a project with proxies.
+import { JSON_PROCEDURES } from './support-json';
+import { JSON_VALUE_PROCEDURES } from './support-json-values';
 import { P, type SupportProcedure } from './support-procedure';
+
+/** A procedure that treats what it names as a Dictionary where it is a proxy too. */
+const asDictionary = (p: SupportProcedure | undefined, name: string): SupportProcedure => {
+	const { lines = [], ...rest } = p ?? { uses: [] };
+	const test = `If TypeName(${name}) <> "Dictionary"`;
+	return {
+		...rest,
+		lines: lines.map((l) => l.replace(test, `${test} And Not TypeName(${name}) Like "TsProxy*"`)),
+	} as SupportProcedure;
+};
 
 /**
  * Procedures that take the place of the ordinary ones: those ask whether a key is there before they
  * read it, which would run the `has` trap of a proxy.
  */
 export const FOR_PROXIES: Readonly<Record<string, SupportProcedure>> = {
+	// (What a proxy lists and reads is what JSON has of it.)
+	JsonText: asDictionary(JSON_PROCEDURES.JsonText, 'value'),
+	JsonStoreAt: asDictionary(JSON_VALUE_PROCEDURES.JsonStoreAt, 'target'),
+	HasKey: P(
+		['ArrayLength', 'FieldsOf', 'ToText'],
+		`' Whether an object or an array of any kind has a key of its own (o.hasOwnProperty(key)).
+Public Function HasKey(ByVal value As Variant, ByVal key As Variant) As Boolean
+	Dim fields As Object
+	If IsArray(value) Then
+		If IsNumeric(key) Then HasKey = key >= 0 And key < ArrayLength(value) Else HasKey = (key = "length")
+	ElseIf TypeName(value) Like "TsProxy*" Then
+		HasKey = HasKey(value.Target, key)
+	ElseIf IsObject(value) Then
+		Set fields = FieldsOf(value)
+		If Not fields Is Nothing Then HasKey = fields.Exists(key) Or fields.Exists(ToText(key))
+	End If
+End Function`,
+	),
 	DictGet: P(
 		['LetAny'],
 		`' The value of a key of a Dictionary (m.get(k)), or Empty without adding the key.

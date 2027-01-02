@@ -5,72 +5,117 @@ import type * as B from '@babel/types';
 import type { NameAllocator } from '../names-alloc';
 import { plain } from '../array-changes';
 import { memberOf } from './prototype-mixins';
+import { isMember, memberName, nameOf } from './constructor-bodies';
 import type { HandFile } from './files';
-import { find, id, isFunction, keyName, rewrite, variable } from './rewrite';
-
-const nameOf = (n: B.Node | null | undefined): string | null =>
-	n?.type === 'Identifier' ? n.name : null;
-
-const memberName = (e: B.MemberExpression): string | null =>
-	keyName({ key: e.property, computed: e.computed } as unknown as B.Node);
+import { createdOf, ofObject, prototypeForms, type Member, type Model } from './prototype-forms';
+import { call, find, id, isFunction, keyName, member, rewrite, variable } from './rewrite';
+import { SharedModels } from './shared-models';
+import { expression } from './steps/code';
 
 const isCall = (n: B.Node): n is B.CallExpression => n.type === 'CallExpression';
 
-/** `Shape` of `Object.create(Shape)`. */
-function createdOf(n: B.Node | null | undefined, isDescribed = false): string | null {
-	const e = n && plain(n);
-	if (e?.type !== 'CallExpression' || e.arguments.length !== (isDescribed ? 2 : 1)) return null;
-	const f = e.callee;
-	return f.type === 'MemberExpression' &&
-		nameOf(f.object) === 'Object' &&
-		memberName(f) === 'create'
-		? nameOf(e.arguments[0])
-		: null;
-}
-
-type Member = B.ClassBody['body'][number];
-
-/** An object that others are made from. */
-interface Model {
-	readonly base: string | null;
-	readonly members: Member[];
-	readonly at: B.Statement;
-	readonly cls: string;
-	readonly given: Set<B.Statement>;
-}
-
 export function objectPrototypes(files: readonly HandFile[], names: NameAllocator): void {
-	for (const { program } of files) {
+	for (const { program } of files) prototypeForms(program, names);
+	const shared = new SharedModels(files);
+	for (const program of shared.inOrder()) {
+		const elsewhere = new Set(shared.asked(program));
 		const asked = new Set(
 			find(program, isCall).flatMap((n) => createdOf(n) ?? createdOf(n, true) ?? []),
 		);
-		if (!asked.size) continue;
-		const models = new Map<string, Model>();
-		for (const s of program.body) {
-			const [v, other] = s.type === 'VariableDeclaration' ? s.declarations : [];
-			const name = nameOf(v?.id);
-			if (!v?.init || other || !name || !asked.has(name)) continue;
-			const described = createdOf(v.init, true);
-			const base = createdOf(v.init) ?? described;
-			const own = described ? describedBy(plain(v.init) as B.CallExpression) : [];
-			const members = base ? (models.has(base) ? own : null) : membersOf(plain(v.init));
-			if (!members) continue;
-			const cls = names.fresh(`${name}Object`);
-			models.set(name, { base, members, at: s, cls, given: new Set() });
+		elsewhere.forEach((name) => asked.add(name));
+		copiers(program).forEach((name) => asked.add(name));
+		const models = shared.taken(program);
+		if (asked.size) {
+			const isOnlyRead = readsOnly(program);
+			program.body = program.body.flatMap((s) => modelled(s, asked, models, names, isOnlyRead));
 		}
 		for (const s of program.body) put(s, models);
 		for (const name of changed(program, models)) drop(name, models);
-		if (models.size) write(program, models);
+		for (const name of plainData(models)) drop(name, models);
+		if (models.size) write(program, models, elsewhere, names);
+		shared.give(program, models);
 	}
 }
 
+const READS =
+	/^(?:length|at|concat|every|filter|find|findIndex|flatMap|forEach|includes|indexOf|join|lastIndexOf|map|reduce|slice|some)$/;
+
+/** Whether every use of a member in a program only reads from the list that it holds. */
+function readsOnly(program: B.Program): (key: string) => boolean {
+	const kept = new Set<string>();
+	rewrite(program, (n, parent, at) => {
+		const name = isMember(n) ? memberName(n) : null;
+		if (!name) return;
+		const isRead = isMember(parent) && at === 'object' && READS.test(memberName(parent) ?? '');
+		if (!isRead) kept.add(name);
+	});
+	return (key) => !kept.has(key);
+}
+
+/** `const Shape = { ... }` whose methods say `Object.create(this)`. */
+function copiers(program: B.Program): string[] {
+	return program.body.flatMap((s) => {
+		const [v] = s.type === 'VariableDeclaration' ? s.declarations : [];
+		const isCopy = (n: B.Node): n is B.Node =>
+			ofObject(n, 'create')?.arguments[0]?.type === 'ThisExpression';
+		const isLiteral = v?.init?.type === 'ObjectExpression';
+		return isLiteral && find(v.init as B.Node, isCopy).length ? (nameOf(v.id) ?? []) : [];
+	});
+}
+
+/** Notes the model that a statement declares; what has to stand before it, and the statement. */
+function modelled(
+	s: B.Statement,
+	asked: ReadonlySet<string>,
+	models: Map<string, Model>,
+	names: NameAllocator,
+	isOnlyRead: (key: string) => boolean,
+): B.Statement[] {
+	const [v, other] = s.type === 'VariableDeclaration' ? s.declarations : [];
+	const name = nameOf(v?.id);
+	if (!v?.init || other || !name) return [s];
+	const isAsked = asked.has(name);
+	const init = plain(v.init);
+	const described = createdOf(init, true);
+	const [to, literal, more] = ofObject(init, 'assign')?.arguments ?? [];
+	const filled = literal && !more ? createdOf(to) : null;
+	const base = createdOf(init) ?? described ?? filled;
+	if (base ? !models.has(base) : !isAsked) return [s];
+	const before: B.Statement[] = [];
+	// (A list that the objects share is one list.)
+	const share = (key: string, value: B.Expression): B.Expression | null => {
+		if (!isAsked) return value;
+		// (VBA copies an array: one that changes cannot be the same for all.)
+		if (value.type !== 'ObjectExpression' && !isOnlyRead(key)) return null;
+		const own = names.fresh(name + key.charAt(0).toUpperCase() + key.slice(1));
+		before.push(variable('const', own, value));
+		return id(own);
+	};
+	const own = filled ? plain(literal as B.Node) : base ? null : init;
+	const members = described
+		? describedBy(init as B.CallExpression)
+		: own
+			? membersOf(own, share)
+			: [];
+	if (!members) return [s];
+	const cls = names.fresh(`${name}Object`);
+	models.set(name, { base, members, at: s, cls, given: new Set(), isAsked });
+	return [...before, s];
+}
+
 /** The members of a literal; null where one is no function and no plain value. */
-function membersOf(e: B.Node): Member[] | null {
+function membersOf(
+	e: B.Node,
+	share: (key: string, value: B.Expression) => B.Expression | null,
+): Member[] | null {
 	if (e.type !== 'ObjectExpression') return null;
 	const out = e.properties.map((p) => {
 		const name = p.type === 'SpreadElement' ? null : keyName(p);
 		const value = p.type === 'ObjectProperty' ? plain(p.value) : p;
-		return name !== null && isShared(value) ? memberOf(name, value, false) : null;
+		if (name === null) return null;
+		if (isShared(value)) return memberOf(name, value, false);
+		const one = share(name, value as B.Expression);
+		return one && memberOf(name, one, false);
 	});
 	return out.every((m) => !!m) ? out : null;
 }
@@ -112,7 +157,7 @@ function put(s: B.Statement, models: ReadonlyMap<string, Model>): void {
 	const model = models.get(nameOf(e.left.object) ?? '');
 	const name = memberName(e.left);
 	const value = plain(e.right);
-	if (!model || name === null || !isShared(value)) return;
+	if (!model || model.isForeign || name === null || !isShared(value)) return;
 	const at = model.members.findIndex((m) => keyName(m) === name);
 	if (at >= 0) model.members.splice(at, 1);
 	model.members.push(memberOf(name, value, false));
@@ -131,11 +176,28 @@ function changed(program: B.Program, models: ReadonlyMap<string, Model>): Set<st
 				: n.type === 'UpdateExpression'
 					? n.argument
 					: null;
-		const name = nameOf(to?.type === 'MemberExpression' ? to.object : to);
-		if (name && models.has(name)) out.add(name);
+		const isField = to?.type === 'MemberExpression';
+		const name = nameOf(isField ? to.object : to);
+		const model = models.get(name ?? '');
+		if (name && model && (model.isAsked || !isField)) out.add(name);
 		return undefined;
 	});
 	return out;
+}
+
+/** Objects that hold only data, and so does what is made from them: see parent-objects.ts. */
+function plainData(models: ReadonlyMap<string, Model>): string[] {
+	const acts = new Set<string>();
+	for (const [name, { members }] of models)
+		if (members.some((m) => m.type === 'ClassMethod'))
+			for (let at: string | null = name; at; at = models.get(at)?.base ?? null) acts.add(at);
+	// (What is made from one with methods has them too.)
+	const isPlain = (name: string): boolean => {
+		for (let at: string | null = name; at; at = models.get(at)?.base ?? null)
+			if (acts.has(at)) return false;
+		return true;
+	};
+	return [...models.keys()].filter(isPlain);
 }
 
 function drop(name: string, models: Map<string, Model>): void {
@@ -143,7 +205,45 @@ function drop(name: string, models: Map<string, Model>): void {
 	for (const [other, { base }] of models) if (base === name) drop(other, models);
 }
 
-function write(program: B.Program, models: ReadonlyMap<string, Model>): void {
+/** `Object.create(this)` in a method makes an object of the kind that the method is called on. */
+function sameKind(
+	models: ReadonlyMap<string, Model>,
+	made: (cls: string) => B.NewExpression,
+	elsewhere: ReadonlySet<string>,
+	names: NameAllocator,
+): void {
+	const all = [...models];
+	const isBelow = (m: Model, name: string): boolean => {
+		for (let at: Model | undefined = m; at?.base; at = models.get(at.base))
+			if (at.base === name) return true;
+		return false;
+	};
+	for (const [name, model] of all) {
+		const below = all.filter(([, m]) => isBelow(m, name)).map(([, m]) => m);
+		// (What other files make from it is not known here.)
+		const isAlone = !below.length && !elsewhere.has(name);
+		for (const m of model.isForeign ? [] : [...model.members])
+			rewrite(m, (n) => {
+				if (ofObject(n, 'create')?.arguments[0]?.type !== 'ThisExpression') return undefined;
+				if (isAlone) return made(model.cls);
+				model.maker ??= names.fresh('sameKind');
+				return call(member({ type: 'ThisExpression' }, model.maker), []);
+			});
+		const { maker } = model;
+		if (!maker) continue;
+		for (const { cls, members } of [...(model.isForeign ? [] : [model]), ...below])
+			members.push(
+				memberOf(maker, expression('function () { return $it; }', { it: made(cls) }), false),
+			);
+	}
+}
+
+function write(
+	program: B.Program,
+	models: ReadonlyMap<string, Model>,
+	elsewhere: ReadonlySet<string>,
+	names: NameAllocator,
+): void {
 	const made = (cls: string): B.NewExpression =>
 		({ type: 'NewExpression', callee: id(cls), arguments: [] }) as unknown as B.NewExpression;
 	for (const { base, members } of models.values())
@@ -158,6 +258,7 @@ function write(program: B.Program, models: ReadonlyMap<string, Model>): void {
 				const callee = { ...f, object: { type: 'Super' } } as B.MemberExpression;
 				return { ...n, callee, arguments: n.arguments.slice(1) } as B.CallExpression;
 			});
+	sameKind(models, made, elsewhere, names);
 	program.body = program.body.flatMap((s) => {
 		if ([...models.values()].some((m) => m.given.has(s))) return [];
 		const [name, model] = [...models].find(([, m]) => m.at === s) ?? [];
@@ -172,6 +273,14 @@ function write(program: B.Program, models: ReadonlyMap<string, Model>): void {
 	rewrite(program, (n) => {
 		const model = models.get(createdOf(n) ?? '');
 		if (model) return made(model.cls);
+		// `Object.getPrototypeOf(x) === Shape`
+		if (n.type === 'BinaryExpression' && /^[!=]==?$/.test(n.operator)) {
+			const sides = [n.left, n.right];
+			const x = sides.map((e) => ofObject(e, 'getPrototypeOf')?.arguments[0]).find((e) => !!e);
+			const of = sides.map((e) => models.get(nameOf(e) ?? '')).find((m) => !!m);
+			if (x && of)
+				return { ...n, left: member(x as B.Expression, 'constructor'), right: id(of.cls) };
+		}
 		// `Shape.isPrototypeOf(x)`
 		if (n.type !== 'CallExpression' || n.callee.type !== 'MemberExpression') return undefined;
 		const of = models.get(nameOf(n.callee.object) ?? '');

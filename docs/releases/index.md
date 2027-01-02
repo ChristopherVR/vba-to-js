@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.287](./0.1.287) | 2027-01-02 | Objects made from other objects with `Object.create`, to VBA                           |
 | [0.1.286](./0.1.286) | 2027-01-02 | JavaScript functions that make classes, such as `Model.extend`, to VBA                 |
 | [0.1.285](./0.1.285) | 2027-01-02 | Undeclared variables in VBA modules without Option Explicit.                           |
 | [0.1.284](./0.1.284) | 2027-01-02 | Classes kept in objects, as programs had them before modules                           |

@@ -12,6 +12,7 @@ const isCall = (n: B.Node): n is Call =>
 
 /** What a call names: `add`, for `box.add()` too, or `new Box`. */
 function calleeOf(e: Call): string | null {
+	if ((e as { bare?: boolean }).bare) return null;
 	const c = plain(e.callee);
 	if (c.type === 'Super') return null;
 	if (c.type === 'Identifier') return e.type === 'NewExpression' ? `new ${c.name}` : c.name;
