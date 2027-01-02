@@ -82,7 +82,7 @@ function functionOf(x: ExpressionWriter, e: B.Expression): { text: string; count
 }
 
 /** Writes `JsonObject` for the classes of the program; gives those it cannot read, with why. */
-function classObjects(x: ExpressionWriter): ReadonlyMap<string, string> {
+export function classObjects(x: ExpressionWriter): ReadonlyMap<string, string> {
 	const { program, generated } = x.ctx;
 	const refused = new Map<string, string>();
 	const cases: string[] = [];

@@ -39,15 +39,22 @@ const AGAIN: Readonly<Record<string, string>> = {
 /** What a class of the program that extends Array needs: how its objects are written as text. */
 const WRITTEN = /^(?:ShowValue|ToText|JsonText)$/;
 
-/** What else such an object needs, before the first statement of a procedure. */
-const OWN: Readonly<Record<string, (list: ListClass) => string>> = {
-	Clone: ({ cls, field }) => `	If TypeName(value) = "${cls}" Then
+/** A copy of such an object is one too. */
+const copying =
+	(name: string) =>
+	({ cls, field }: ListClass): string =>
+		`	If TypeName(value) = "${cls}" Then
 		Dim made As ${cls}
 		Set made = New ${cls}
-		made.${field} = Clone(value.${field})
-		Set Clone = made
+		made.${field} = ${name}(value.${field})
+		Set ${name} = made
 		Exit Function
-	End If`,
+	End If`;
+
+/** What else such an object needs, before the first statement of a procedure. */
+const OWN: Readonly<Record<string, (list: ListClass) => string>> = {
+	Clone: copying('Clone'),
+	JsonCopy: copying('JsonCopy'),
 	ArrayFlat: (list) => unwrapped('items', list),
 	SetMember: ({ cls, field }) => `	If TypeName(value) = "${cls}" And name <> "${field}" Then
 		Dim kept As Variant

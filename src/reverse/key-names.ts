@@ -103,6 +103,11 @@ export class KeyNames {
 				});
 	}
 
+	/** Whether the program itself writes a key of that name. */
+	isWritten(name: string): boolean {
+		return this.keys.has(name);
+	}
+
 	/** Whether the program writes a key of that name, or reads keys when it runs. */
 	isKey(name: string): boolean {
 		return this.keys.has(name) || (this.open && !LIBRARY.has(name));

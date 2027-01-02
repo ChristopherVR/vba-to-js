@@ -20,6 +20,14 @@ const grid = {
 		rows[y][x] = v;
 	},
 };
+const plugins = [
+	(ctx) => {
+		ctx.lines.push(ctx.name + 1);
+	},
+	(ctx) => {
+		ctx.lines.unshift(ctx.name + 2);
+	},
+];
 const append = (list) => {
 	list.push('end');
 };
@@ -39,6 +47,10 @@ exports.main = function () {
 	const last = append;
 	last(out);
 	console.log(out);
+
+	const lines = [];
+	for (const plugin of plugins) plugin({ lines, name: 'p' });
+	console.log(lines);
 
 	const rows = [
 		[0, 0],

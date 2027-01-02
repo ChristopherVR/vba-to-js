@@ -51,6 +51,10 @@ export function sayUses(program: B.Program, places: Places, types: ListTypes): v
 				if (n.left.type === 'MemberExpression' && !n.left.computed)
 					if (nameOf(n.left.property) === 'length') put(n.left, 'object', true);
 				break;
+			case 'UpdateExpression':
+				if (n.argument.type === 'MemberExpression' && !n.argument.computed)
+					if (nameOf(n.argument.property) === 'length') put(n.argument, 'object', true);
+				break;
 			case 'SpreadElement':
 				put(n, 'argument');
 				break;

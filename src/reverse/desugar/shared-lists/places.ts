@@ -23,6 +23,16 @@ const TEXTS =
 const ONLY_TEXTS =
 	/^(?:trim|trimStart|trimEnd|toUpperCase|toLowerCase|charAt|charCodeAt|codePointAt|substring|substr|replace|replaceAll|padStart|padEnd|repeat|startsWith|endsWith|split|match|search|localeCompare)$/;
 
+/** What `JSON.parse(JSON.stringify(value))` copies. */
+function jsonOf(args: readonly B.Node[]): B.Expression | null {
+	const text = args.length === 1 && args[0] ? plain(args[0]) : null;
+	if (text?.type !== 'CallExpression' || text.arguments.length !== 1) return null;
+	const { callee } = text;
+	if (callee.type !== 'MemberExpression' || fieldName(callee.property) !== 'stringify') return null;
+	const isJson = callee.object.type === 'Identifier' && callee.object.name === 'JSON';
+	return isJson ? (text.arguments[0] as B.Expression) : null;
+}
+
 export class Places extends Patterns {
 	private readonly known = new Map<B.Node, Cell>();
 	/** Objects, and what they have in a field that is asked for by its name. */
@@ -30,6 +40,8 @@ export class Places extends Patterns {
 	private readonly classes = new Map<string, B.ClassDeclaration>();
 	/** The tests with `===` or `indexOf`, and what they tell apart. */
 	readonly compared = new Map<B.Node, readonly Cell[]>();
+	/** The copies made by way of a text, and what they are of. */
+	readonly copies = new Map<B.Node, B.Expression>();
 
 	private readonly maps: Maps;
 
@@ -279,6 +291,8 @@ export class Places extends Patterns {
 			if (callee.type === 'Super' || callee.type === 'Import') return new Cell();
 			const isOwn = callee.type !== 'Identifier' || this.binding(callee);
 			if (isOwn) return this.invoke(this.of(callee), args, spread);
+			// A copy has lists where the value has them.
+			if ((callee as B.Identifier).name === 'structuredClone' && args[0]) return args[0];
 			if ((callee as B.Identifier).name === 'Array')
 				return making(e, args.length > 1 ? args[0] : undefined);
 			if (!READS.test((callee as B.Identifier).name)) for (const a of args) a.keep(true);
@@ -289,6 +303,13 @@ export class Places extends Patterns {
 		const known = on.type === 'Identifier' && !this.binding(on) ? on.name : null;
 		if (known === 'Array' && nodes[0] && nodes[0].type !== 'SpreadElement' && name === 'from')
 			args[0] = this.walked(nodes[0]);
+		if (known === 'JSON' && name === 'parse') {
+			const from = jsonOf(nodes);
+			if (from) {
+				this.copies.set(e, from);
+				return this.of(from);
+			}
+		}
 		if (known) return libraryCall(e, `${known}.${name}`, args);
 		if (name === null) return this.invoke(this.of(callee), args, spread);
 		const at = this.privates.get(callee.property);

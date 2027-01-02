@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.291](./0.1.291) | 2027-01-02 | Lists in copies and in objects handed to plugins, lists that are made shorter          |
 | [0.1.290](./0.1.290) | 2027-01-02 | Lists changed by functions from a table, methods called with another object            |
 | [0.1.289](./0.1.289) | 2027-01-02 | Classes handed to a function in older JavaScript, types with optional methods          |
 | [0.1.288](./0.1.288) | 2027-01-02 | Objects built with a spread, callbacks that use `this`, older class helpers            |

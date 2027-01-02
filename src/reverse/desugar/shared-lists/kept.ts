@@ -6,9 +6,12 @@ import { plain } from '../../array-changes';
 import { annotationOf } from '../annotations';
 import type { Project } from '../files';
 import { find, isFunction, keyName } from '../rewrite';
-import type { Binding } from '../steps/bindings';
+import type { Binding, Use } from '../steps/bindings';
 import type { Cell } from './cell';
 import type { Places } from './places';
+
+const COPIED =
+	'The function that is called here changes a list, and VBA gives it a copy of this one, which TypeScript made itself: give the function the object that has the list';
 
 /** Methods that run the function they are given before they give anything back. */
 const RUNS =
@@ -93,6 +96,31 @@ function changedByCallbacks(
 	return out;
 }
 
+/** Whether a use puts a variable into an object or gives it to a call. */
+const isHandedOn = ({ id, parent: p }: Use): boolean =>
+	(p.type === 'ObjectProperty' && p.value === id) ||
+	(p.type === 'AssignmentExpression' && p.right === id && p.left.type === 'MemberExpression') ||
+	((p.type === 'NewExpression' || p.type === 'CallExpression') && p.arguments.includes(id));
+
+/**
+ * The arrays in what a kept function is given that it changes: `(ctx) => ctx.out.push('x')`, where a
+ * variable of the caller has the list as well.
+ */
+function changedInside(places: Places, kept: ReadonlySet<B.Node>): Set<Cell> {
+	const out = new Set<Cell>();
+	for (const { array, cell } of places.changes.values()) {
+		const at = plain(array);
+		if (at.type !== 'MemberExpression' || at.object.type !== 'Identifier') continue;
+		const own = places.binding(at.object);
+		if (own?.kind !== 'parameter' || !own.fn || !kept.has(own.fn)) continue;
+		const isHeld = [...cell.root.holders].some(
+			(h) => typeof h !== 'string' && h.fn !== own.fn && h.uses.some(isHandedOn),
+		);
+		if (isHeld) out.add(cell.root);
+	}
+	return out;
+}
+
 const isCall = (n: B.Node): n is B.CallExpression | B.OptionalCallExpression =>
 	n.type === 'CallExpression' || n.type === 'OptionalCallExpression';
 
@@ -155,8 +183,10 @@ export function changedLater(project: Project, places: Places): Set<Cell> {
 	const handed = changedByCallbacks(project, places, byValue);
 	const all = new Set(project.files.flatMap((f) => [...keptFunctions(f.program, places)]));
 	for (const cell of changedByMethods(project, places, all)) out.add(cell);
+	for (const cell of changedInside(places, all)) out.add(cell);
 	const changed = new Set([...places.changes.values()].map(({ cell }) => cell.root));
-	for (const { program } of project.files) {
+	for (const file of project.files) {
+		const { program } = file;
 		const kept = keptFunctions(program, places);
 		const isKept = (b: Binding): boolean =>
 			b.fn !== null &&
@@ -185,6 +215,9 @@ export function changedLater(project: Project, places: Places): Set<Cell> {
 				if (handed.size) {
 					const { root } = places.of(a);
 					if (byValue.has(root) || (handed.has(root) && isCopied(a, own))) out.add(root);
+					// (`JSON.parse(text)` makes plain arrays, whatever is in the text.)
+					if (byValue.has(root) && root.isPlain && /^(?:Identifier|MemberExpression)$/.test(a.type))
+						project.note(file, a, COPIED);
 				}
 				if (!own || !isKept(own)) continue;
 				const { root } = places.of(a);

@@ -103,6 +103,38 @@ Public Function Clone(ByVal value As Variant) As Variant
 	End If
 End Function`,
 	),
+	JsonCopy: P(
+		['LetAny', 'JsonObject', 'JsonText', 'JsonParse'],
+		`' JSON.parse(JSON.stringify(value)), where a list that several names share gives another such list.
+Public Function JsonCopy(ByVal value As Variant) As Variant
+	Dim out As Object, key As Variant, item As Variant, i As Long
+	If IsArray(value) Then
+		For i = LBound(value) To UBound(value)
+			LetAny item, JsonCopy(value(i))
+			If IsEmpty(item) Then item = Null
+			LetAny value(i), item
+		Next
+		JsonCopy = value
+	ElseIf TypeName(value) = "Dictionary" Then
+		Set out = CreateObject("Scripting.Dictionary")
+		For Each key In value.Keys
+			LetAny item, JsonCopy(value(key))
+			If IsObject(item) Then
+				Set out(CStr(key)) = item
+			ElseIf Not IsEmpty(item) Then
+				out(CStr(key)) = item
+			End If
+		Next
+		Set JsonCopy = out
+	Else
+		' (A function has no text.)
+		item = JsonText(value)
+		If IsEmpty(item) Then Exit Function
+		If IsObject(value) And item <> "null" Then item = Array(JsonCopy(JsonObject(value))) Else item = Array(JsonParse(item))
+		LetAny JsonCopy, item(0)
+	End If
+End Function`,
+	),
 	IsSafeInteger: P(
 		['IsInteger'],
 		`' Number.isSafeInteger(value).

@@ -9,6 +9,7 @@ import { plain } from '../../array-changes';
 import { declared, type Project } from '../files';
 import { exported, find, id, isFunction, rewrite, typed } from '../rewrite';
 import { code } from '../steps/code';
+import { support } from '../support-call';
 import type { Cell } from './cell';
 import { listsThemselves } from './itself';
 import { changedLater } from './kept';
@@ -157,6 +158,8 @@ export function sharedLists(project: Project, unshown: Unshown | null): string |
 	for (const file of project.files) {
 		let uses = false;
 		rewrite(file.program, (n) => {
+			const copied = places.copies.get(n);
+			if (copied) return Object.assign(support('JsonCopy', [copied]), { loc: n.loc });
 			const cell = made.get(n);
 			if (!cell) return undefined;
 			made.delete(n);

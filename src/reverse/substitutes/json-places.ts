@@ -273,17 +273,17 @@ export class JsonPlaces {
 	}
 
 	/** `o.list.length = n`: the first items of the array, stored back. */
-	private shortened(e: B.AssignmentExpression, array: B.Expression): string {
+	private shortened(size: B.Expression, array: B.Expression): string {
 		const from = this.x.text(array);
 		let items = 'Array()';
-		if (e.right.type !== 'NumericLiteral' || e.right.value !== 0) {
+		if (size.type !== 'NumericLiteral' || size.value !== 0) {
 			const resize = `${this.x.ctx.generated.support.call('ArrayResize')} `;
-			if (/^[A-Za-z_]\w*$/.test(from)) return `${resize}${from}, ${this.x.text(e.right)}`;
+			if (/^[A-Za-z_]\w*$/.test(from)) return `${resize}${from}, ${this.x.text(size)}`;
 			items = this.x.temp('items', listType());
-			const size = this.x.text(e.right);
+			const length = this.x.text(size);
 			this.x.before(() => {
 				this.x.st.emit(`${items} = ${from}`);
-				this.x.st.emit(`${resize}${items}, ${size}`);
+				this.x.st.emit(`${resize}${items}, ${length}`);
 			});
 		}
 		const back = this.putBack(array, this.x.alias(items, listType()), items);
@@ -300,12 +300,13 @@ export class JsonPlaces {
 	assignment(e: B.AssignmentExpression): string | null {
 		if (!isMember(e.left) || /^(?:\?\?|\|\||&&)=$/.test(e.operator)) return null;
 		if (this.setsLength(e.left) && e.operator === '=')
-			return this.shortened(e, this.settled(e.left.object) as B.Expression);
+			return this.shortened(e.right, this.settled(e.left.object) as B.Expression);
 		if (e.operator !== '=') e = { ...e, left: this.settled(e.left) as B.MemberExpression };
 		if (!isMember(e.left)) return null;
 		const item =
 			e.operator === '=' ? !e.left.computed && this.isLoose(e.left) : this.isItem(e.left);
-		if (!item && !this.isInside(e.left)) return null;
+		const isLength = e.operator !== '=' && this.setsLength(e.left);
+		if (!item && !isLength && !this.isInside(e.left)) return null;
 
 		const value =
 			e.operator === '='
@@ -317,6 +318,7 @@ export class JsonPlaces {
 						right: e.right,
 						loc: e.loc,
 					} as B.BinaryExpression);
+		if (isLength) return this.shortened(value, e.left.object);
 		return this.putBack(e.left, value, this.x.text(value));
 	}
 
@@ -326,7 +328,8 @@ export class JsonPlaces {
 			return false;
 		const t = this.x.kindOf(e.object);
 		if (t?.list || t?.json) return true;
-		return this.isUnknown(e.object) && !this.x.ctx.program.keys.isKey('length');
+		// (Nobody sets the length of anything else, whatever keys JSON may bring.)
+		return this.isUnknown(e.object) && !this.x.ctx.program.keys.isWritten('length');
 	}
 
 	/** `p.n++` as a statement, or null. */
@@ -334,7 +337,9 @@ export class JsonPlaces {
 		if (!isMember(at.argument)) return null;
 		const e = { ...at, argument: this.settled(at.argument) } as B.UpdateExpression;
 		if (!isMember(e.argument)) return null;
-		if (!this.isInside(e.argument) && !this.isItem(e.argument)) return null;
+		const { argument } = e as { argument: B.MemberExpression };
+		const isLength = this.setsLength(argument);
+		if (!isLength && !this.isInside(argument) && !this.isItem(argument)) return null;
 		const next = {
 			type: 'BinaryExpression',
 			operator: e.operator === '++' ? '+' : '-',
@@ -344,7 +349,8 @@ export class JsonPlaces {
 				: { type: 'NumericLiteral', value: 1 },
 			loc: e.loc,
 		} as B.BinaryExpression;
-		return this.putBack(e.argument, this.x.alias('', typeNamed('Double')), this.x.text(next));
+		if (isLength) return this.shortened(next, argument.object);
+		return this.putBack(argument, this.x.alias('', typeNamed('Double')), this.x.text(next));
 	}
 
 	/** What `delete p.a` removes from, and the key. */
