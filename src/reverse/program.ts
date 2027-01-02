@@ -30,6 +30,7 @@ import { moduleWrappers } from './desugar/module-wrappers';
 import { classWrappers } from './desugar/class-wrappers';
 import { compiledClasses } from './desugar/compiled-classes';
 import { constructorFunctions } from './desugar/constructor-functions';
+import { ownProperties } from './desugar/own-properties';
 import { namedFunctions } from './desugar/named-functions';
 import { objectPrototypes } from './desugar/object-prototypes';
 import { desugar, moduleName, type HandFile, type RegexpForms } from './desugar';
@@ -210,6 +211,7 @@ function written(
 	compiledClasses(byHand);
 	classWrappers(byHand, names);
 	constructorFunctions(byHand);
+	ownProperties(byHand, names);
 	objectPrototypes(byHand, names);
 	plainSources(byHand);
 	namespaceNames(byHand, names);

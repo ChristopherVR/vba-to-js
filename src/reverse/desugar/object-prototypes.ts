@@ -17,9 +17,9 @@ const memberName = (e: B.MemberExpression): string | null =>
 const isCall = (n: B.Node): n is B.CallExpression => n.type === 'CallExpression';
 
 /** `Shape` of `Object.create(Shape)`. */
-function createdOf(n: B.Node | null | undefined): string | null {
+function createdOf(n: B.Node | null | undefined, isDescribed = false): string | null {
 	const e = n && plain(n);
-	if (e?.type !== 'CallExpression' || e.arguments.length !== 1) return null;
+	if (e?.type !== 'CallExpression' || e.arguments.length !== (isDescribed ? 2 : 1)) return null;
 	const f = e.callee;
 	return f.type === 'MemberExpression' &&
 		nameOf(f.object) === 'Object' &&
@@ -41,15 +41,19 @@ interface Model {
 
 export function objectPrototypes(files: readonly HandFile[], names: NameAllocator): void {
 	for (const { program } of files) {
-		const asked = new Set(find(program, isCall).flatMap((n) => createdOf(n) ?? []));
+		const asked = new Set(
+			find(program, isCall).flatMap((n) => createdOf(n) ?? createdOf(n, true) ?? []),
+		);
 		if (!asked.size) continue;
 		const models = new Map<string, Model>();
 		for (const s of program.body) {
 			const [v, other] = s.type === 'VariableDeclaration' ? s.declarations : [];
 			const name = nameOf(v?.id);
 			if (!v?.init || other || !name || !asked.has(name)) continue;
-			const base = createdOf(v.init);
-			const members = base ? (models.has(base) ? [] : null) : membersOf(plain(v.init));
+			const described = createdOf(v.init, true);
+			const base = createdOf(v.init) ?? described;
+			const own = described ? describedBy(plain(v.init) as B.CallExpression) : [];
+			const members = base ? (models.has(base) ? own : null) : membersOf(plain(v.init));
 			if (!members) continue;
 			const cls = names.fresh(`${name}Object`);
 			models.set(name, { base, members, at: s, cls, given: new Set() });
@@ -67,6 +71,29 @@ function membersOf(e: B.Node): Member[] | null {
 		const name = p.type === 'SpreadElement' ? null : keyName(p);
 		const value = p.type === 'ObjectProperty' ? plain(p.value) : p;
 		return name !== null && isShared(value) ? memberOf(name, value, false) : null;
+	});
+	return out.every((m) => !!m) ? out : null;
+}
+
+/** The members that `Object.create(Shape, { area: { value: function () { ... } } })` adds. */
+function describedBy(e: B.CallExpression): Member[] | null {
+	const how = e.arguments[1] && plain(e.arguments[1]);
+	if (how?.type !== 'ObjectExpression') return null;
+	const out = how.properties.map((p) => {
+		const name = p.type === 'ObjectProperty' ? keyName(p) : null;
+		const parts = p.type === 'ObjectProperty' ? plain(p.value) : null;
+		if (name === null || parts?.type !== 'ObjectExpression') return null;
+		const all = new Map(
+			parts.properties.map((x) => [
+				x.type === 'SpreadElement' ? null : keyName(x),
+				x.type === 'ObjectProperty' ? plain(x.value) : x,
+			]),
+		);
+		const value = all.get('value');
+		const isKnown = [...all.keys()].every((k) =>
+			/^(?:value|writable|enumerable|configurable)$/.test(k ?? ''),
+		);
+		return value && isKnown && isShared(value) ? memberOf(name, value, false) : null;
 	});
 	return out.every((m) => !!m) ? out : null;
 }

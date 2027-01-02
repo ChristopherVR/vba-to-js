@@ -154,6 +154,8 @@ export abstract class CallFlow extends LibraryFlow {
 			if (call && kind !== null && !fn.generator && givesNew(fn, (e) => this.model.binding(e))) {
 				const node = this.make(call, kind, 'r');
 				for (const n of [node, `${node}'`]) this.open.add(n);
+				if (kind !== 'array')
+					for (const [step, v] of this.copiedAgain(fn, args, values)) this.put(node, step, v);
 				return new Set([node]);
 			}
 			return this.fresh(`${ROOT}.f${this.idOf(fn)}`, kind);

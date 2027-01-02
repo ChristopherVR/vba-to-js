@@ -145,6 +145,7 @@ export abstract class ExpressionFlow extends ChangeTracker {
 				if (b?.kind === 'function') return NOTHING;
 				const v = this.get(h, this.model.kind(e));
 				this.readHolder(h);
+				this.named(e, v);
 				return v;
 			}
 			case 'ThisExpression': {
@@ -246,12 +247,7 @@ export abstract class ExpressionFlow extends ChangeTracker {
 		const fields: [string, Value][] = [];
 		for (const p of e.properties) {
 			if (p.type === 'SpreadElement') {
-				const from = this.eval(p.argument);
-				for (const node of from) {
-					const names = new Set(this.s.items.get(node)?.keys() ?? []);
-					for (const n of this.model.types.of(p.argument)?.shape?.names ?? []) names.add(`k:${n}`);
-					for (const step of names) fields.push([step, this.read(new Set([node]), step, null)]);
-				}
+				fields.push(...this.copied(p.argument, this.eval(p.argument)));
 			} else if (p.type === 'ObjectProperty') {
 				const name = p.computed ? null : this.name(p.key);
 				fields.push([

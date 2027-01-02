@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.279](./0.1.279) | 2027-01-02 | Lists in copied objects, properties defined in constructors, records keyed by data     |
 | [0.1.278](./0.1.278) | 2027-01-02 | Comparisons counted as numbers, recursive readers of a list, fields and parameters     |
 | [0.1.277](./0.1.277) | 2027-01-02 | Fields and locals of one name, arguments that are left out, emitters that are mixed in |
 | [0.1.276](./0.1.276) | 2027-01-02 | Shared lists in plain JavaScript, stored regular expressions, members that are wrapped |

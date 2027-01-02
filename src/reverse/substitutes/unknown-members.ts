@@ -42,7 +42,7 @@ export class UnknownMembers {
 		const isKnown = name === 'size' || isLength || (name !== null && COLLECTION.has(name));
 		const { program } = this.x.ctx;
 		const mayBe = (n: string): boolean =>
-			program.keys.mayBeKey(n) || program.errorDetails.has(n) || this.isHeld(n);
+			program.keys.mayBeKey(n, e.object) || program.errorDetails.has(n) || this.isHeld(n);
 		if (name !== null && !isKnown && !mayBe(name)) return null;
 		if (!this.x.types.isUnknown(e.object)) return null;
 		return { object: e.object, key: key as B.Expression };

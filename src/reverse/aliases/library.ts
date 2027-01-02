@@ -28,14 +28,16 @@ export abstract class LibraryFlow extends ExpressionFlow {
 			case 'resolve':
 				return first;
 			case 'assign': {
-				for (const v of args.slice(1))
-					for (const node of v)
-						for (const [step] of [...(this.s.items.get(node) ?? [])])
+				for (const [i, from] of args.entries()) {
+					const given = e.arguments[i] as B.Node;
+					const source = given.type === 'SpreadElement' ? given.argument : given;
+					if (i > 0)
+						for (const [step, v] of this.copied(source, from))
 							for (const to of first) {
-								const v = this.read(new Set([node]), step, null);
 								this.s.stored(v, false);
 								this.write({ node: to, step }, v);
 							}
+				}
 				return first;
 			}
 			case 'from': {

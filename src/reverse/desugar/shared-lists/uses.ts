@@ -2,6 +2,7 @@
 // place are shared lists, the use says so: `(cache[key] as SharedList<any>).push(x)`.
 import type * as B from '@babel/types';
 import { plain } from '../../array-changes';
+import { nameOf } from '../name-index';
 import { find, keyName } from '../rewrite';
 import type { Places } from './places';
 import type { ListTypes } from './types';
@@ -44,6 +45,11 @@ export function sayUses(program: B.Program, places: Places, types: ListTypes): v
 					'object',
 					!n.computed && ONLY_LISTS.test(keyName({ key: n.property } as unknown as B.Node) ?? ''),
 				);
+				break;
+			case 'AssignmentExpression':
+				// (`c.hooks.length = 0`)
+				if (n.left.type === 'MemberExpression' && !n.left.computed)
+					if (nameOf(n.left.property) === 'length') put(n.left, 'object', true);
 				break;
 			case 'SpreadElement':
 				put(n, 'argument');

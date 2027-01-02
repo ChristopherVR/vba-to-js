@@ -190,7 +190,7 @@ export class ProgramInfo implements TypeNames {
 		});
 		this.uses = new ModuleUses(this.files);
 		const byHand = this.files.filter((m) => m.handwritten).map((m) => m.source.program);
-		this.keys = new KeyNames([...new Set(byHand)], this.classes);
+		this.keys = new KeyNames([...new Set(byHand)], this.classes, this.untyped);
 		this.statics = new StaticTypes(
 			this,
 			[...new Set(byHand)].filter((p) => !!p),

@@ -3,6 +3,7 @@
 // that only classes have is read as a member, as VBA does it itself.
 import type * as B from '@babel/types';
 import type { ClassInfo } from './class-info';
+import { plain } from './array-changes';
 import { isFunction, isNode, rewrite } from './desugar/rewrite';
 import { keyOf } from './shapes';
 
@@ -28,16 +29,26 @@ const LIBRARY: ReadonlySet<string> = new Set(
 	),
 );
 
+/** `o[key]`, where the key is no number that is written out. */
+const isKeyed = (e: B.Node): boolean =>
+	e.type === 'MemberExpression' && e.computed && keyOf(e.property, true) === null;
+
 export class KeyNames {
 	private readonly keys = new Set<string>();
 	/** The keys that a function is written for. */
 	private readonly functions = new Set<string>();
 	/** Whether keys come from text that is read when the program runs. */
 	private open = false;
+	/** Whether keys are worked out where a value is stored: `row[head[i]] = value`. */
+	private stores = false;
+	/** The names that caught values have. */
+	private readonly caught = new Set<string>();
 
 	constructor(
 		programs: readonly (B.Program | null | undefined)[],
 		private readonly classes: ReadonlyMap<string, ClassInfo>,
+		/** The files of plain JavaScript, where nothing tells a record from an error. */
+		untyped: ReadonlySet<B.Program> = new Set(),
 	) {
 		// `Array.from({ length: 3 })`: the object is no value of the program.
 		const sizes = new Set<B.Node>();
@@ -53,8 +64,19 @@ export class KeyNames {
 						if (!isNode(n.key)) return;
 						const name = keyOf(n.key, n.computed);
 						if (name !== null) this.keys.add(name);
+						// `{ [head[i]]: value }`: the key is one of the data.
+						else if (untyped.has(program)) this.stores = true;
 						if (name !== null && n.type === 'ObjectProperty' && isFunction(n.value))
 							this.functions.add(name);
+					}
+					if (n.type === 'AssignmentExpression' && isKeyed(n.left) && untyped.has(program))
+						this.stores = true;
+					if (n.type === 'CatchClause' && n.param?.type === 'Identifier')
+						this.caught.add(n.param.name);
+					// (`e.message` is that of an error, whatever `e` was given by.)
+					if (n.type === 'MemberExpression' && keyOf(n.property, n.computed) === 'message') {
+						const of = plain(n.object);
+						if (of.type === 'Identifier') this.caught.add(of.name);
 					}
 					if (calls(n, 'JSON', 'parse') || calls(n, 'Object', 'fromEntries')) this.open = true;
 				});
@@ -83,11 +105,15 @@ export class KeyNames {
 		return hasOwn ? 'AtOf' : 'ItemAt';
 	}
 
-	/** Whether a member of that name may be an item of a Dictionary. */
-	mayBeKey(name: string): boolean {
+	/** Whether a member of that name of the value `of` may be an item of a Dictionary. */
+	mayBeKey(name: string, from?: B.Node): boolean {
+		const of = from && plain(from);
 		if (this.isKey(name)) return true;
 		// What a caught value is asked for.
-		if (/^(?:message|name|stack|cause)$/.test(name)) return false;
+		if (/^(?:message|name|stack|cause)$/.test(name)) {
+			const isCaught = of?.type === 'Identifier' && this.caught.has(of.name);
+			return name === 'name' && this.stores && !isCaught;
+		}
 		for (const { members } of this.classes.values()) if (members.has(lower(name))) return false;
 		return true;
 	}

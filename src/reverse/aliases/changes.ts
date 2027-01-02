@@ -5,10 +5,10 @@ import { patternNames, type Binding } from '../desugar/steps/bindings';
 import { ROOT, plain, type Change } from './events';
 import { family, keyOf, NOTHING, overlaps, type Holder, type Value } from './heap';
 import { CHANGING, isReplaced } from './model';
-import { PlaceReader } from './places';
+import { CopyReader } from './copies';
 
 /** Tells the holders of an array of its changes. */
-export abstract class ChangeTracker extends PlaceReader {
+export abstract class ChangeTracker extends CopyReader {
 	/** A change of the array `target` is, or (with `value`) a store into the member it is. */
 	protected change(target: B.Node, value: Value | null, how: string, node: B.Node): void {
 		this.s.told.clear();
