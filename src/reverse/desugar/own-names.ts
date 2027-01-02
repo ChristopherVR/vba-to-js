@@ -3,6 +3,7 @@
 import type * as B from '@babel/types';
 import type { ClassPlace, Project } from './files';
 import { find, id, isFunction, keyName, rewrite } from './rewrite';
+import { patternNames } from './steps/bindings';
 
 const lower = (s: string): string => s.toLowerCase();
 
@@ -39,12 +40,11 @@ function renameIn(project: Project, m: B.ClassMethod, hidden: ReadonlySet<string
 	);
 	const declare = (p: B.Node | null | undefined): void => {
 		if (!p || p.type === 'TSParameterProperty') return;
-		const target =
-			p.type === 'AssignmentPattern' ? p.left : p.type === 'RestElement' ? p.argument : p;
-		if (!isIdentifier(target)) return;
-		const key = lower(target.name);
-		if (hidden.has(key) && used.has(key) && !names.has(target.name))
-			names.set(target.name, project.names.fresh(`${target.name}Value`));
+		for (const { name } of patternNames(p)) {
+			const key = lower(name);
+			if (hidden.has(key) && used.has(key) && !names.has(name))
+				names.set(name, project.names.fresh(`${name}Value`));
+		}
 	};
 	rewrite({ type: 'File', m } as unknown as B.Node, (n) => {
 		if (isFunction(n)) n.params.forEach(declare);

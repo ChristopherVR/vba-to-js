@@ -143,6 +143,8 @@ export class ProgramInfo implements TypeNames {
 	readonly errorKinds: NonNullable<Desugared['errorKinds']>;
 	/** What the program adds to plain errors: another error may not have it. */
 	readonly errorDetails: ReadonlySet<string>;
+	/** The files of plain JavaScript. */
+	readonly untyped: ReadonlySet<B.Program>;
 	readonly syntaxError: string | null;
 	readonly regexps: RegexpForms;
 	/** Whether objects may have whole numbers as keys, which TypeScript lists first. */
@@ -160,6 +162,7 @@ export class ProgramInfo implements TypeNames {
 		this.errorClass = found.errorClass ?? null;
 		this.errorKinds = found.errorKinds ?? {};
 		this.errorDetails = found.errorDetails ?? new Set();
+		this.untyped = found.untyped ?? new Set();
 		this.syntaxError = found.syntaxError ?? null;
 		this.regexps = found.regexps ?? {};
 		this.list = found.list ?? null;

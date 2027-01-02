@@ -54,7 +54,11 @@ const mayBeUndefined = (t: B.Node | null | undefined): boolean =>
 	t?.type === 'TSUndefinedKeyword' ||
 	(t?.type === 'TSUnionType' && t.types.some(mayBeUndefined));
 
-export function parametersOf(fn: Pick<FunctionLike, 'params' | 'body'>): Parameters {
+/** `fewest`: how many arguments every call gives, where no type says which may be left out. */
+export function parametersOf(
+	fn: Pick<FunctionLike, 'params' | 'body'>,
+	fewest = Infinity,
+): Parameters {
 	const changed = fn.params.flatMap((p, i) => {
 		const own = p.type === 'TSParameterProperty' ? p.parameter : p;
 		if (own.type !== 'Identifier') return [];
@@ -68,8 +72,9 @@ export function parametersOf(fn: Pick<FunctionLike, 'params' | 'body'>): Paramet
 	const maybe = fn.params.flatMap((p, i) =>
 		p.type === 'Identifier' &&
 		!p.optional &&
-		p.typeAnnotation?.type === 'TSTypeAnnotation' &&
-		mayBeUndefined(p.typeAnnotation.typeAnnotation)
+		(p.typeAnnotation?.type === 'TSTypeAnnotation'
+			? mayBeUndefined(p.typeAnnotation.typeAnnotation)
+			: i >= fewest)
 			? [i]
 			: [],
 	);

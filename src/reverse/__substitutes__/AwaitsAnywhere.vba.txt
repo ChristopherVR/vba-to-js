@@ -1165,10 +1165,10 @@ Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant
         Case 6
             TsSupport.LetAny result, AwaitsAnywhere.TsLambdamainLambda2(a1)
         Case 7
-            If IsMissing(a1) Then a1 = Empty
+            If IsMissing(a1) And Not IsArray(a1) Then a1 = Empty
             TsSupport.LetAny result, AwaitsAnywhere.TsLambdadriveStepsLambda(Env, a1)
         Case 8
-            If IsMissing(a1) Then a1 = Empty
+            If IsMissing(a1) And Not IsArray(a1) Then a1 = Empty
             TsSupport.LetAny result, AwaitsAnywhere.TsLambdadriveStepsLambda2(Env, a1)
     End Select
     If IsObject(result) Then Set Apply = result Else Apply = result

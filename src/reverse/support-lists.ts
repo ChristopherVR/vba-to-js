@@ -114,7 +114,9 @@ export function withLists(name: string, p: SupportProcedure, list: ListClass): S
 	const lines = p.lines.map((l) =>
 		takes && /^(?:Public|Private) Function /.test(l)
 			? l.replace(`ByRef ${takes} `, `ByVal ${takes} `)
-			: l,
+			: name === 'Concat'
+				? l.replace('If IsArray(parts(i)) Or', `$& TypeName(parts(i)) = "${list.cls}" Or`)
+				: l,
 	);
 	const { cls, field, shown } = list;
 	const said = name === 'ShowValue' && shown !== null;

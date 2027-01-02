@@ -104,6 +104,8 @@ const isLeftOut = (p: B.Node): boolean => {
 	return own.type === 'AssignmentPattern' || (own.type === 'Identifier' && own.optional === true);
 };
 
+const lower = (s: string): string => s.toLowerCase();
+
 export class ParameterWriter {
 	/** Statements the body starts with (defaults of missing arguments, unpacked parameters). */
 	readonly setup: ((st: StatementWriter) => void)[] = [];
@@ -212,9 +214,15 @@ export class ParameterWriter {
 			return 'arg';
 		}
 		let t = annotated(node, this.ctx);
-		const name = property
-			? this.proc.names.fresh(`${vbaIdentifier(node.name)}Value`)
-			: vbaIdentifier(this.proc.shadowNames.get(node.name) ?? node.name);
+		const plainName = vbaIdentifier(this.proc.shadowNames.get(node.name) ?? node.name);
+		// (`total(total)`: a function of VBA has its own name as a variable.)
+		// (`[on]` and `[next]` get a name that VBA allows once all is written: see legal-names.ts.)
+		const isWord = /^[A-Za-z]\w*$/.test(plainName);
+		const given = isWord ? `${plainName}Value` : `${node.name.replace(/\W/g, '') || 'v'}Given`;
+		const isTaken =
+			this.ctx.handwritten &&
+			[this.proc.name, vbaIdentifier(this.proc.name)].some((n) => lower(n) === lower(plainName));
+		const name = property || isTaken ? this.proc.names.fresh(given) : plainName;
 		if (node.optional) {
 			optional = true;
 			// `x?: T` is undefined when left out: a Variant that is Empty then, as IsNullish expects.

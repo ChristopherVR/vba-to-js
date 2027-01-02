@@ -205,10 +205,10 @@ Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant
     Dim result As Variant
     Select Case Id
         Case 1
-            If IsMissing(a1) Then a1 = Empty
+            If IsMissing(a1) And Not IsArray(a1) Then a1 = Empty
             TsSupport.LetAny result, AbsentShapes.area(TsSupport.ObjectOf(a1))
         Case 2
-            If IsMissing(a1) Then a1 = Empty
+            If IsMissing(a1) And Not IsArray(a1) Then a1 = Empty
             TsSupport.LetAny result, AbsentShapes.isShape(TsSupport.ObjectOf(a1))
     End Select
     If IsObject(result) Then Set Apply = result Else Apply = result

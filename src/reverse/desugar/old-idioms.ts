@@ -9,6 +9,31 @@ import { expression } from './steps/code';
 const named = (n: B.Node | null | undefined, name: string): boolean =>
 	n?.type === 'Identifier' && n.name === name;
 
+/** Methods of arrays and texts that older engines lack, which programs ask for first. */
+const NEWER =
+	/^(?:at|findLast|findLastIndex|flat|flatMap|includes|replaceAll|padStart|padEnd|trimStart|trimEnd|startsWith|endsWith|repeat|matchAll)$/;
+
+/** `xs.at?.(-1)`, where the program has no member of that name itself: VBA always has the method. */
+function newerMethods(project: Project): void {
+	const own = new Set<string | null>();
+	for (const { program } of project.files)
+		for (const n of find(program, (n): n is B.ObjectProperty =>
+			/^(?:Object|Class)(?:Property|Method)$/.test(n.type),
+		))
+			own.add(keyName(n));
+	for (const { program } of project.files)
+		rewrite(program, (n) => {
+			if (n.type !== 'OptionalCallExpression' || !n.optional) return undefined;
+			const { callee } = n;
+			if (callee.type !== 'MemberExpression' || callee.computed) return undefined;
+			if (callee.property.type !== 'Identifier' || !NEWER.test(callee.property.name))
+				return undefined;
+			if (own.has(callee.property.name)) return undefined;
+			const { arguments: args, loc } = n;
+			return { type: 'CallExpression', callee, arguments: args, loc } as B.CallExpression;
+		});
+}
+
 const usesThis = (f: B.FunctionExpression): boolean =>
 	find(
 		f.body,
@@ -17,6 +42,7 @@ const usesThis = (f: B.FunctionExpression): boolean =>
 	).length > 0;
 
 export function oldIdioms(project: Project): void {
+	newerMethods(project);
 	for (const { program } of project.files)
 		rewrite(program, (n) => {
 			if (n.type === 'ObjectProperty' && n.value.type === 'FunctionExpression') {

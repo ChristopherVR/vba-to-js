@@ -27,7 +27,7 @@
 ' warning substitute 37:10 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 37:10 find is a loop over the array, with the callback written in place
 ' warning substitute 1:1 Visual Basic refuses any as the name of something a project declares: it is anyValue
-' warning substitute 1:1 Visual Basic refuses next as the name of something a project declares: it is nextValue2
+' warning substitute 1:1 Visual Basic refuses next as the name of something a project declares: it is nextValue
 ' ==== FoundInstances.bas
 Attribute VB_Name = "FoundInstances"
 Public Sub main()
@@ -44,7 +44,7 @@ Public Sub main()
     Dim part As P
     Set part = r.by(2)
     If Not TsSupport.IsNullish(part) Then
-        TsSupport.LetAny value, TsSupport.OrUndefined(part.nextValue2)
+        TsSupport.LetAny value, TsSupport.OrUndefined(part.nextValue)
     End If
     value2 = Empty
     Dim part2 As P
@@ -77,7 +77,7 @@ Tried:
     Set q = r.by(2)
     Do While TsSupport.IsTruthy(q)
         Debug.Print CStr(q.n)
-        Set q = q.nextValue2
+        Set q = q.nextValue
     Loop
     Dim items As Variant
     items = Array(p)
@@ -162,11 +162,11 @@ Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
 ' Objects of classes that may be missing: find, at, pop, optional chains of fields of the class.
 Public n As Double
-Public nextValue2 As P
-Public Sub Init(ByVal nValue As Double, Optional ByVal nextValue As Variant)
-    If IsMissing(nextValue) Then nextValue = Empty
+Public nextValue As P
+Public Sub Init(ByVal nValue As Double, Optional ByVal nextGiven As Variant)
+    If IsMissing(nextGiven) Then nextGiven = Empty
     n = nValue
-    Set nextValue2 = TsSupport.ObjectOf(nextValue)
+    Set nextValue = TsSupport.ObjectOf(nextGiven)
 End Sub
 Public Sub up()
 End Sub
@@ -615,7 +615,7 @@ Private Function ShowFields(ByVal value As Object, ByRef label As String) As Obj
     label = TypeName(value)
     Select Case label
         Case "P"
-            Set ShowFields = NewObject("n", value.n, "next", OrUndefined(value.nextValue2))
+            Set ShowFields = NewObject("n", value.n, "next", OrUndefined(value.nextValue))
         Case "Reg"
             Set ShowFields = value.ShownFields()
     End Select

@@ -267,6 +267,9 @@ export class ProcedureContext {
 		return this.kind === 'Function' || this.kind === 'Property Get';
 	}
 
+	/** The fields of the instance that are written by their name alone here: no local may have it. */
+	readonly ownFields = new Set<string>();
+
 	/** A new loop (or `Select Case`) frame. */
 	loop(kind: LoopKind, label: string | null): LoopFrame {
 		return new LoopFrame(kind, label, this.names);
@@ -334,7 +337,9 @@ export class ProcedureContext {
 		const base = vbaIdentifier(tsName);
 		const prior = this.dims.get(lower(base));
 		// A local cannot take the procedure's own name (`let total` in `Total`): VBA has one.
-		if (prior === undefined && lower(base) === lower(this.name)) {
+		// (Nor that of a field that was read before: `Dim` counts for the whole procedure.)
+		const isField = this.ownFields.has(lower(base));
+		if (prior === undefined && (isField || lower(base) === lower(this.name))) {
 			const fresh = this.names.fresh(/^[A-Za-z]\w*$/.test(base) ? `${base}Value` : 'v');
 			this.dims.set(lower(fresh), asType);
 			return { name: fresh, dim: true };

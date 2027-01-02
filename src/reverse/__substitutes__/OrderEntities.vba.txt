@@ -67,15 +67,15 @@
 ' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init4, and new TsTypeError(...) is a support function that makes the object and calls it
 ' warning substitute 1:1 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init5, and new TsRangeError(...) is a support function that makes the object and calls it
-' warning substitute 1:1 Visual Basic refuses currency as the name of something a project declares: it is currencyValue2
+' warning substitute 1:1 Visual Basic refuses currency as the name of something a project declares: it is currencyValue
 ' ==== OrderEntities.bas
 Attribute VB_Name = "OrderEntities"
 Public initialised As Boolean
 Public Entity_next As Double
 Public Money_zero As Money
-Public Function Money_of(ByVal amount As Double, Optional ByVal currencyValue2 As Variant = "EUR") As Money
+Public Function Money_of(ByVal amount As Double, Optional ByVal currencyValue As Variant = "EUR") As Money
     If Not initialised Then Initialise
-    Set Money_of = TsSupport.NewMoney(TsSupport.JsRound(amount * 100), currencyValue2)
+    Set Money_of = TsSupport.NewMoney(TsSupport.JsRound(amount * 100), currencyValue)
 End Function
 Public Sub main()
     If Not initialised Then Initialise
@@ -205,30 +205,30 @@ Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
 Public cents As Double
-Public currencyValue2 As String
-Public Sub Init(ByVal centsValue As Double, ByVal currencyValue As String)
+Public currencyValue As String
+Public Sub Init(ByVal centsValue As Double, ByVal currencyGiven As String)
     If Not OrderEntities.initialised Then OrderEntities.Initialise
     cents = centsValue
-    currencyValue2 = currencyValue
+    currencyValue = currencyGiven
 End Sub
 Public Function plus(ByVal o As Money) As Money
     If Not OrderEntities.initialised Then OrderEntities.Initialise
-    If o.currencyValue2 <> currencyValue2 And Not o Is OrderEntities.Money_zero Then
-        TsSupport.ThrowValue TsSupport.NewTsTypeError("Cannot add " & o.currencyValue2 & " to " & currencyValue2)
+    If o.currencyValue <> currencyValue And Not o Is OrderEntities.Money_zero Then
+        TsSupport.ThrowValue TsSupport.NewTsTypeError("Cannot add " & o.currencyValue & " to " & currencyValue)
     End If
-    Set plus = TsSupport.NewMoney(cents + o.cents, currencyValue2)
+    Set plus = TsSupport.NewMoney(cents + o.cents, currencyValue)
 End Function
 Public Function times(ByVal n As Double) As Money
     If Not OrderEntities.initialised Then OrderEntities.Initialise
-    Set times = TsSupport.NewMoney(TsSupport.JsRound(cents * n), currencyValue2)
+    Set times = TsSupport.NewMoney(TsSupport.JsRound(cents * n), currencyValue)
 End Function
 Public Function toString() As Variant
     If Not OrderEntities.initialised Then OrderEntities.Initialise
-    toString = Format$(cents / 100, "0.00") & " " & currencyValue2
+    toString = Format$(cents / 100, "0.00") & " " & currencyValue
 End Function
 Public Function toJSON() As Variant
     If Not OrderEntities.initialised Then OrderEntities.Initialise
-    Set toJSON = TsSupport.NewObject("amount", cents / 100, "currency", currencyValue2)
+    Set toJSON = TsSupport.NewObject("amount", cents / 100, "currency", currencyValue)
 End Function
 ' ==== Customer.cls
 VERSION 1.0 CLASS
@@ -770,7 +770,7 @@ Private Function ShowFields(ByVal value As Object, ByRef label As String) As Obj
         Case "Entity"
             Set ShowFields = NewObject("id", value.id)
         Case "Money"
-            Set ShowFields = NewObject("cents", value.cents, "currency", value.currencyValue2)
+            Set ShowFields = NewObject("cents", value.cents, "currency", value.currencyValue)
         Case "Customer"
             Set ShowFields = NewObject("name", value.name, "id", value.id)
         Case "Order"

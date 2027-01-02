@@ -7,6 +7,7 @@ import type { HandFile, Project } from './files';
 import type { ClassOrigin } from './class-origin';
 import { classOf } from './parts';
 import { find, id, isNode, rewrite } from './rewrite';
+import { supportName } from './support-call';
 
 const ERRORS: ReadonlySet<string> = new Set([
 	...['Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'EvalError', 'URIError'],
@@ -83,6 +84,9 @@ export interface ErrorKinds {
 	/** What `Promise.any` is rejected with. */
 	readonly all?: string;
 }
+
+const isSettled = ({ arguments: [, how] }: B.CallExpression): boolean =>
+	how?.type === 'StringLiteral' && how.value === 'allSettled';
 
 export class ErrorObjects {
 	/** The library's errors to the classes that stand for them. */
@@ -162,10 +166,13 @@ export class ErrorObjects {
 	/** Whether a file uses errors in a way that VBA's Err has no place for. */
 	private asks({ program }: HandFile, known: ReadonlySet<string>): boolean {
 		const named = reads(this.project, 'name');
+		// (`result.reason.message` is asked of what was thrown, whoever threw it.)
+		const settles = reads(this.project, 'reason');
 		let found = false;
 		rewrite({ type: 'File', program } as unknown as B.Node, (n, parent) => {
 			if (n.type === 'ClassDeclaration' && isNamed(n.superClass) && known.has(n.superClass.name))
 				found = true;
+			found ||= settles && supportName(n) === 'PromiseJoin' && isSettled(n as B.CallExpression);
 			if (n.type === 'BinaryExpression' && n.operator === 'instanceof')
 				found ||= isNamed(n.right) && known.has(n.right.name);
 			if ((n.type === 'NewExpression' || n.type === 'CallExpression') && isNamed(n.callee)) {

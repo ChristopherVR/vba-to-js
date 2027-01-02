@@ -627,18 +627,18 @@ Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant
         Case 3
             TsSupport.LetAny result, UnknownValues.TsLambdacase4f(a1)
         Case 4
-            If IsMissing(a1) Then a1 = Empty
+            If IsMissing(a1) And Not IsArray(a1) Then a1 = Empty
             TsSupport.LetAny result, UnknownValues.TsLambdacase5f(a1)
         Case 5
             TsSupport.LetAny result, UnknownValues.TsLambdacase7Lambda(a1)
         Case 6
-            If IsMissing(a1) Then a1 = Empty
+            If IsMissing(a1) And Not IsArray(a1) Then a1 = Empty
             TsSupport.LetAny result, UnknownValues.TsLambdacase10f(a1)
         Case 7
-            If IsMissing(a1) Then a1 = Empty
+            If IsMissing(a1) And Not IsArray(a1) Then a1 = Empty
             TsSupport.LetAny result, UnknownValues.TsLambdacase11f(a1)
         Case 8
-            If IsMissing(a1) Then a1 = Empty
+            If IsMissing(a1) And Not IsArray(a1) Then a1 = Empty
             TsSupport.LetAny result, UnknownValues.TsLambdacase12f(a1)
         Case 9
             TsSupport.LetAny result, UnknownValues.TsLambdacase21fib(Env, a1)

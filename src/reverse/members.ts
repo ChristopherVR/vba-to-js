@@ -136,7 +136,9 @@ export class MemberWriter {
 		const isPlain = [...modules.values()].some(
 			(m) => lower(m.name) === lower(module) && !m.functions.has(lower(prop)),
 		);
-		return atom(this.ctx.handwritten && isOne && isPlain ? `${module}.${own}` : `${module}.${member}`);
+		return atom(
+			this.ctx.handwritten && isOne && isPlain ? `${module}.${own}` : `${module}.${member}`,
+		);
 	}
 
 	/** Whether the class has a member of a name: `Pop` is its method `pop` there, not `Op.Pop`. */
@@ -170,11 +172,17 @@ export class MemberWriter {
 		const local = this.proc.locals.get(lower(prop));
 		if (local?.isStatic) return atom(local.vbaName);
 		// A local of the same VBA name hides the field (a renamed one does not).
-		const shadowed = local !== undefined && lower(local.vbaName) === lower(vbaIdentifier(prop));
+		const name = vbaIdentifier(prop);
+		// (So does one of another block: VBA has one scope for the procedure.)
+		const shadowed =
+			(local !== undefined && lower(local.vbaName) === lower(name)) ||
+			(this.ctx.handwritten && this.proc.isLocal(name));
 		// A name a form does not declare is its host object's.
 		const undeclared =
 			this.ctx.isForm && !this.ctx.info.cls?.members.has(lower(prop)) && !this.ctx.handwritten;
-		return atom(shadowed || undeclared ? `Me.${vbaMember(prop)}` : vbaIdentifier(prop));
+		if (shadowed || undeclared) return atom(`Me.${vbaMember(prop)}`);
+		if (this.ctx.handwritten) this.proc.ownFields.add(lower(name));
+		return atom(name);
 	}
 
 	/** `host['A1']`, `sheet['Rate']`: a name for the application to evaluate, `[A1]` in VBA. */
@@ -212,7 +220,8 @@ export class MemberWriter {
 		if ((e as Made).read && this.ctx.handwritten) {
 			const [object, key] = [e.object as B.Expression, e.property as B.Expression];
 			const t = this.x.kindOf(object);
-			if (t?.plain && !t.list) return this.x.sub.library.strings.index(this.x.write(object), key, e);
+			if (t?.plain && !t.list)
+				return this.x.sub.library.strings.index(this.x.write(object), key, e);
 			if (this.x.types.isUnknown(object))
 				return atom(
 					`${this.ctx.generated.support.call('ItemOf')}(${this.x.text(object)}, ${this.x.text(key)})`,

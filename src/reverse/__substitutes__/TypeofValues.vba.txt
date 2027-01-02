@@ -123,7 +123,7 @@ Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant
         Case 1
             TsSupport.LetAny result, TypeofValues.TsLambdamainLambda()
         Case 2
-            If IsMissing(a1) Then a1 = Empty
+            If IsMissing(a1) And Not IsArray(a1) Then a1 = Empty
             TsSupport.LetAny result, TypeofValues.kinds(a1)
         Case 3
             TsSupport.LetAny result, TypeofValues.TsLambdamainf()

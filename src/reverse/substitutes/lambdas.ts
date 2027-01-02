@@ -153,7 +153,9 @@ export class LambdaWriter {
 	}
 
 	private parametersOf(fn: FunctionLike): Parameters {
-		const found = parametersOf(fn);
+		const { program, info } = this.x.ctx;
+		const isPlain = !!info.source.program && program.untyped.has(info.source.program);
+		const found = parametersOf(fn, isPlain ? program.functions.given.fewest : Infinity);
 		const objects = found.maybe.filter((i) => isObject(this.x, fn.params[i]));
 		return objects.length ? { ...found, objects } : found;
 	}

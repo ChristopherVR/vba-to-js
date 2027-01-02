@@ -129,7 +129,7 @@ Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant
     Dim result As Variant
     Select Case Id
         Case 1
-            If IsMissing(a1) Then a1 = Empty
+            If IsMissing(a1) And Not IsArray(a1) Then a1 = Empty
             TsSupport.LetAny result, UnknownItems.TsLambdamainf(a1)
         Case 2
             TsSupport.LetAny result, UnknownItems.TsLambdamaincap(a1)

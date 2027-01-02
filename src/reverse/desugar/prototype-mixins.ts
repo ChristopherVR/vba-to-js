@@ -1,6 +1,7 @@
 // `Object.assign(Box.prototype, sized)`, where `sized` is an object literal of the file, gives the
 // class copies of the methods: the literal stands in the call, where constructor-functions.ts and
-// `classMixins` read it. `for (var k in sized) Box.prototype[k] = sized[k]` says the same.
+// `classMixins` read it. `for (var k in sized) Box.prototype[k] = sized[k]` says the same, and so does
+// `Object.assign(Box.prototype, Events.prototype)` for what the file gave that prototype by then.
 import type * as B from '@babel/types';
 import { plain } from '../array-changes';
 import { declared, type HandFile } from './files';
@@ -48,7 +49,9 @@ function copied(s: B.Statement): B.Statement {
 	const [to, from] = [e.left, plain(e.right)];
 	if (to.type !== 'MemberExpression' || from.type !== 'MemberExpression') return s;
 	const isEach = [to, from].every((m) => m.computed && nameOf(m.property) === key);
-	if (!isEach || !ofPrototype(to.object) || nameOf(from.object) !== nameOf(s.right)) return s;
+	const isSame =
+		nameOf(from.object) === nameOf(s.right) && ofPrototype(from.object) === ofPrototype(s.right);
+	if (!isEach || !ofPrototype(to.object) || !isSame) return s;
 	const made = call(member(id('Object'), 'assign'), [to.object, s.right]);
 	return { type: 'ExpressionStatement', expression: made, loc: s.loc } as B.ExpressionStatement;
 }
@@ -74,9 +77,74 @@ export function memberOf(
 	return { ...{ type: 'ClassProperty', value }, ...shared } as never;
 }
 
+/** `function mixin(C) { for (var k in E.prototype) C.prototype[k] = E.prototype[k]; return C; }`. */
+function mixerOf(f: B.Node): { name: string; copy: B.Statement; param: string } | null {
+	if (f.type !== 'FunctionDeclaration' || !f.id || f.params.length !== 1) return null;
+	const param = nameOf(f.params[0]);
+	const [first, last, more] = f.body.body;
+	if (!param || !first || more) return null;
+	if (last && !(last.type === 'ReturnStatement' && nameOf(last.argument) === param)) return null;
+	const copy = copied(first);
+	return ofPrototype(assigned(copy)?.arguments[0]) === param
+		? { name: f.id.name, copy, param }
+		: null;
+}
+
+/** The statements with each call of such a function, `mixin(Box);`, as what it does. */
+function mixed(program: B.Program): B.Statement[] {
+	const mixers = new Map(
+		program.body.flatMap((s) => {
+			const m = mixerOf(s);
+			return m ? [[m.name, m] as const] : [];
+		}),
+	);
+	if (!mixers.size) return program.body;
+	const done = new Set<string>();
+	const body = program.body.map((s) => {
+		const e = s.type === 'ExpressionStatement' ? plain(s.expression) : null;
+		const mixer = e?.type === 'CallExpression' ? mixers.get(nameOf(e.callee)) : undefined;
+		const to = e?.type === 'CallExpression' ? nameOf(e.arguments[0]) : '';
+		if (!mixer || !to) return s;
+		done.add(mixer.name);
+		const made = copyOf(mixer.copy);
+		rewrite(made, (n) => (nameOf(n) === mixer.param ? id(to) : undefined));
+		return Object.assign(made, { loc: s.loc ?? null });
+	});
+	const names = find({ ...program, body }, (n): n is B.Identifier => n.type === 'Identifier');
+	const isIdle = (name: string): boolean =>
+		done.has(name) && names.filter((n) => n.name === name).length === 1;
+	return body.filter((s) => !isIdle(mixerOf(s)?.name ?? ''));
+}
+
+/** What the file has given the prototype of a function before a statement, as a literal. */
+function givenBefore(
+	program: B.Program,
+	at: B.Statement | undefined,
+	of: string,
+): B.ObjectExpression | undefined {
+	const properties: B.ObjectExpression['properties'] = [];
+	for (const s of program.body) {
+		if (s === at) break;
+		const e = s.type === 'ExpressionStatement' ? plain(s.expression) : null;
+		if (e?.type !== 'AssignmentExpression' || e.operator !== '=') continue;
+		const { left, right } = e;
+		if (ofPrototype(left) === of) {
+			if (!isLiteral(right)) return undefined;
+			const own = right.properties.filter((p) => keyName(p) !== 'constructor');
+			properties.splice(0, properties.length, ...own);
+		}
+		if (left.type !== 'MemberExpression' || ofPrototype(left.object) !== of) continue;
+		const name = keyName({ key: left.property, computed: left.computed } as unknown as B.Node);
+		if (name === null) return undefined;
+		if (name === 'constructor') continue;
+		properties.push({ type: 'ObjectProperty', key: id(name), value: right } as B.ObjectProperty);
+	}
+	return properties.length ? ({ type: 'ObjectExpression', properties } as never) : undefined;
+}
+
 /** Writes the literals that prototypes get in the place of their names. */
 export function prototypeMixins({ program }: HandFile): void {
-	program.body = program.body.map(copied);
+	program.body = mixed(program).map(copied);
 	const calls = program.body.flatMap((s) => assigned(s) ?? []);
 	if (!calls.length) return;
 	const literals = new Map<string, B.ObjectExpression>();
@@ -88,7 +156,14 @@ export function prototypeMixins({ program }: HandFile): void {
 	const used = new Set<string>();
 	for (const e of calls) {
 		const [to, ...from] = e.arguments;
-		const all = from.map((a) => (isLiteral(a) ? a : literals.get(nameOf(a))));
+		const at = program.body.find((s) => assigned(s) === e);
+		const all = from.map((a) =>
+			isLiteral(a)
+				? a
+				: ofPrototype(a)
+					? givenBefore(program, at, ofPrototype(a))
+					: literals.get(nameOf(a)),
+		);
 		// (A list or an object in it would be the same one for every class.)
 		const isPlain = all.every((o) =>
 			o?.properties.every(
@@ -105,6 +180,15 @@ export function prototypeMixins({ program }: HandFile): void {
 		for (const o of all)
 			for (const p of (copyOf(o as B.Expression) as B.ObjectExpression).properties)
 				last.set(keyName(p) ?? '', p);
+		// (`Box.prototype.off = ...` further on is the one that the class has.)
+		for (const s of program.body.slice(program.body.indexOf(at as B.Statement) + 1)) {
+			const later = s.type === 'ExpressionStatement' ? plain(s.expression) : null;
+			if (later?.type !== 'AssignmentExpression' || later.operator !== '=') continue;
+			const { left } = later;
+			if (left.type !== 'MemberExpression' || ofPrototype(left.object) !== ofPrototype(to))
+				continue;
+			last.delete(keyName({ key: left.property, computed: left.computed } as never) ?? '');
+		}
 		e.arguments = [to, { type: 'ObjectExpression', properties: [...last.values()] }] as never;
 	}
 	// A literal that only gave its methods away is gone.

@@ -2,6 +2,7 @@
 // `#private` members, generators, local classes and tagged templates, rewritten in the syntax tree
 // before anything reads it. The writers then meet only what they have a VBA form for, and what a
 // pass leaves alone is refused where it is written.
+import type * as B from '@babel/types';
 import { accessorObjects } from './accessor-objects';
 import { accessorTypes } from './accessor-types';
 import { arrayParameters } from './array-parameters';
@@ -78,6 +79,7 @@ import { proxies } from './proxies';
 import { matchForms, regexpForms, type RegexpForms } from './regexps';
 import { restConstructors } from './rest-constructors';
 import { restMethods } from './rest-methods';
+import { spreadAssigns } from './spread-assigns';
 import { storedDefaults } from './stored-defaults';
 import { startCode } from './start-code';
 import { Statics } from './statics';
@@ -117,6 +119,8 @@ export interface Desugared {
 	readonly changesLater?: boolean;
 	/** What the program adds to plain errors, which others then lack. */
 	readonly errorDetails?: ReadonlySet<string>;
+	/** The files of plain JavaScript. */
+	readonly untyped?: ReadonlySet<B.Program>;
 }
 
 export function desugar(
@@ -130,6 +134,7 @@ export function desugar(
 	const project = new Project(files, names);
 	oldIdioms(project);
 	storedDefaults(project);
+	spreadAssigns(project);
 	varScopes(project);
 	argumentsObjects(project);
 	moduleFunctions(project);
@@ -255,5 +260,6 @@ export function desugar(
 		list,
 		changesLater,
 		errorDetails: details,
+		untyped: new Set(files.filter((f) => f.untyped).map((f) => f.program)),
 	};
 }

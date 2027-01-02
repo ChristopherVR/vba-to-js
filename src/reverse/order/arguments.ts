@@ -12,6 +12,43 @@ const hasUndefined = (t: B.Node | null | undefined): boolean =>
 const annotation = (n: { typeAnnotation?: B.Node | null }): B.Node | null | undefined =>
 	n.typeAnnotation?.type === 'TSTypeAnnotation' ? n.typeAnnotation.typeAnnotation : null;
 
+/** The name of a function that something holds, or of the place that holds it. */
+const nameOf = (n: B.Node | null | undefined): string | null =>
+	n?.type === 'Identifier' ? n.name : n?.type === 'StringLiteral' ? n.value : null;
+
+const isFunction = (n: B.Node | null | undefined): boolean =>
+	/^(?:ArrowFunction|Function)Expression$/.test(n?.type ?? '');
+
+/** The fewest arguments of a call, in plain JavaScript, of what may be a function in a variable. */
+function fewestGiven(files: readonly B.Node[]): number {
+	// Functions that are called by their own name take what is left out by themselves.
+	const own = new Set<string>();
+	const held = new Set<string>();
+	visitAll(files, (n) => {
+		if (n.type === 'FunctionDeclaration' && n.id) own.add(n.id.name);
+		if (n.type === 'VariableDeclarator') {
+			const name = nameOf(n.id);
+			if (name) (isFunction(n.init) ? own : held).add(name);
+		}
+		if (n.type === 'ObjectProperty' && !n.computed) held.add(nameOf(n.key) ?? '');
+		if (n.type === 'AssignmentExpression')
+			held.add(nameOf(n.left.type === 'MemberExpression' ? n.left.property : n.left) ?? '');
+		if (/Function|Method/.test(n.type))
+			for (const p of (n as B.Function).params ?? []) held.add(nameOf(p) ?? '');
+	});
+	let fewest = Infinity;
+	visitAll(files, (n) => {
+		if (n.type !== 'CallExpression') return;
+		const { callee } = n;
+		const name = nameOf(callee.type === 'MemberExpression' ? callee.property : callee);
+		const isOwn = callee.type === 'Identifier' && own.has(callee.name) && !held.has(callee.name);
+		const isOther = name !== null && !held.has(name) && callee.type !== 'Identifier';
+		if (isOwn || isOther || n.arguments.some((a) => a.type === 'SpreadElement')) return;
+		fewest = Math.min(fewest, n.arguments.length);
+	});
+	return fewest;
+}
+
 export class CallArguments {
 	/** The most arguments a call has. */
 	most = 0;
@@ -22,9 +59,13 @@ export class CallArguments {
 
 	/** The first place at which a function type lets a call leave an argument out. */
 	private leftOut = Infinity;
+	/** The fewest arguments that plain JavaScript calls a function value with. */
+	readonly fewest: number;
 
-	constructor(files: Iterable<B.Node>) {
+	/** `untyped`: the files of plain JavaScript, where only the calls say what they leave out. */
+	constructor(files: Iterable<B.Node>, untyped: Iterable<B.Node> = []) {
 		const all = [...files];
+		this.fewest = fewestGiven([...untyped]);
 		visitAll(all, (n) => {
 			if (n.type === 'TSFunctionType') {
 				const at = n.parameters.findIndex((p) => p.type === 'RestElement' || !!p.optional);

@@ -3,7 +3,8 @@
 import type * as B from '@babel/types';
 import { expression } from './steps/code';
 import type { Project } from './files';
-import { find, id, isFunction, rewrite, typed, variable } from './rewrite';
+import { lengthOf } from './function-details';
+import { find, id, isFunction, rewrite, typed, variable, type Made } from './rewrite';
 import { keyword, listOf } from './support-call';
 import { patternNames } from './steps/bindings';
 
@@ -22,6 +23,7 @@ export function argumentsObjects(project: Project): void {
 			if (!uses.length || f.params.some((p) => p.type === 'TSParameterProperty')) continue;
 			if (f.params.some((p) => patternNames(p).some((n) => n.name === 'arguments'))) continue;
 			const given = project.names.fresh('given');
+			(f as Made).takes = lengthOf(f.params);
 			const taken = f.params.flatMap((p, i) => parameter(p, i, given));
 			rewrite(f.body, (n) => {
 				if (n !== f.body && isPlain(n)) return false;

@@ -180,6 +180,9 @@ class MethodValues {
 		// The method of another object: that of `to`, if it is the same one.
 		const other = this.methods.of({ ...f, object: to } as Access);
 		const mine = this.methods.of(f);
+		// (One that never asks for its `this` is the same whatever it is called on.)
+		const isIdle = find(to, (n): n is B.Node => /^(?:Call|New|Assignment)Expression$/.test(n.type));
+		if (!own && mine && !usesThis(mine.m) && !isIdle.length) return f.object as B.Expression;
 		const { receivers } = this.methods;
 		const isOverridden =
 			!!own &&

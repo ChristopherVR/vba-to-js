@@ -584,32 +584,32 @@ Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant
         Case 3
             TsSupport.LetAny result, ClassKinds.TsLambdaClassKindsLambda(a1)
         Case 4
-            If IsMissing(a1) Then a1 = Empty
+            If IsMissing(a1) And Not IsArray(a1) Then a1 = Empty
             TsSupport.LetAny result, ClassKinds.TsLambdaClassKindsLambda2(a1)
         Case 5
             TsSupport.LetAny result, ClassKinds.TsLambdaClassKindsLambda3(a1)
         Case 6
-            If IsMissing(a1) Then a1 = Empty
+            If IsMissing(a1) And Not IsArray(a1) Then a1 = Empty
             TsSupport.LetAny result, ClassKinds.TsLambdaClassKindsLambda4(a1)
         Case 7
             TsSupport.LetAny result, ClassKinds.TsLambdaClassKindsLambda5(a1)
         Case 8
-            If IsMissing(a1) Then a1 = Empty
+            If IsMissing(a1) And Not IsArray(a1) Then a1 = Empty
             TsSupport.LetAny result, ClassKinds.TsLambdaClassKindsLambda6(a1)
         Case 9
             TsSupport.LetAny result, ClassKinds.TsLambdaClassKindsLambda7(a1, a2)
         Case 10
-            If IsMissing(a1) Then a1 = Empty
+            If IsMissing(a1) And Not IsArray(a1) Then a1 = Empty
             TsSupport.LetAny result, ClassKinds.TsLambdaClassKindsLambda8(a1)
         Case 11
             TsSupport.LetAny result, ClassKinds.TsLambdaClassKindsLambda9(a1)
         Case 12
-            If IsMissing(a1) Then a1 = Empty
+            If IsMissing(a1) And Not IsArray(a1) Then a1 = Empty
             TsSupport.LetAny result, ClassKinds.TsLambdaClassKindsLambda10(a1)
         Case 13
             TsSupport.LetAny result, ClassKinds.TsLambdaClassKindsLambda11(a1)
         Case 14
-            If IsMissing(a1) Then a1 = Empty
+            If IsMissing(a1) And Not IsArray(a1) Then a1 = Empty
             TsSupport.LetAny result, ClassKinds.TsLambdaClassKindsLambda12(a1)
     End Select
     If IsObject(result) Then Set Apply = result Else Apply = result

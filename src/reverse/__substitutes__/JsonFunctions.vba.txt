@@ -478,10 +478,10 @@ Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant
         Case 4
             TsSupport.LetAny result, JsonFunctions.TsLambdamainLambda4(a1, a2)
         Case 5
-            If IsMissing(a2) Then a2 = Empty
+            If IsMissing(a2) And Not IsArray(a2) Then a2 = Empty
             TsSupport.LetAny result, JsonFunctions.redact(a1, a2)
         Case 6
-            If IsMissing(a2) Then a2 = Empty
+            If IsMissing(a2) And Not IsArray(a2) Then a2 = Empty
             TsSupport.LetAny result, JsonFunctions.dates(a1, a2)
         Case 7
             TsSupport.LetAny result, JsonFunctions.TsLambdafunctionsLambda(Env, a1, a2)

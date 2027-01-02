@@ -80,7 +80,7 @@
 ' warning substitute 1:1 Visual Basic refuses open as the name of something a project declares: it is openValue
 ' warning substitute 1:1 Visual Basic refuses get as the name of something a project declares: it is getValue
 ' warning substitute 1:1 Visual Basic refuses on as the name of something a project declares: it is onValue
-' warning substitute 1:1 Visual Basic refuses to as the name of something a project declares: it is toValue2
+' warning substitute 1:1 Visual Basic refuses to as the name of something a project declares: it is toValue
 ' ==== StoreSelectors.bas
 Attribute VB_Name = "StoreSelectors"
 Private initialised As Boolean
@@ -358,17 +358,17 @@ Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
 Public from As Variant
-Public toValue2 As Double
+Public toValue As Double
 Public steps As Variant
-Public Sub Init4(Optional ByVal fromValue As Variant, Optional ByVal toValue As Double, Optional ByVal stepsValue As Variant)
+Public Sub Init4(Optional ByVal fromValue As Variant, Optional ByVal toGiven As Double, Optional ByVal stepsValue As Variant)
     If IsMissing(fromValue) Then fromValue = 1
     If IsMissing(stepsValue) And TypeName(stepsValue) = "Error" Then stepsValue = Array(1)
     TsSupport.LetAny from, fromValue
-    toValue2 = toValue
+    toValue = toGiven
     steps = stepsValue
 End Sub
 Public Function span(Optional ByVal by As Double = 2, Optional ByVal more As Double) As Double
-    span = (toValue2 - from) * by + more
+    span = (toValue - from) * by + more
 End Function
 ' ==== SharedList.cls
 VERSION 1.0 CLASS
@@ -922,7 +922,7 @@ Private Function ShowFields(ByVal value As Object, ByRef label As String) As Obj
         Case "Store"
             Set ShowFields = value.ShownFields()
         Case "Range"
-            Set ShowFields = NewObject("from", value.from, "to", value.toValue2, "steps", value.steps)
+            Set ShowFields = NewObject("from", value.from, "to", value.toValue, "steps", value.steps)
         Case "ObjectClass"
             label = "Object"
             Set ShowFields = NewObject("get", vbNullChar & "[Function: get]", "runs", vbNullChar & "[Function: runs]")
@@ -989,7 +989,7 @@ Private Function OwnName(ByVal name As String) As String
         Case "open": OwnName = "openValue"
         Case "get": OwnName = "getValue"
         Case "on": OwnName = "onValue"
-        Case "to": OwnName = "toValue2"
+        Case "to": OwnName = "toValue"
         Case Else: OwnName = name
     End Select
 End Function
@@ -1340,7 +1340,7 @@ Public Function JsonObject(ByVal value As Object) As Variant
         Case "Store"
             out = Array(FieldsOf(value))
         Case "Range"
-            out = Array(NewObject("from", value.from, "to", value.toValue2, "steps", value.steps))
+            out = Array(NewObject("from", value.from, "to", value.toValue, "steps", value.steps))
         Case "SharedList"
             out = Array(NewObject("items", value.items))
         Case "SharedValue"

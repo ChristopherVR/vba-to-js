@@ -83,7 +83,7 @@ export class ProgramFunctions implements Callables {
 			program.files.flatMap((f) => (f.source.program ? [f.source.program] : [])),
 		);
 		for (const file of files) this.collect(file);
-		this.given = new CallArguments(files);
+		this.given = new CallArguments(files, program.untyped);
 		for (const name of this.passed)
 			for (const f of [...this.named(name), ...this.method(name)])
 				if (!this.held.includes(f)) this.held.push(f);

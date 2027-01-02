@@ -7,6 +7,7 @@ import { plain } from '../array-changes';
 import { isMember, memberName, nameOf, ofPrototype } from './constructor-bodies';
 import { declared, type HandFile } from './files';
 import { call, copyOf, find, id, isFunction, keyName, member, rewrite } from './rewrite';
+import { arrayOf, settled } from './settled-values';
 import { patternNames } from './steps/bindings';
 
 /** What each name of a turn stands for. */
@@ -92,7 +93,7 @@ function turnOf(
 	const isGiven =
 		target?.type === 'ArrayPattern'
 			? target.elements.every((p, k) => give(p, item[k]))
-			: item.length === 1 && give(target, item[0]);
+			: give(target, item.length === 1 ? item[0] : arrayOf(item));
 	const index = { type: 'NumericLiteral', value: i } as B.NumericLiteral;
 	return isGiven && (!count || give(count, index)) ? out : null;
 }
@@ -126,16 +127,16 @@ function loopOf(s: B.Statement): Loop | null {
 }
 
 /** `Router.prototype[m] = ...` and `Log[level] = ...` of a class of the file. */
-function isGift(s: B.Statement, classes: ReadonlySet<string>, names: readonly string[]): boolean {
+function isGift(s: B.Statement, classes: ReadonlySet<string>): boolean {
 	const e = s.type === 'ExpressionStatement' ? plain(s.expression) : null;
 	if (e?.type !== 'AssignmentExpression' || e.operator !== '=') return false;
 	if (!isMember(e.left) || !e.left.computed) return false;
 	const of = ofPrototype(e.left.object) ?? nameOf(e.left.object);
-	return !!of && classes.has(of) && names.includes(nameOf(e.left.property) ?? '');
+	return !!of && classes.has(of);
 }
 
-/** A statement of the loop, for one turn of it. */
-function turned(s: B.Statement, turn: Turn): B.Statement {
+/** A statement with the names of a turn as what they stand for. */
+function given<T extends B.Node>(s: T, turn: Turn): T {
 	const made = copyOf(s);
 	rewrite(made, (n, parent, key) => {
 		if (n.type === 'ObjectProperty' && n.shorthand && turn.has(nameOf(n.value) ?? ''))
@@ -146,13 +147,67 @@ function turned(s: B.Statement, turn: Turn): B.Statement {
 			(key === 'key' && !!parent && !(parent as B.ObjectProperty).computed);
 		return isName ? undefined : copyOf(turn.get(n.name) as B.Expression);
 	});
+	return made;
+}
+
+const isList = (e: B.Node): e is B.ArrayExpression =>
+	e.type === 'ArrayExpression' && e.elements.every(isSimple);
+
+/** `const p = d.split(':'), sign = signs[p[0]];` of a loop: what they are in this turn. */
+function locals(
+	s: B.VariableDeclaration,
+	turn: Map<string, B.Expression>,
+	known: ReadonlyMap<string, B.Expression>,
+): boolean {
+	return s.declarations.every((v) => {
+		const name = nameOf(v.id);
+		if (!name || !v.init) return false;
+		const e = settled(given(v.init, turn), known);
+		if (!isSimple(e) && !isList(e)) return false;
+		turn.set(name, e);
+		return true;
+	});
+}
+
+/** A statement of the loop, for one turn of it; null when the name of its member isn't known. */
+function turned(
+	s: B.Statement,
+	turn: Turn,
+	known: ReadonlyMap<string, B.Expression>,
+): B.Statement | null {
+	const made = given(s, turn);
+	rewrite(made, (n) => {
+		const e = isMember(n) ? settled(n, known) : n;
+		return e === n ? undefined : e;
+	});
 	const { left } = plain((made as B.ExpressionStatement).expression) as B.AssignmentExpression;
 	const at = left as B.MemberExpression;
+	at.property = settled(at.property as B.Expression, known);
+	if (!isSimple(at.property)) return null;
 	if (at.property.type === 'StringLiteral' && /^[A-Za-z_$][\w$]*$/.test(at.property.value)) {
 		at.property = id(at.property.value);
 		at.computed = false;
 	}
 	return Object.assign(made, { loc: s.loc ?? null });
+}
+
+/** The statements that a loop stands for; null when it has to stay a loop. */
+function turnsOf(loop: Loop, known: ReadonlyMap<string, B.Expression>): B.Statement[] | null {
+	const out: B.Statement[] = [];
+	for (const [i, item] of (itemsOf(loop.list, known) ?? [null]).entries()) {
+		const turn = item && turnOf(loop.target, item, i, loop.count);
+		if (!turn) return null;
+		for (const s of loop.body) {
+			if (s.type === 'VariableDeclaration') {
+				if (!locals(s, turn, known)) return null;
+				continue;
+			}
+			const made = turned(s, turn, known);
+			if (!made) return null;
+			out.push(made);
+		}
+	}
+	return out;
 }
 
 /** Writes each turn of a loop that gives classes their members. */
@@ -172,21 +227,24 @@ function methodLoops(program: B.Program): void {
 	program.body = program.body.flatMap((s) => {
 		const loop = loopOf(s);
 		if (!loop?.body.length) return [s];
-		const names = patternNames(loop.target).map((n) => n.name);
-		if (!loop.body.every((x) => isGift(x, classes, names))) return [s];
+		const steps = loop.body.filter((x) => x.type !== 'VariableDeclaration');
+		if (!steps.length || !steps.every((x) => isGift(x, classes))) return [s];
 		known ??= constants(program);
-		const all = [...names, ...patternNames(loop.count).map((n) => n.name)];
+		const own = loop.body.flatMap((x) =>
+			x.type === 'VariableDeclaration' ? x.declarations.map((v) => v.id) : [],
+		);
+		const all = [loop.target, loop.count, ...own].flatMap((p) =>
+			patternNames(p).map((n) => n.name),
+		);
 		// (A function inside that has the name for something else.)
-		const isTaken = loop.body.some((x) =>
+		const isTaken = steps.some((x) =>
 			find(x, (n): n is B.Node => isFunction(n) || n.type === 'VariableDeclarator').some((n) =>
 				(isFunction(n) ? n.params : [(n as B.VariableDeclarator).id]).some((p) =>
 					patternNames(p).some((own) => all.includes(own.name)),
 				),
 			),
 		);
-		const turns = itemsOf(loop.list, known)?.map((x, i) => turnOf(loop.target, x, i, loop.count));
-		if (isTaken || !turns?.every((t) => !!t)) return [s];
-		return turns.flatMap((t) => loop.body.map((x) => turned(x, t as Turn)));
+		return (!isTaken && turnsOf(loop, known)) || [s];
 	});
 }
 

@@ -71,7 +71,7 @@
 ' warning substitute 1:1 Visual Basic refuses optional as the name of something a project declares: it is optionalValue
 ' warning substitute 1:1 Visual Basic refuses write as the name of something a project declares: it is writeValue
 ' warning substitute 1:1 Visual Basic refuses close as the name of something a project declares: it is closeValue
-' warning substitute 1:1 Visual Basic refuses on as the name of something a project declares: it is onValue2
+' warning substitute 1:1 Visual Basic refuses on as the name of something a project declares: it is onValue
 ' ==== InterfaceParts.bas
 Attribute VB_Name = "InterfaceParts"
 Public initialised As Boolean
@@ -217,15 +217,15 @@ Attribute VB_GlobalNameSpace = False
 Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
-Public onValue2 As Object
+Public onValue As Object
 Public clock As Object
 Public logs As Variant
 
 Private Sub Class_Initialize()
     Set clock = New ClockClass
 End Sub
-Public Sub Init(ByVal onValue As Object, ByVal extra As Object)
-    Set onValue2 = onValue
+Public Sub Init(ByVal onGiven As Object, ByVal extra As Object)
+    Set onValue = onGiven
     logs = Array(extra, New LogClass)
 End Sub
 Public Function use(ByVal c As Object) As Deps
@@ -235,7 +235,7 @@ End Function
 Public Function at() As Double
     Dim kept As Double
     kept = clock.now
-    at = kept + onValue2("clock").now
+    at = kept + onValue("clock").now
 End Function
 Public Sub say(ByVal s As String)
     Dim l As Variant
@@ -243,7 +243,7 @@ Public Sub say(ByVal s As String)
         l.writeValue s
     Next
     Dim part As Variant
-    TsSupport.LetAny part, TsSupport.DictGet(onValue2, "log")
+    TsSupport.LetAny part, TsSupport.DictGet(onValue, "log")
     If Not TsSupport.IsNullish(part) Then
         Call part.writeValue(s)
     End If
@@ -1192,7 +1192,7 @@ Private Function ShowFields(ByVal value As Object, ByRef label As String) As Obj
         Case "Fake"
             Set ShowFields = value.ShownFields()
         Case "Deps"
-            Set ShowFields = NewObject("on", value.onValue2, "clock", value.clock, "logs", value.logs)
+            Set ShowFields = NewObject("on", value.onValue, "clock", value.clock, "logs", value.logs)
         Case "Plain"
             Set ShowFields = NewObject()
         Case "Closing"

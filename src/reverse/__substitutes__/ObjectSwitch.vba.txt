@@ -402,22 +402,22 @@ Public Function Apply(Optional ByVal a1 As Variant, Optional ByVal a2 As Variant
         Case 1
             TsSupport.LetAny result, ObjectSwitch.TsLambdaObjectSwitchLambda(a1)
         Case 2
-            If IsMissing(a1) Then a1 = Empty
+            If IsMissing(a1) And Not IsArray(a1) Then a1 = Empty
             TsSupport.LetAny result, ObjectSwitch.TsLambdaObjectSwitchLambda2(a1)
         Case 3
             TsSupport.LetAny result, ObjectSwitch.TsLambdaObjectSwitchLambda3(a1)
         Case 4
-            If IsMissing(a1) Then a1 = Empty
+            If IsMissing(a1) And Not IsArray(a1) Then a1 = Empty
             TsSupport.LetAny result, ObjectSwitch.TsLambdaObjectSwitchLambda4(a1)
         Case 5
             TsSupport.LetAny result, ObjectSwitch.TsLambdaObjectSwitchLambda5(a1)
         Case 6
-            If IsMissing(a1) Then a1 = Empty
+            If IsMissing(a1) And Not IsArray(a1) Then a1 = Empty
             TsSupport.LetAny result, ObjectSwitch.TsLambdaObjectSwitchLambda6(a1)
         Case 7
             TsSupport.LetAny result, ObjectSwitch.TsLambdaObjectSwitchLambda7(a1)
         Case 8
-            If IsMissing(a1) Then a1 = Empty
+            If IsMissing(a1) And Not IsArray(a1) Then a1 = Empty
             TsSupport.LetAny result, ObjectSwitch.TsLambdaObjectSwitchLambda8(a1)
     End Select
     If IsObject(result) Then Set Apply = result Else Apply = result

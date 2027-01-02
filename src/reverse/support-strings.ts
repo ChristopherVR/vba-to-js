@@ -422,15 +422,20 @@ Public Function Slice(ByRef x As Variant, Optional ByVal startAt As Variant, Opt
 End Function`,
 	),
 	Concat: P(
-		['ArrayConcat'],
-		`' Arrays joined (xs.concat(ys)) or strings joined (s.concat(t)).
+		['ArrayConcat', 'ArrayPush'],
+		`' Arrays joined (xs.concat(ys)) or strings joined (s.concat(t)); an object is one item itself.
 Public Function Concat(ByRef x As Variant, ParamArray parts() As Variant) As Variant
-	Dim i As Long
+	Dim i As Long, out As Variant
 	If IsArray(x) Then
-		Concat = ArrayConcat(x)
+		out = ArrayConcat(x)
 		For i = LBound(parts) To UBound(parts)
-			Concat = ArrayConcat(Concat, parts(i))
+			If IsArray(parts(i)) Or TypeName(parts(i)) = "Collection" Then
+				out = ArrayConcat(out, parts(i))
+			Else
+				ArrayPush out, parts(i)
+			End If
 		Next
+		Concat = out
 	Else
 		Concat = x
 		For i = LBound(parts) To UBound(parts)

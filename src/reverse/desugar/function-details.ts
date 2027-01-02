@@ -31,6 +31,12 @@ export function functionDetails(project: Project): void {
 	if (isAsked) for (const { program } of project.files) tell(program);
 }
 
+/** The `length` of a function: how many parameters stand before one with a default. */
+export function lengthOf(params: readonly B.Node[]): number {
+	const end = params.findIndex((p) => p.type === 'AssignmentPattern' || p.type === 'RestElement');
+	return end < 0 ? params.length : end;
+}
+
 /** Whether a variable holds a function, as the program calls it. */
 function isCalled(b: Binding): boolean {
 	if (b.kind === 'function') return true;
@@ -61,12 +67,11 @@ function tell(program: B.Node): void {
 	}
 	for (const f of find(program, isFunction)) {
 		const params = 'params' in f ? (f.params as readonly B.Node[]) : [];
-		const end = params.findIndex((p) => p.type === 'AssignmentPattern' || p.type === 'RestElement');
 		const own =
 			'id' in f && f.id?.type === 'Identifier' ? f.id.name : 'key' in f ? keyName(f) : null;
 		(f as Made).told = {
 			name: own ?? names.get(f) ?? '',
-			length: end < 0 ? params.length : end,
+			length: (f as Made).takes ?? lengthOf(params),
 		};
 	}
 }

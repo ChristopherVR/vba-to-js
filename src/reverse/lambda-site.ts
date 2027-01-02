@@ -152,7 +152,8 @@ export class LambdaSite {
 				`Apply(${args.map((a, k) => `Optional ${changed.has(k) ? 'ByRef' : 'ByVal'} ${a} As Variant`).join(', ')})`,
 				(k) => args[k] as string,
 				(from) => `${support}.RestItems(${args.slice(from).join(', ')})`,
-				(k) => `If IsMissing(${args[k]}) Then ${args[k]} = Empty`,
+				// (To Excel an empty array is missing too.)
+				(k) => `If IsMissing(${args[k]}) And Not IsArray(${args[k]}) Then ${args[k]} = Empty`,
 			),
 		);
 		if (this.ctx.generated.support.asksFunctions)
