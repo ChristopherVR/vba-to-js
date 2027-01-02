@@ -240,6 +240,16 @@ const isAssign = ({ callee: f }: B.CallExpression): boolean =>
 const isFill = (n: B.CallExpression): boolean =>
 	isAssign(n) && n.arguments[0]?.type === 'ThisExpression';
 
+/** Whether it fills the object from something that no literal tells: `Object.assign(this, data)`. */
+export const fillsUnknown = (m: B.Node): boolean =>
+	find(m, (n): n is B.CallExpression => n.type === 'CallExpression').some(
+		(n) =>
+			isFill(n) &&
+			n.arguments
+				.slice(1)
+				.some((a) => a.type !== 'ObjectExpression' || a.properties.some((p) => keyName(p) === null)),
+	);
+
 /** The names in `Object.assign(this, { type, value })`. */
 const filledKeys = (n: B.Node): string[] =>
 	n.type === 'CallExpression' && isFill(n) ? addedKeys(n) : [];

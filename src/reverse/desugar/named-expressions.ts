@@ -38,41 +38,48 @@ export function namedExpressions(project: Project): void {
 			n.type === 'ClassExpression' && !given.has(n) && isClassName(n.superClass, classes);
 		const inside = (n: B.Node): B.ClassExpression[] =>
 			find(n, isOpen, (x) => !isFunction(x) && x.type !== 'ClassBody');
+		const named = (list: B.Statement[]): void => {
+			for (let i = 0; i < list.length; i++) {
+				const s = list[i] as B.Statement;
+				if (!/^(?:Return|Expression|Variable)/.test(s.type)) continue;
+				const made: B.Statement[] = [];
+				rewrite({ type: 'File', s } as unknown as B.Node, (x, parent, key) => {
+					if (isFunction(x) || x.type === 'ClassBody') return false;
+					if (!isOpen(x) || (parent?.type === 'NewExpression' && key === 'callee'))
+						return undefined;
+					const name = project.names.fresh(x.id?.name ?? 'LocalClass');
+					(x.body as ClassOrigin).named ??= x.id?.name ?? '';
+					const own = { ...x, type: 'ClassDeclaration', id: id(name) };
+					made.push(own as unknown as B.Statement);
+					return { ...id(name), loc: x.loc ?? null } as B.Identifier;
+				});
+				list.splice(i, 0, ...made);
+				i += made.length;
+			}
+		};
+		// `for (const tag of tags) made[tag] = class { ... };`
 		rewrite(program, (n) => {
-			if (!isFunction(n)) return undefined;
+			const at = n as unknown as Record<string, B.Statement | null | undefined>;
+			if (!/^(?:For|While|DoWhile|If)/.test(n.type)) return;
+			for (const key of ['body', 'consequent', 'alternate']) {
+				const s = at[key];
+				if (s && /^Expression/.test(s.type) && inside(s).length) at[key] = block([s]);
+			}
+		});
+		for (const s of program.body) for (const list of lists(s)) named(list);
+		rewrite(program, (n) => {
+			if (!isFunction(n)) return;
 			if (n.body.type !== 'BlockStatement' && inside(n.body).length)
 				n.body = block([giveBack(n.body)]);
-			if (n.body.type !== 'BlockStatement') return undefined;
-			for (const list of lists(n.body))
-				for (let i = 0; i < list.length; i++) {
-					const s = list[i] as B.Statement;
-					if (!/^(?:Return|Expression|Variable)/.test(s.type)) continue;
-					const made: B.Statement[] = [];
-					rewrite({ type: 'File', s } as unknown as B.Node, (x, parent, key) => {
-						if (isFunction(x) || x.type === 'ClassBody') return false;
-						if (!isOpen(x) || (parent?.type === 'NewExpression' && key === 'callee'))
-							return undefined;
-						const name = project.names.fresh(x.id?.name ?? 'LocalClass');
-						(x.body as ClassOrigin).named ??= x.id?.name ?? '';
-						const own = { ...x, type: 'ClassDeclaration', id: id(name) };
-						made.push(own as unknown as B.Statement);
-						return { ...id(name), loc: x.loc ?? null } as B.Identifier;
-					});
-					list.splice(i, 0, ...made);
-					i += made.length;
-				}
-			return undefined;
+			if (n.body.type === 'BlockStatement') for (const list of lists(n.body)) named(list);
 		});
 	}
 }
 
-/** The lists of statements of a function, those of the functions in it not included. */
-function* lists(body: B.BlockStatement): Generator<B.Statement[]> {
-	yield body.body;
-	const inner = find(
-		body,
-		(n): n is B.BlockStatement => n.type === 'BlockStatement' && n !== body,
-		(n) => !isFunction(n) && n.type !== 'ClassBody',
-	);
-	for (const b of inner) yield b.body;
+/** The lists of statements in one, those of the functions in it not included. */
+function* lists(s: B.Statement): Generator<B.Statement[]> {
+	const isOuter = (n: B.Node): boolean => n === s || (!isFunction(n) && n.type !== 'ClassBody');
+	const isBlock = (n: B.Node): n is B.BlockStatement => n.type === 'BlockStatement';
+	if (isFunction(s)) return;
+	for (const b of find(s, isBlock, isOuter)) yield b.body;
 }

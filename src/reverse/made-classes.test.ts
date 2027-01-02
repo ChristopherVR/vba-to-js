@@ -55,6 +55,46 @@ describe('classes made in functions', () => {
 		expect(lines).toEqual(["8 102 [ 'run 4', 'run 1' ]"]);
 	});
 
+	it('keeps classes of a function that extend each other apart', async () => {
+		const lines = await printed(`
+			function shapes(unit) {
+				class Shape { constructor(n) { this.n = n; } text() { return this.n + unit; } }
+				class Square extends Shape { text() { return 'sq ' + super.text(); } }
+				return { Shape, Square };
+			}
+			exports.run = function run() {
+				const a = shapes('cm'), b = shapes('m');
+				const s = new a.Square(3);
+				console.log(s.text(), new b.Shape(1).text(), s instanceof a.Shape, s instanceof b.Shape, s);
+			};`);
+		expect(lines).toEqual(['sq 3cm 1m true false Square { n: 3 }']);
+	});
+
+	it('makes one in each turn of a loop, and with any number of arguments', async () => {
+		const lines = await printed(`
+			exports.run = function run() {
+				const made = {};
+				for (const tag of ['b', 'i'])
+					made[tag] = class {
+						constructor(...parts) { this.parts = parts; }
+						toString() { return tag + this.parts.join(''); }
+					};
+				console.log(String(new made.b('x', new made.i('y', 'z'))), new made.b() instanceof made.i);
+			};`);
+		expect(lines).toEqual(['bxiyz false']);
+	});
+
+	it('reads fields that only some errors have', async () => {
+		const lines = await printed(`
+			class NotFound extends Error { constructor(what) { super('none'); this.what = what; } }
+			exports.run = function run() {
+				for (const made of [new NotFound('cart'), new Error('bad')]) {
+					try { throw made; } catch (e) { console.log(e.message, e.what); }
+				}
+			};`);
+		expect(lines).toEqual(['none cart', 'bad undefined']);
+	});
+
 	it('tells locals apart that differ only by case', async () => {
 		const lines = await printed(`
 			exports.run = function run() {

@@ -28,7 +28,8 @@ const isKey = (parent: B.Node | null, key: string): boolean =>
 export function takeAlong(
 	project: Project,
 	c: B.ClassDeclaration | B.ClassExpression,
-	sites: readonly B.NewExpression[],
+	/** The places that make one: `new Step()`, and `super()` of a class below it. */
+	sites: readonly (B.NewExpression | B.CallExpression)[],
 	root: B.Statement,
 	/** The variables it uses, where they are known to keep their values. */
 	known?: readonly string[],
@@ -42,10 +43,10 @@ export function takeAlong(
 	if (
 		(base && base.type !== 'Identifier') ||
 		(!known && changes(root, names)) ||
-		(made && find(made, (x): x is B.Node => x.type === 'RestElement').length) ||
+		(!known && made && find(made, (x): x is B.Node => x.type === 'RestElement').length) ||
 		// (Another class below it, or the class as a value, would be made without them.)
 		(!known && own && find(root, isUse).length > sites.length + 1) ||
-		sites.some((s) => s.arguments.some((a) => a.type === 'SpreadElement')) ||
+		(!known && sites.some((s) => s.arguments.some((a) => a.type === 'SpreadElement'))) ||
 		(!made && new Set(sites.map((s) => s.arguments.length)).size > 1)
 	)
 		return false;
@@ -65,7 +66,11 @@ export function takeAlong(
 			stores.push(run(store(member(self(), f.key.name), f.value)));
 			f.value = null;
 		}
-	constructor.params.push(...names.map((name) => id(params.get(name) as string)));
+	// (Nothing can follow `...parts`.)
+	const isFirst = constructor.params.some((p) => p.type === 'RestElement');
+	const more = names.map((name) => id(params.get(name) as string));
+	if (isFirst) constructor.params.unshift(...more);
+	else constructor.params.push(...more);
 	const at = constructor.body.body.findIndex(isSuper);
 	constructor.body.body.splice(at + 1, 0, ...stores);
 	c.body.body.unshift(
@@ -83,6 +88,10 @@ export function takeAlong(
 		),
 	);
 	for (const s of sites) {
+		if (isFirst) {
+			s.arguments.unshift(...names.map(id));
+			continue;
+		}
 		while (s.arguments.length < count) s.arguments.push(id('undefined'));
 		s.arguments.push(...names.map(id));
 	}
@@ -94,7 +103,17 @@ const isSuper = (s: B.Statement): boolean =>
 	s.expression.type === 'CallExpression' &&
 	s.expression.callee.type === 'Super';
 
-function plainConstructor(project: Project, count: number, hasBase: boolean): B.ClassMethod {
+/** A constructor that only hands on what it is given. */
+export function restConstructor(project: Project): B.ClassMethod {
+	const name = project.names.fresh('values');
+	const made = plainConstructor(project, 0, true);
+	made.params.push({ type: 'RestElement', argument: id(name) } as B.RestElement);
+	for (const c of find(made.body, (n): n is B.CallExpression => n.type === 'CallExpression'))
+		c.arguments.push({ type: 'SpreadElement', argument: id(name) } as B.SpreadElement);
+	return made;
+}
+
+export function plainConstructor(project: Project, count: number, hasBase: boolean): B.ClassMethod {
 	const params = Array.from({ length: count }, (_, i) => id(project.names.fresh(`value${i + 1}`)));
 	const above = { type: 'Super' } as unknown as B.Expression;
 	return {

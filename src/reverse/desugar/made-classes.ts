@@ -13,6 +13,7 @@ import { free, takeAlong } from './captured-class';
 import type { ClassOrigin } from './class-origin';
 import { field, named, newOf, standInNames, type StandInNames } from './class-statics';
 import { declared, type HandFile, type Project } from './files';
+import { addMaker, isMaker, madeBy, supers } from './made-makers';
 import { isMember } from './methods';
 import { isClassName, ofParameters } from './named-expressions';
 import {
@@ -32,6 +33,8 @@ import {
 } from './rewrite';
 import { Bindings, type Binding } from './steps/bindings';
 import { arrow, keyword } from './support-call';
+
+const isClass = (n: B.Node): n is B.Class => /^Class(?:Declaration|Expression)$/.test(n.type);
 
 const isStatic = (m: B.Node): boolean => !!(m as B.ClassMethod).static;
 
@@ -65,7 +68,7 @@ class MadeClasses {
 	/** Moves one class to the top level; false when there is none to move. */
 	next(): boolean {
 		for (const b of this.bindings.all()) {
-			if (b.node.type !== 'ClassDeclaration' || !b.fn || b.loop) continue;
+			if (b.node.type !== 'ClassDeclaration') continue;
 			if (this.move(b as Local)) return true;
 		}
 		return false;
@@ -77,15 +80,19 @@ class MadeClasses {
 		const list = this.parents.get(c) as { body?: unknown } | undefined;
 		if (!top || declared(top) === c || !Array.isArray(list?.body)) return false;
 		const names = free(c, top);
-		if (!names.length || !this.isPlain(c)) return false;
-		// (A class below it makes its objects itself.)
-		if (b.uses.some((u) => u.parent.type.startsWith('Class') || u.write)) return false;
+		const below = this.below(b);
+		const isAbove = !!below?.some((x) => free(x, top).some((name) => name !== b.name));
+		if (!below || (!names.length && !isAbove) || !this.isPlain(c)) return false;
+		if (b.uses.some((u) => u.write)) return false;
 		const captured = this.captured(c, names);
 		const changing = captured?.filter((x) => x.uses.some((u) => u.write));
 		if (!changing?.every((x) => this.canShare(x))) return false;
-		const isShown = b.uses.some((u) => this.isShown(u.id, u.parent, c));
-		if (!changing.length && !isShown) return false;
+		const isShown =
+			!!madeBy(this.project, c).length || b.uses.some((u) => this.isShown(u.id, u.parent, c));
+		if (!changing.length && !isShown && !below.length) return false;
+		if (isShown && !this.ownStatics(b)) return false;
 		const kept = captured?.map((x) => (changing.includes(x) ? this.share(x) : x.name)) ?? [];
+		addMaker(this.project, c);
 		const { body } = list as { body: B.Statement[] };
 		const at = body.indexOf(c);
 		const name = b.name;
@@ -101,7 +108,7 @@ class MadeClasses {
 		const made = find(top, (n): n is B.NewExpression => n.type === 'NewExpression').filter(
 			(n) => n.callee.type === 'Identifier' && n.callee.name === name,
 		);
-		takeAlong(this.project, c, made, top, kept);
+		takeAlong(this.project, c, [...made, ...supers(this.project, c, below)], top, kept);
 		const home = this.file.program.body;
 		home.splice(home.indexOf(top), 0, c);
 		this.project.note(
@@ -110,6 +117,28 @@ class MadeClasses {
 			'VBA has no local classes: this one is declared by the module, and its objects get the variables it uses',
 		);
 		return true;
+	}
+
+	/** The classes that extend one; null where one of them has no name. */
+	private below({ uses }: Local): B.ClassDeclaration[] | null {
+		const all = uses.flatMap(({ id: n, parent: p }) =>
+			isClass(p) && p.superClass === n ? [p] : [],
+		);
+		return all.every((x): x is B.ClassDeclaration => x.type === 'ClassDeclaration') ? all : null;
+	}
+
+	/** Whether the static members that the program asks the class for are its own. */
+	private ownStatics({ node: c, uses }: Local): boolean {
+		if (!madeBy(this.project, c).length) return true;
+		const own = new Set(c.body.body.filter(isStatic).map((m) => keyName(m)));
+		return uses.every(
+			({ id: n, parent: p }) =>
+				!isMember(p) ||
+				p.object !== n ||
+				p.property.type !== 'Identifier' ||
+				own.has(p.property.name) ||
+				p.property.name === 'name',
+		);
 	}
 
 	private holds(s: B.Node, n: B.Node): boolean {
@@ -124,8 +153,7 @@ class MadeClasses {
 		if (ofParameters(this.file.program).has(c)) return false;
 		return c.body.body.every((m) => {
 			if (m.type === 'StaticBlock') return false;
-			if (m.type === 'ClassMethod' && m.kind === 'constructor')
-				return !find(m, (x): x is B.Node => x.type === 'RestElement').length;
+			if (m.type === 'ClassMethod' && m.kind === 'constructor') return true;
 			if (!isStatic(m)) return true;
 			if (m.type !== 'ClassMethod' && m.type !== 'ClassProperty') return false;
 			const isOwn = !m.computed && keyName(m) !== null && keyName(m) !== 'name';
@@ -136,7 +164,7 @@ class MadeClasses {
 	private captured(c: B.Node, names: readonly string[]): Binding[] | null {
 		const inside = new Set<B.Node>(find(c, (_): _ is B.Node => true));
 		const out = [...this.bindings.all()].filter(
-			(x) => x.fn && names.includes(x.name) && x.uses.some((u) => inside.has(u.id)),
+			(x) => names.includes(x.name) && x.uses.some((u) => inside.has(u.id)),
 		);
 		return out.some((x) => inside.has(x.node)) ? null : out;
 	}
@@ -174,7 +202,7 @@ class MadeClasses {
 
 	/** Whether a use needs more than the name of the class. */
 	private isShown(n: B.Node, parent: B.Node, c: B.ClassDeclaration): boolean {
-		if (parent.type.startsWith('TS')) return false;
+		if (parent.type.startsWith('TS') || (isClass(parent) && parent.superClass === n)) return false;
 		// (The objects that an object of the class makes get the variables from the stand-in.)
 		if (this.isInClass(n, c)) return true;
 		return !(parent.type === 'NewExpression' && parent.callee === n);
@@ -195,6 +223,7 @@ class MadeClasses {
 		const uses = new Map(b.uses.map((u) => [u.id as B.Node, u.parent]));
 		rewrite(this.file.program, (n, parent) => {
 			if (!uses.has(n) || parent?.type.startsWith('TS')) return undefined;
+			if (parent && isClass(parent) && parent.superClass === n) return undefined;
 			if (parent?.type === 'ObjectProperty') parent.shorthand = false;
 			if (parent?.type === 'NewExpression' && parent.callee === n)
 				return member(id(own), this.names.make);
@@ -219,10 +248,11 @@ class MadeClasses {
 		});
 		const statics = c.body.body.filter(isStatic);
 		c.body.body = c.body.body.filter((m) => !isStatic(m));
-		const maker = c.body.body.find(
-			(m): m is B.ClassMethod => m.type === 'ClassMethod' && m.kind === 'constructor',
+		const params = named(
+			c.body.body.find(isMaker)?.params ?? [],
+			(t) => t ?? keyword('Any'),
+			this.project,
 		);
-		const params = named(maker?.params ?? this.ofBase(c), (t) => t ?? keyword('Any'), this.project);
 		const x = (): B.Identifier =>
 			({ ...id('x'), typeAnnotation: typed(keyword('Any')) }) as B.Identifier;
 		// Each run of the function has a class of its own, which its objects know.
@@ -231,6 +261,8 @@ class MadeClasses {
 			...{ type: 'ClassProperty', key: id(from), value: null, static: false, computed: false },
 			...{ typeAnnotation: typed(keyword('Any')), unlisted: true },
 		} as unknown as B.ClassProperty);
+		const knows = [[from, own] as const, ...madeBy(this.project, c)];
+		(c.body as ClassOrigin).madeBy = knows;
 		const text = (c.body as ClassOrigin).named ?? name;
 		const made = variable('const', own, {
 			type: 'ObjectExpression',
@@ -242,7 +274,7 @@ class MadeClasses {
 						params,
 						block([
 							variable('const', 'made', newOf(name, params)),
-							run(store(member(id('made'), from), id(own))),
+							...knows.map(([f, by]) => run(store(member(id('made'), f), id(by)))),
 							giveBack(id('made')),
 						]),
 					),
@@ -266,20 +298,6 @@ class MadeClasses {
 			],
 		} as B.ObjectExpression);
 		return made;
-	}
-
-	private ofBase(c: B.ClassDeclaration): B.ClassMethod['params'] {
-		const classes = this.project.classes();
-		let at: B.Class | undefined = c;
-		for (let depth = 0; at && depth < 50; depth++) {
-			const base: B.Node | null | undefined = at.superClass;
-			at = classes.find((x) => base?.type === 'Identifier' && x.name === base.name)?.node;
-			const maker = at?.body.body.find(
-				(m): m is B.ClassMethod => m.type === 'ClassMethod' && m.kind === 'constructor',
-			);
-			if (maker) return maker.params;
-		}
-		return [];
 	}
 }
 

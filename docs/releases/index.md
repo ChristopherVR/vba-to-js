@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.300](./0.1.300) | 2027-01-02 | Local classes that extend each other, classes made in loops, fields of some errors     |
 | [0.1.299](./0.1.299) | 2027-01-02 | Classes made inside functions, fields with names known only at run time, mixins        |
 | [0.1.298](./0.1.298) | 2027-01-02 | Variables that change their kind of value, accessors with run-time names, proxies      |
 | [0.1.297](./0.1.297) | 2027-01-02 | Functions with methods, as web routers have them, fields given to caught errors        |

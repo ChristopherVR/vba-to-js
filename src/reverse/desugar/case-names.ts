@@ -4,6 +4,7 @@ import type * as B from '@babel/types';
 import { locals } from './async-names';
 import { declared, type Project } from './files';
 import { find, isFunction, rewrite } from './rewrite';
+import { patternNames } from './steps/bindings';
 
 /** `err('no')`: Excel refuses `Err` as the name of a function or a constant of a module. */
 function errNames(project: Project): void {
@@ -78,7 +79,12 @@ function localTwins(project: Project): void {
 				const wrapped = { type: 'File', body: [f] } as unknown as B.Node;
 				const seen = new Map<string, string>();
 				const names = new Map<string, string>();
-				for (const name of find(wrapped, isFunction).flatMap((x) => locals(x))) {
+				const caught = find(wrapped, (n): n is B.CatchClause => n.type === 'CatchClause');
+				const all = [
+					...find(wrapped, isFunction).flatMap((x) => locals(x)),
+					...caught.flatMap((c) => patternNames(c.param).map((x) => x.name)),
+				];
+				for (const name of all) {
 					const first = seen.get(name.toLowerCase());
 					if (first === undefined) seen.set(name.toLowerCase(), name);
 					if (first === undefined || first === name || names.has(name)) continue;

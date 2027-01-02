@@ -19,6 +19,8 @@ export type ClassOrigin = B.ClassBody & {
 	ofLiteral?: readonly LiteralPart[];
 	/** The name it had, where VBA cannot have a class of that name (own-type-names.ts). */
 	named?: string;
+	/** What its objects know of the classes they are of, by field (made-classes.ts). */
+	madeBy?: readonly (readonly [field: string, by: string])[];
 	/** The field that holds what its objects get under names it does not have (open-classes.ts). */
 	others?: string;
 };

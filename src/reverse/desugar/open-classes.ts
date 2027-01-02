@@ -7,6 +7,7 @@
 // (support-others.ts).
 import type * as B from '@babel/types';
 import { ANY } from './annotations';
+import { fillsUnknown } from './assigned-fields';
 import type { ClassOrigin } from './class-origin';
 import type { Project } from './files';
 import { storesKeys, unknownKeys } from './keyed-fields';
@@ -23,7 +24,10 @@ export function openClasses(project: Project): void {
 	for (const { node, file } of classes)
 		if (
 			node.body.body.some(
-				(m) => !isStatic(m) && mayBeOpen(node, m, file.untyped) && unknownKeys(m, file.program),
+				(m) =>
+					!isStatic(m) &&
+					mayBeOpen(node, m, file.untyped) &&
+					(unknownKeys(m, file.program) || fillsUnknown(m)),
 			)
 		)
 			open.add(node);
@@ -59,7 +63,7 @@ function keepPlaces(c: B.ClassDeclaration, program: B.Program): void {
 		(m): m is B.ClassMethod => m.type === 'ClassMethod' && m.kind === 'constructor',
 	);
 	const list = made?.body.body ?? [];
-	const at = list.findIndex((s) => storesKeys(s) && unknownKeys(s, program));
+	const at = list.findIndex((s) => (storesKeys(s) && unknownKeys(s, program)) || fillsUnknown(s));
 	if (at < 0) return;
 	for (const s of list.slice(at + 1)) {
 		const e = s.type === 'ExpressionStatement' ? s.expression : null;

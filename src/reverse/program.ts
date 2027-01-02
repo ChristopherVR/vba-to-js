@@ -55,6 +55,7 @@ import { nodeModules, supportOf } from './node-modules';
 import { ownCallbacks } from './own-callbacks';
 import { ProgramInfo } from './program-info';
 import { markClasses } from './desugar/class-origin';
+import { membersLast } from './early-members';
 import { provideOthers } from './substitutes/other-fields';
 import { addShownFields } from './substitutes/shown-fields';
 import { parseAsObject } from './support-json';
@@ -341,6 +342,7 @@ function written(
 				name,
 				list.map((p) => ({ ...p, name: withoutMarks(p.name) })),
 			);
+		membersLast(modules);
 		diagnostics.push(...legalNames(modules, program, names, planned), ...shortLines(modules));
 	} catch (error) {
 		if (!(error instanceof InvalidVbaOutput)) throw error;

@@ -15,8 +15,17 @@ const isErrorMade = (n: B.Node | null | undefined): n is B.NewExpression =>
 const nameIn = (e: B.MemberExpression): string | null =>
 	keyName({ key: e.property, computed: e.computed } as unknown as B.Node);
 
-/** The fields of the classes of the program that extend an error: others are without them. */
-function ownFields(project: Project): string[] {
+/** The fields that a method gives the object: `this.status = status`. */
+const storedIn = (m: B.ClassMethod): string[] =>
+	find(m.body, (n): n is B.AssignmentExpression => n.type === 'AssignmentExpression').flatMap(
+		({ left }) =>
+			left.type === 'MemberExpression' && left.object.type === 'ThisExpression'
+				? [nameIn(left) ?? '']
+				: [],
+	);
+
+/** The fields of the classes that extend an error, `isAll`: with those that only their code names. */
+function ownFields(project: Project, isAll: boolean): string[] {
 	const classes = project.classes();
 	const isOne = (name: string, depth = 0): boolean => {
 		if (/^(?:\w*Error)$/.test(name) && !classes.some((c) => c.name === name)) return true;
@@ -26,9 +35,11 @@ function ownFields(project: Project): string[] {
 	return classes
 		.filter((c) => isOne(c.name))
 		.flatMap((c) =>
-			c.node.body.body.flatMap((m) =>
-				m.type === 'ClassProperty' && !m.static ? [keyName(m) ?? ''] : [],
-			),
+			c.node.body.body.flatMap((m) => {
+				if (m.type === 'ClassProperty') return m.static ? [] : [keyName(m) ?? ''];
+				if (!isAll || m.type !== 'ClassMethod' || m.static) return [];
+				return m.kind === 'get' ? [keyName(m) ?? ''] : storedIn(m);
+			}),
 		)
 		.filter((n) => n && !OWN.test(n));
 }
@@ -77,9 +88,10 @@ const ofLibrary = (n: B.Node): boolean =>
 export function errorDetails(project: Project): void {
 	// (TypeScript asks for the class before it reads one of its fields.)
 	const isPlain = project.files.some((f) => f.untyped);
-	const own = ownFields(project);
+	const own = ownFields(project, true);
+	const declared = ownFields(project, false);
 	const caught = project.files.flatMap((f) => caughtFields(f.program));
-	project.caughtDetails = new Set(caught.filter((name) => !own.includes(name)));
+	project.caughtDetails = new Set(caught.filter((name) => !declared.includes(name)));
 	project.errorDetails = new Set(isPlain ? [...own, ...caught] : []);
 	const made = new Set<B.NewExpression>();
 	const details = new Set<string>();

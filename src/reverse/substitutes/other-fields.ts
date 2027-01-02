@@ -4,7 +4,9 @@ import type { ClassOrigin } from '../desugar/class-origin';
 import { vbaIdentifier } from '../own-names';
 import type { ProgramInfo } from '../program-info';
 import type { SupportLibrary } from '../support';
-import { othersOf } from '../support-others';
+import { ORDER_PROCEDURES } from '../support-order';
+import { assignOthers, othersOf } from '../support-others';
+import type { SupportProcedure } from '../support-procedure';
 
 export function provideOthers(program: ProgramInfo, support: SupportLibrary): void {
 	const classes: string[] = [];
@@ -16,5 +18,7 @@ export function provideOthers(program: ProgramInfo, support: SupportLibrary): vo
 		classes.push(vbaIdentifier(name));
 		field = vbaIdentifier(others);
 	}
-	if (classes.length) support.provide('OthersOf', () => othersOf(classes, field));
+	if (!classes.length) return;
+	support.provide('OthersOf', () => othersOf(classes, field));
+	support.replace(assignOthers(ORDER_PROCEDURES['AssignFields'] as SupportProcedure));
 }

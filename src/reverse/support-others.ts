@@ -83,6 +83,26 @@ End Function`,
 	),
 };
 
+/** `Object.assign` into such an object. */
+export function assignOthers(p: SupportProcedure): Record<'AssignFields', SupportProcedure> {
+	const test = '\t\t\t\tIf IsObject(source(key)) Then';
+	return {
+		AssignFields: {
+			...p,
+			uses: [...p.uses, 'StoredOther'],
+			lines: p.lines.flatMap((l) =>
+				l === test
+					? [
+							'\t\t\t\tIf StoredOther(target, key, source(key)) Then',
+							"\t\t\t\t\t' (It is stored.)",
+							'\t\t\t\tElseIf IsObject(source(key)) Then',
+						]
+					: [l],
+			),
+		},
+	};
+}
+
 /** `OthersOf` for the classes that have such fields. */
 export function othersOf(classes: readonly string[], field: string): SupportProcedure {
 	return P(
