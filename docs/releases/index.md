@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.298](./0.1.298) | 2027-01-02 | Variables that change their kind of value, accessors with run-time names, proxies      |
 | [0.1.297](./0.1.297) | 2027-01-02 | Functions with methods, as web routers have them, fields given to caught errors        |
 | [0.1.296](./0.1.296) | 2027-01-02 | Constructors that give another object, chains over helpers, methods found by name      |
 | [0.1.295](./0.1.295) | 2027-01-02 | Conversions that never ended, key in shared lists, helpers that fill prototypes        |

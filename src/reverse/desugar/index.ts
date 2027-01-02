@@ -41,6 +41,7 @@ import { caseNames } from './case-names';
 import { constantCode } from './constant-code';
 import { dateMethods } from './date-methods';
 import { Decorators } from './decorators';
+import { defaultParameters } from './default-parameters';
 import { defaultPatterns } from './default-patterns';
 import { FIELD } from './shared-lists/field';
 import { sharedLists, type Unshown } from './shared-lists';
@@ -105,6 +106,7 @@ import { copiedObjects } from './copied-objects';
 import { libraryTypes } from './type-names';
 import { emptyResults, voidValues } from './void-values';
 import type { NameAllocator } from '../names-alloc';
+import { openFields } from '../open-variables';
 
 export { moduleName, type HandFile } from './files';
 export type { CollectionKind, Collections, HeldCollection } from './collections';
@@ -145,6 +147,7 @@ export function desugar(
 	oldIdioms(project);
 	aliasInterfaces(project);
 	booleanResults(project);
+	defaultParameters(project);
 	storedDefaults(project);
 	spreadAssigns(project);
 	varScopes(project);
@@ -161,6 +164,7 @@ export function desugar(
 	new ConstantKeys(project).nameSymbols();
 	addedMembers(project);
 	assignedFields(project);
+	openFields(project.files);
 	returningConstructors(project);
 	functionDetails(project);
 	inheritedStatics(project);

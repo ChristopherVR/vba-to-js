@@ -21,6 +21,7 @@ import { appliedClass } from './generic-classes';
 import { KeyNames } from './key-names';
 import { hasWholeKeys } from './key-order';
 import { isPlain, isStructured } from './shapes';
+import { openVariables } from './open-variables';
 import { StaticTypes } from './static-types';
 import { ModuleUses } from './module-uses';
 import { NullNames } from './null-names';
@@ -192,6 +193,7 @@ export class ProgramInfo implements TypeNames {
 		this.uses = new ModuleUses(this.files);
 		const byHand = this.files.filter((m) => m.handwritten).map((m) => m.source.program);
 		this.keys = new KeyNames([...new Set(byHand)], this.classes, this.untyped);
+		this.open(files.flatMap(({ source: { program: p } }) => (p && this.untyped.has(p) ? [p] : [])));
 		this.statics = new StaticTypes(
 			this,
 			[...new Set(byHand)].filter((p) => !!p),
@@ -210,6 +212,18 @@ export class ProgramInfo implements TypeNames {
 		);
 		this.nulls ??= new NullNames([...new Set(all)]);
 		return this.nulls;
+	}
+
+	/** Makes a Variant of each variable of plain JavaScript that gets several kinds of value. */
+	private open(programs: readonly B.Program[]): void {
+		if (!programs.length) return;
+		const found = new Set<B.Node>(openVariables(programs, new StaticTypes(this, programs)));
+		for (const m of found.size ? this.files : [])
+			for (const s of m.source.program?.body ?? []) {
+				const d = declarationOf(s);
+				for (const { id } of d.type === 'VariableDeclaration' ? d.declarations : [])
+					if (id.type === 'Identifier' && found.has(id)) m.variables.set(lower(id.name), VARIANT);
+			}
 	}
 
 	/** Adds what functions, methods and variables without an annotation give, for objects. */

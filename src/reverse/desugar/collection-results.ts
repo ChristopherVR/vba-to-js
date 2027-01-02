@@ -48,7 +48,12 @@ function made(at: B.Node | null, names: Bindings): string | null {
 			? e.callee.name
 			: null;
 	if (e?.type === 'CallExpression' && e.callee.type === 'MemberExpression') {
-		const { property, computed } = e.callee;
+		const { object, property, computed } = e.callee;
+		// (`new Map(m).set(key, value)` gives the Map.)
+		if (!computed && property.type === 'Identifier' && /^(?:set|add)$/.test(property.name)) {
+			const kind = made(object, names);
+			return kind === (property.name === 'set' ? 'Map' : 'Set') ? kind : null;
+		}
 		const isReduce =
 			!computed && property.type === 'Identifier' && /^reduce(?:Right)?$/.test(property.name);
 		return isReduce && e.arguments.length === 2 ? made(e.arguments[1] ?? null, names) : null;

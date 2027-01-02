@@ -90,6 +90,17 @@ const nameOf = (e: B.MemberExpression | B.OptionalMemberExpression): string | nu
 			? e.property.name
 			: null;
 
+/** What a regular expression is called. */
+const PATTERN = /^(?:re|rx|rgx|regexp?|pattern|matcher)$|(?:Re|Rx|Regexp?|RegExp|Pattern)$|_re$/;
+
+/** The name of what an expression reads: `re` for `rule.re` too. */
+const nameIn = (e: B.Node): string =>
+	e.type === 'Identifier'
+		? e.name
+		: e.type === 'MemberExpression' && !e.computed && e.property.type === 'Identifier'
+			? e.property.name
+			: '';
+
 export class RegularExpressions {
 	private readonly replacements: Replacements;
 
@@ -201,6 +212,8 @@ export class RegularExpressions {
 		if (!handwritten || !program.regexps.used || e.object.type === 'ThisExpression') return null;
 		if (!name || !['exec', 'test', 'lastIndex'].includes(name)) return null;
 		for (const c of program.classes.values()) if (c.members.has(name.toLowerCase())) return null;
+		// (`rule.test(v)` where the program has `{ test, text }`: what it is called tells them apart.)
+		if (program.keys.isWritten(name) && !PATTERN.test(nameIn(e.object))) return null;
 		return {};
 	}
 

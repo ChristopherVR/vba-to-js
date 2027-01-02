@@ -58,6 +58,13 @@ Private Function MethodTakes(ByVal value As Variant, ByVal key As String, ByRef 
 	MethodTakes = -1
 End Function`,
 	),
+	NewLike: P(
+		['NewObject'],
+		`' A new object of the class of another one (Object.create(Object.getPrototypeOf(value))).
+Public Function NewLike(ByVal value As Object) As Object
+	Set NewLike = NewObject()
+End Function`,
+	),
 	HasMethod: P(
 		[],
 		`' Whether the class of an object has a method of this name.

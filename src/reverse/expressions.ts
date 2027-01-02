@@ -206,6 +206,7 @@ export class ExpressionWriter {
 		const was = this.probing;
 		// (What is declared in lines that nobody keeps is not declared.)
 		const forget = this.proc.mark();
+		const leave = this.sub.lambdas.env.mark();
 		this.probing = true;
 		let text = '';
 		try {
@@ -215,6 +216,7 @@ export class ExpressionWriter {
 		} finally {
 			this.probing = was;
 			forget();
+			leave();
 			this.proc.prelude = prelude;
 			this.ctx.bag.items.length = reported;
 		}

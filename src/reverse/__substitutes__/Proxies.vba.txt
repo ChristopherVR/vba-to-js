@@ -396,6 +396,7 @@ End Function
 Private Function ShowValue(ByVal value As Variant, ByVal depth As Long, ByVal indent As Long, Optional ByVal kind As String) As String
     Dim parts() As String, label As String, opening As String, closing As String, brk As String
     Dim fields As Object, key As Variant, size As Long, n As Long, i As Long, total As Long, isNumbers As Boolean
+    If TypeName(value) Like "TsProxy*" Then Set value = value.Target
     If IsObject(value) Then
         If value Is Nothing Then
             ShowValue = "null"

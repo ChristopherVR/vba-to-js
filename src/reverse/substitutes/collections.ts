@@ -221,7 +221,9 @@ export class CollectionWriter {
 				);
 				const init = args[0] && this.x.sub.inside.walked(args[0]);
 				if (!init) return atom(`${this.support.call('NewObject')}()`);
-				return atom(`${this.support.call('MapFromEntries')}(${this.x.text(init)})`);
+				return atom(
+					`${this.support.call('MapFromEntries')}(${this.opened(args[0], this.x.text(init))})`,
+				);
 			}
 			case 'Set':
 			case 'WeakSet':
@@ -252,7 +254,13 @@ export class CollectionWriter {
 		const text = this.x.text(this.x.sub.inside.walked(from));
 		const t = this.x.kindOf(from);
 		const isText = t?.name === 'String' && !t.list && !t.array;
-		return isText ? `${this.support.call('StrLetters')}(${text})` : text;
+		return isText ? `${this.support.call('StrLetters')}(${text})` : this.opened(from, text);
+	}
+
+	/** What a Map or a Set is made from, where it may be a Map, a Set, a text or nothing. */
+	private opened(from: B.Expression | undefined, text: string): string {
+		const isOpen = !!from && this.x.ctx.handwritten && this.x.types.isUnknown(from);
+		return isOpen && /^\w/.test(text) ? `${this.support.call('WalkedOrNone')}(${text})` : text;
 	}
 
 	/** `new C(a, b)` of a hand-written class whose constructor takes them: its factory. */

@@ -303,6 +303,15 @@ Public Function Walked(ByVal value As Variant) As Variant
 	End If
 End Function`,
 	),
+	WalkedOrNone: P(
+		['IsNullish', 'Walked'],
+		`' The same for new Map(value) and new Set(value), which take undefined and null too.
+Public Function WalkedOrNone(ByVal value As Variant) As Variant
+	WalkedOrNone = Array()
+	If IsNullish(value) Then Exit Function
+	If IsObject(Walked(value)) Then Set WalkedOrNone = value Else WalkedOrNone = Walked(value)
+End Function`,
+	),
 	WithThis: P(
 		['LetAny'],
 		`' A function that is called next, and leaves the object that is its this (f.call(self, x)).

@@ -108,6 +108,24 @@ const REFINEMENTS: readonly Refinement[] = [
 		uses: ['IsBig'],
 		lines: ['\tIf IsBig(value) Then Err.Raise 5, , "A BigInt cannot be written as JSON"'],
 	},
+	// (Node prints what a proxy stands for, and a part of one is read through its traps.)
+	{
+		when: 'ProxyNew',
+		procedure: 'ShowValue',
+		uses: [],
+		lines: ['\tIf TypeName(value) Like "TsProxy*" Then Set value = value.Target'],
+	},
+	{
+		when: 'ProxyNew',
+		procedure: 'Prop',
+		uses: ['LetAny'],
+		lines: [
+			'\tIf TypeName(o) Like "TsProxy*" Then',
+			'\t\tLetAny Prop, o.Item(name)',
+			'\t\tExit Function',
+			'\tEnd If',
+		],
+	},
 	// (The properties of a function are in a Dictionary of its own.)
 	...['GetMember', 'SetMember', 'CallMember'].map((procedure) => ({
 		when: 'FunctionFields',

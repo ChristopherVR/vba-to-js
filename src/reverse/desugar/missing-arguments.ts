@@ -21,6 +21,12 @@ function calleeOf(e: Call): string | null {
 	return name && e.type === 'NewExpression' ? `new ${name}` : name;
 }
 
+/** `this.constructor` */
+const isOwn = (n: B.Node): boolean =>
+	n.type === 'MemberExpression' &&
+	n.object.type === 'ThisExpression' &&
+	keyName({ key: n.property, computed: n.computed } as unknown as B.Node) === 'constructor';
+
 export function missingArguments(project: Project): void {
 	const programs = project.files.map((f) => f.program);
 	const least = new Map<string, number>();
@@ -32,6 +38,33 @@ export function missingArguments(project: Project): void {
 			const name = calleeOf(e);
 			if (name && !e.arguments.some((a) => a.type === 'SpreadElement'))
 				note(name, e.arguments.length);
+		}
+	// `new this.constructor()` makes one of the class, or of any that extends it.
+	const all = programs.flatMap((p) =>
+		find(p, (n): n is B.ClassDeclaration => n.type === 'ClassDeclaration'),
+	);
+	const isOf = (
+		c: B.ClassDeclaration | undefined,
+		base: B.ClassDeclaration,
+		depth = 0,
+	): boolean => {
+		if (!c || c === base) return !!c;
+		const above = c.superClass?.type === 'Identifier' ? c.superClass.name : null;
+		return (
+			depth < 50 &&
+			!!above &&
+			isOf(
+				all.find((x) => x.id?.name === above),
+				base,
+				depth + 1,
+			)
+		);
+	};
+	for (const c of all)
+		for (const e of find(c.body, isCall)) {
+			if (e.type !== 'NewExpression' || !isOwn(plain(e.callee))) continue;
+			if (e.arguments.some((a) => a.type === 'SpreadElement')) continue;
+			for (const d of all) if (isOf(d, c)) note(`new ${d.id?.name}`, e.arguments.length);
 		}
 	const bases = new Map<string, string>();
 	// `new Urgent()` runs the constructor of the base where the class has none of its own.

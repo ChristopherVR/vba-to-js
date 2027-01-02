@@ -335,15 +335,18 @@ export class ClassWriter {
 				: '';
 		// `0 as Color`, for an Enum that has no such member.
 		const zero = v?.type === 'TSAsExpression' ? v.expression : v;
+		// (A Variant starts as Empty, which is undefined.)
+		const isOpen = this.ctx.handwritten && t.name === 'Variant';
 		const defaults =
 			!v ||
 			!zero ||
 			isNew ||
 			(v.type === 'NullLiteral' && t.nullText === true) ||
 			['Nothing', 'ZeroDate'].includes(v.type === 'Identifier' ? v.name : '') ||
-			(zero.type === 'NumericLiteral' && zero.value === 0) ||
-			(v.type === 'StringLiteral' && v.value === '') ||
-			(v.type === 'BooleanLiteral' && !v.value) ||
+			(!isOpen &&
+				((zero.type === 'NumericLiteral' && zero.value === 0) ||
+					(v.type === 'StringLiteral' && v.value === '') ||
+					(v.type === 'BooleanLiteral' && !v.value))) ||
 			(v.type === 'CallExpression' && !this.ctx.handwritten);
 		if (
 			(!defaults || (v && !isNew && this.ctx.handwritten && v.type === 'NewExpression')) &&

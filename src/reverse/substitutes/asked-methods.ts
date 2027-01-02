@@ -119,6 +119,27 @@ End Function`,
 	});
 }
 
+/** Gives TsSupport what makes an object of the class that another has. */
+export function provideLike({ ctx: { program, generated } }: Site): void {
+	generated.support.provide('NewLike', () => {
+		const cases = [...program.classes.values()].flatMap((c) => {
+			const declaration = program.classDeclaration(c.name);
+			if (!declaration || declaration.abstract) return [];
+			const name = vbaIdentifier(c.name);
+			return [`\t\tCase ${stringOut(name).text}: Set NewLike = New ${name}`];
+		});
+		return P(
+			['NewObject'],
+			`' A new object of the class of another one (Object.create(Object.getPrototypeOf(value))).
+Public Function NewLike(ByVal value As Object) As Object
+	Select Case TypeName(value)
+${[...cases, '\t\tCase Else: Set NewLike = NewObject()'].join('\n')}
+	End Select
+End Function`,
+		);
+	});
+}
+
 /** Gives TsSupport the methods that the classes of the program have. */
 export function provideAsked(x: Site): void {
 	const { support } = x.ctx.generated;
