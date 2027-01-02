@@ -98,19 +98,19 @@ End Sub
 
 Public Function TsLambdaStateMachineLambda(ByVal c As Variant, ByVal e As Variant) As Variant
     If Not initialised Then Initialise
-    TsLambdaStateMachineLambda = Array("loading", TsSupport.MergeObjects(c, TsSupport.NewObject("url", TsSupport.GetMember(e, "url"), "tries", TsSupport.Add(TsSupport.GetMember(c, "tries"), 1))))
+    TsLambdaStateMachineLambda = Array("loading", TsSupport.MergeObjects(TsSupport.FieldsOfAny(c), TsSupport.NewObject("url", TsSupport.GetMember(e, "url"), "tries", TsSupport.Add(TsSupport.GetMember(c, "tries"), 1))))
 End Function
 
 Public Function TsLambdaStateMachineLambda2(ByVal c As Variant, ByVal e As Variant) As Variant
     If Not initialised Then Initialise
-    TsLambdaStateMachineLambda2 = Array("ready", TsSupport.MergeObjects(c, TsSupport.NewObject("items", TsSupport.ArrayConcat(TsSupport.Walked(TsSupport.GetMember(c, "items")), TsSupport.Walked(TsSupport.GetMember(e, "items"))), "error", Empty)))
+    TsLambdaStateMachineLambda2 = Array("ready", TsSupport.MergeObjects(TsSupport.FieldsOfAny(c), TsSupport.NewObject("items", TsSupport.ArrayConcat(TsSupport.Walked(TsSupport.GetMember(c, "items")), TsSupport.Walked(TsSupport.GetMember(e, "items"))), "error", Empty)))
 End Function
 
 Public Function TsLambdaStateMachineLambda3(ByVal c As Variant, ByVal e As Variant) As Variant
     If Not initialised Then Initialise
     Dim choice As Variant
     If TsSupport.GetMember(c, "tries") < 3 Then
-        choice = Array("loading", TsSupport.MergeObjects(c, TsSupport.NewObject("tries", TsSupport.Add(TsSupport.GetMember(c, "tries"), 1))))
+        choice = Array("loading", TsSupport.MergeObjects(TsSupport.FieldsOfAny(c), TsSupport.NewObject("tries", TsSupport.Add(TsSupport.GetMember(c, "tries"), 1))))
     Else
         Dim subject As Variant
         Dim value As Variant
@@ -120,24 +120,24 @@ Public Function TsLambdaStateMachineLambda3(ByVal c As Variant, ByVal e As Varia
         Else
             TsSupport.LetAny value, subject
         End If
-        choice = Array("failed", TsSupport.MergeObjects(c, TsSupport.NewObject("error", TsSupport.ToText(TsSupport.GetMember(e, "reason")) & " (" & TsSupport.ToText(value) & ")")))
+        choice = Array("failed", TsSupport.MergeObjects(TsSupport.FieldsOfAny(c), TsSupport.NewObject("error", TsSupport.ToText(TsSupport.GetMember(e, "reason")) & " (" & TsSupport.ToText(value) & ")")))
     End If
     TsLambdaStateMachineLambda3 = choice
 End Function
 
 Public Function TsLambdaStateMachineLambda4(ByVal c As Variant) As Variant
     If Not initialised Then Initialise
-    TsLambdaStateMachineLambda4 = Array("idle", TsSupport.MergeObjects(c, TsSupport.NewObject("items", Array(), "url", Nothing)))
+    TsLambdaStateMachineLambda4 = Array("idle", TsSupport.MergeObjects(TsSupport.FieldsOfAny(c), TsSupport.NewObject("items", Array(), "url", Nothing)))
 End Function
 
 Public Function TsLambdaStateMachineLambda5(ByVal c As Variant, ByVal e As Variant) As Variant
     If Not initialised Then Initialise
-    TsLambdaStateMachineLambda5 = Array("loading", TsSupport.MergeObjects(c, TsSupport.NewObject("url", TsSupport.GetMember(e, "url"))))
+    TsLambdaStateMachineLambda5 = Array("loading", TsSupport.MergeObjects(TsSupport.FieldsOfAny(c), TsSupport.NewObject("url", TsSupport.GetMember(e, "url"))))
 End Function
 
 Public Function TsLambdaStateMachineLambda6(ByVal c As Variant) As Variant
     If Not initialised Then Initialise
-    TsLambdaStateMachineLambda6 = Array("idle", TsSupport.MergeObjects(c, TsSupport.NewObject("tries", 0, "error", Empty)))
+    TsLambdaStateMachineLambda6 = Array("idle", TsSupport.MergeObjects(TsSupport.FieldsOfAny(c), TsSupport.NewObject("tries", 0, "error", Empty)))
 End Function
 ' ==== Machine.cls
 VERSION 1.0 CLASS
@@ -688,6 +688,17 @@ Private Function ShowFields(ByVal value As Object, ByRef label As String) As Obj
     End Select
 End Function
 
+' The fields of a value that may be an object of a class, as a Dictionary; any other value as it is.
+Public Function FieldsOfAny(ByVal value As Variant) As Variant
+    If Not IsObject(value) Then
+        FieldsOfAny = value
+    ElseIf value Is Nothing Then
+        FieldsOfAny = Null
+    Else
+        Set FieldsOfAny = FieldsOf(value)
+    End If
+End Function
+
 ' The fields of an object of a class, as the Dictionary an object literal would be.
 Public Function FieldsOf(ByVal value As Object) As Object
     Dim label As String
@@ -726,6 +737,16 @@ Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Va
     If number <> 0 And number <> 438 Then Err.Raise number, source, text
 End Function
 
+' A field that only the class itself can read, as the class gives it.
+Private Function PrivateField(ByVal value As Object, ByVal name As String) As Variant
+    Dim fields As Object
+    Set fields = FieldsOf(value)
+    If fields Is Nothing Then Exit Function
+    If Not fields.Exists(name) Then Exit Function
+    If VarType(fields(name)) = vbString Then If Left$(fields(name), 1) = vbNullChar Then Exit Function
+    LetAny PrivateField, fields(name)
+End Function
+
 ' value.name where the kind of the value is not known: Empty for a key that is not there.
 Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Variant
     Dim out As Variant
@@ -735,6 +756,7 @@ Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Vari
             If name = "size" And Not value.Exists(name) Then out = value.Count Else LetAny out, DictGet(value, name)
         Else
             LetAny out, ReadProperty(value, name)
+            If IsEmpty(out) Then LetAny out, PrivateField(value, name)
         End If
     ElseIf IsEmpty(value) Or IsNull(value) Then
         Err.Raise 91

@@ -89,6 +89,15 @@ export class Receivers {
 		return null;
 	}
 
+	/** The type that is declared for a variable or a field, and what a variable starts with. */
+	declaredAs(e: B.Node): { readonly type: B.TSType | null; readonly init: B.Node | null } {
+		const node = e.type === 'Identifier' ? this.binding(e)?.node : null;
+		// (`const [ann, bob] = users`: one of the items.)
+		const isOne =
+			node?.type === 'VariableDeclarator' && /^(?:Identifier|ArrayPattern)$/.test(node.id.type);
+		return { type: this.typeOf(e), init: (isOne && node.init) || null };
+	}
+
 	/** The type that the declaration of a variable or a field says. */
 	private typeOf(e: B.Node): B.TSType | null {
 		if (e.type === 'Identifier') {

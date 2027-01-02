@@ -91,8 +91,8 @@ Public Sub main()
     Dim i2 As Long
     mapped = TsSupport.NewArray(TsSupport.ArrayLength(rules))
     For i2 = LBound(rules) To UBound(rules)
-        Dim r2 As Object
-        Set r2 = rules(i2)
+        Dim r2 As Variant
+        TsSupport.LetAny r2, rules(i2)
         TsSupport.LetAny result2, TsSupport.CallMember(r2, "check", found)
         If IsObject(result2) Then Set mapped(i2 - LBound(rules)) = result2 Else mapped(i2 - LBound(rules)) = result2
     Next

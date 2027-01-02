@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.294](./0.1.294) | 2027-01-02 | Objects of classes where a type asks only for fields, lists beside texts               |
 | [0.1.293](./0.1.293) | 2027-01-02 | Helpers with a map of their own, replace as a statement, spreads into slice            |
 | [0.1.292](./0.1.292) | 2027-01-02 | Enums named like VBA functions, methods lent to map, lookups with reduce               |
 | [0.1.291](./0.1.291) | 2027-01-02 | Lists in copies and in objects handed to plugins, lists that are made shorter          |

@@ -126,7 +126,7 @@ Caught2:
         On Error GoTo Rethrow
         Dim c As HttpError
         Set c = TsSupport.GetMember(e22, "cause")
-        returnValue = TsSupport.ObjectText(e22) & " <- " & c.message & " " & TsSupport.ObjectText(c.name) & " " & e22.name
+        returnValue = TsSupport.ObjectText(e22) & " <- " & c.message & " " & TsSupport.ObjectText(c.name) & " " & TsSupport.GetMember(e22, "name")
         returning = True
         GoTo Finally
 Tried:
@@ -844,6 +844,7 @@ Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Va
     On Error Resume Next
     Select Case name
         Case "cause": LetAny ReadProperty, value.cause
+        Case "name": LetAny ReadProperty, value.name
         Case "message": LetAny ReadProperty, value.message
         Case "bar": LetAny ReadProperty, value.bar
         Case "foo": LetAny ReadProperty, value.foo

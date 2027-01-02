@@ -19,6 +19,9 @@ type Member = B.MemberExpression | B.OptionalMemberExpression;
 const TEXTS =
 	/^(?:trim|trimStart|trimEnd|toUpperCase|toLowerCase|charAt|substring|substr|replace|replaceAll|padStart|padEnd|repeat|toString|toFixed)$/;
 
+/** Functions that give a basic value. */
+const TO_BASIC = /^(?:Number|String|Boolean|BigInt|parseInt|parseFloat|isNaN|isFinite)$/;
+
 /** Methods that only texts have. */
 const ONLY_TEXTS =
 	/^(?:trim|trimStart|trimEnd|toUpperCase|toLowerCase|charAt|charCodeAt|codePointAt|substring|substr|replace|replaceAll|padStart|padEnd|repeat|startsWith|endsWith|split|match|search|localeCompare)$/;
@@ -296,7 +299,7 @@ export class Places extends Patterns {
 			if ((callee as B.Identifier).name === 'Array')
 				return making(e, args.length > 1 ? args[0] : undefined);
 			if (!READS.test((callee as B.Identifier).name)) for (const a of args) a.keep(true);
-			return new Cell();
+			return TO_BASIC.test((callee as B.Identifier).name) ? new Cell().mix() : new Cell();
 		}
 		const name = fieldName(callee.property, callee.computed);
 		const on = plain(callee.object);
@@ -314,11 +317,12 @@ export class Places extends Patterns {
 		if (name === null) return this.invoke(this.of(callee), args, spread);
 		const at = this.privates.get(callee.property);
 		const isDeclared = !!at || this.fields.has(name) || this.methods.has(name);
+		if (!isDeclared && TEXTS.test(name)) return new Cell().mix();
 		const own =
 			isDeclared || !isListMethod(name)
 				? this.invoke(this.field(name, callee.property), args, spread)
 				: null;
-		if (!isListMethod(name)) return own ?? (TEXTS.test(name) ? new Cell().mix() : new Cell());
+		if (!isListMethod(name)) return own ?? new Cell();
 		const list = this.of(on);
 		const [first] = args;
 		if (first && /^(?:last)?(?:indexOf|IndexOf|includes)$/.test(name))

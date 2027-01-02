@@ -9,7 +9,7 @@ import { vbaIdentifier } from '../own-names';
 import { P } from '../support-procedure';
 import { atom, stringOut, type Out } from '../syntax';
 import { fieldsOf } from './class-fields';
-import { classFields } from './shown-fields';
+import { classFields, listable } from './shown-fields';
 
 /** The class of an object, `this` too. */
 export const ownerOf = (x: ExpressionWriter, e: B.Node): ClassInfo | null =>
@@ -42,7 +42,10 @@ export function copied(x: ExpressionWriter, e: B.Expression): string {
 			e,
 			'This copy of an object with methods has no VBA form (VBA has to know every property): name the properties in place of the spread, or write a class with a method that makes the copy',
 		);
-	return x.text(e);
+	// A value of no known type may be an object of a class too.
+	const t = x.ctx.handwritten ? x.kindOf(e) : null;
+	const isUnknown = x.ctx.handwritten && (!t || (t.name === 'Variant' && !t.dict && !t.json));
+	return isUnknown ? listable(x.ctx, x.text(e)) : x.text(e);
 }
 
 /** `Object.assign(o, ...sources)` into an object of a class, whose members are stored by name. */

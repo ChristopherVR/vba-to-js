@@ -8,6 +8,8 @@ import type { StaticTypes } from '../static-types';
 import type { VbaType } from '../types';
 import { plain } from './events';
 import type { Kind } from './heap';
+import { Parents } from '../parents';
+import { Texts } from './texts';
 
 const lower = (s: string): string => s.toLowerCase();
 
@@ -148,6 +150,16 @@ export class Model {
 		const name = property.type === 'Identifier' ? property.name : '';
 		const pattern = name === 'exec' ? object : name === 'match' ? call.arguments[0] : null;
 		return pattern?.type === 'RegExpLiteral';
+	}
+
+	private texts: Texts | null = null;
+
+	/** Whether a variable of which nothing says the type is used as a text is. */
+	isText(e: B.Identifier): boolean {
+		const b = this.binding(e);
+		if (!b || this.kind(e) !== 'unknown') return false;
+		this.texts ??= new Texts(new Parents(this.files()));
+		return this.texts.has(b);
 	}
 
 	/** Null for a basic value, of which nothing is shared. */

@@ -138,6 +138,8 @@ export class KeyNames {
 		// What a caught value is asked for.
 		if (/^(?:message|name|stack|cause)$/.test(name)) {
 			const isCaught = of?.type === 'Identifier' && this.caught.has(of.name);
+			// (`report({ message: 'x' })` beside `report(error)`: a record lacks what an error has.)
+			if (isCaught && this.keys.has('message')) return true;
 			return name === 'name' && this.stores && !isCaught;
 		}
 		if (of && this.asked.has(of)) return true;

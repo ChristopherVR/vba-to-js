@@ -142,7 +142,7 @@ export abstract class ExpressionFlow extends ChangeTracker {
 				const h = this.cellOf(e);
 				if (!h) return NOTHING;
 				const b = this.model.binding(e);
-				if (b?.kind === 'function') return NOTHING;
+				if (b?.kind === 'function' || this.model.isText(e)) return NOTHING;
 				const v = this.get(h, this.model.kind(e));
 				this.readHolder(h);
 				this.named(e, v);

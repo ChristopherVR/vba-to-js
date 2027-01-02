@@ -17,7 +17,8 @@ export function sayUses(program: B.Program, places: Places, types: ListTypes): v
 	/** `isList`: nothing but a list is used like this. */
 	const said = (e: B.Node, isList: boolean): B.Expression | null => {
 		const at = plain(e);
-		const isRead = /^(?:(?:Optional)?(?:Member|Call)|Conditional|Logical)Expression$/.test(at.type);
+		const isRead =
+			/^(?:(?:Optional)?(?:Member|Call)|Conditional|Logical|Assignment)Expression$/.test(at.type);
 		// (A variable that holds nothing else has its type where it is declared.)
 		const isOpen = at.type === 'Identifier' && isList && !places.isTyped(at);
 		if (!isRead && !isOpen) return null;

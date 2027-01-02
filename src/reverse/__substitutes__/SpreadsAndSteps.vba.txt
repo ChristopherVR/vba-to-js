@@ -510,7 +510,7 @@ Public Sub TsLambdacase11add(ByVal env As SpreadsAndStepsEnv, ByVal s As String,
     Else
         Set choice = TsSupport.NewObject()
     End If
-    TsSupport.ArrayPush items, TsSupport.MergeObjects(TsSupport.NewObject("s", s, "p", 1), value2, choice)
+    TsSupport.ArrayPush items, TsSupport.MergeObjects(TsSupport.NewObject("s", s, "p", 1), TsSupport.FieldsOfAny(value2), choice)
     env.ls = items
 End Sub
 
@@ -712,7 +712,7 @@ Public Function case34() As String
         Set value2 = TsSupport.NewObject("c", 4)
     End If
     Dim more As Object
-    Set more = TsSupport.MergeObjects(base, TsSupport.NewObject("b", 3), value2)
+    Set more = TsSupport.MergeObjects(base, TsSupport.NewObject("b", 3), TsSupport.FieldsOfAny(value2))
     case34 = TsSupport.JsonText(more) & Join(TsSupport.ArrayConcat(TsSupport.NewBag34(Array("x", "y")).iterate), ",")
 End Function
 Public Sub main()
@@ -933,7 +933,7 @@ Public Function add(ByVal s As String, Optional ByVal options As Variant) As O1
     If TsSupport.IsTruthy(value3) Then
         Set value3 = TsSupport.NewObject("vat", vat)
     End If
-    TsSupport.ArrayPush lines, TsSupport.MergeObjects(TsSupport.NewObject("s", s & qty), value3)
+    TsSupport.ArrayPush lines, TsSupport.MergeObjects(TsSupport.NewObject("s", s & qty), TsSupport.FieldsOfAny(value3))
     Set add = Me
 End Function
 
@@ -1026,7 +1026,7 @@ Public Function add(ByVal s As String, Optional ByVal options2 As Variant) As O1
     Else
         Set choice = TsSupport.NewObject()
     End If
-    TsSupport.ArrayPush ls, TsSupport.MergeObjects(TsSupport.NewObject("s", s), value2, choice)
+    TsSupport.ArrayPush ls, TsSupport.MergeObjects(TsSupport.NewObject("s", s), TsSupport.FieldsOfAny(value2), choice)
     Set add = Me
 End Function
 Public Function tot() As String
@@ -2401,6 +2401,17 @@ Private Function ShowFields(ByVal value As Object, ByRef label As String) As Obj
     End Select
 End Function
 
+' The fields of a value that may be an object of a class, as a Dictionary; any other value as it is.
+Public Function FieldsOfAny(ByVal value As Variant) As Variant
+    If Not IsObject(value) Then
+        FieldsOfAny = value
+    ElseIf value Is Nothing Then
+        FieldsOfAny = Null
+    Else
+        Set FieldsOfAny = FieldsOf(value)
+    End If
+End Function
+
 ' The fields of an object of a class, as the Dictionary an object literal would be.
 Public Function FieldsOf(ByVal value As Object) As Object
     Dim label As String
@@ -2480,6 +2491,16 @@ Private Function ReadProperty(ByVal value As Object, ByVal name As String) As Va
     If number <> 0 And number <> 438 Then Err.Raise number, source, text
 End Function
 
+' A field that only the class itself can read, as the class gives it.
+Private Function PrivateField(ByVal value As Object, ByVal name As String) As Variant
+    Dim fields As Object
+    Set fields = FieldsOf(value)
+    If fields Is Nothing Then Exit Function
+    If Not fields.Exists(name) Then Exit Function
+    If VarType(fields(name)) = vbString Then If Left$(fields(name), 1) = vbNullChar Then Exit Function
+    LetAny PrivateField, fields(name)
+End Function
+
 ' value.name where the kind of the value is not known: Empty for a key that is not there.
 Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Variant
     Dim out As Variant
@@ -2489,6 +2510,7 @@ Public Function GetMember(ByVal value As Variant, ByVal name As Variant) As Vari
             If name = "size" And Not value.Exists(name) Then out = value.Count Else LetAny out, DictGet(value, name)
         Else
             LetAny out, ReadProperty(value, name)
+            If IsEmpty(out) Then LetAny out, PrivateField(value, name)
         End If
     ElseIf IsEmpty(value) Or IsNull(value) Then
         Err.Raise 91
