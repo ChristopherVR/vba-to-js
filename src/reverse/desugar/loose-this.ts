@@ -5,7 +5,9 @@
 import type * as B from '@babel/types';
 import { plain } from '../array-changes';
 import type { HandFile, Project } from './files';
-import { functionTables } from './function-tables';
+import { functionTables, saysThis } from './function-tables';
+import { ownNamesOf } from './globals';
+import { lentMethods } from './lent-methods';
 import { isMember, memberName } from './methods';
 import {
 	block,
@@ -76,7 +78,9 @@ export function looseThis(project: Project): ReadonlySet<B.Node> {
 	// (What a decorator gives back is a method, which the decorators' pass knows.)
 	const isDecorator = (n: B.Node): n is B.Decorator => n.type === 'Decorator';
 	if (project.files.some(({ program }) => find(program, isDecorator).length)) return new Set();
-	const tables = functionTables(project);
+	const inTables = functionTables(project);
+	const lent = lentMethods(project, saysThis);
+	const tables = new Set([...inTables, ...lent.functions]);
 	const found = new Map<Plain, { all: B.ThisExpression[]; asks: boolean }>();
 	for (const file of project.files) {
 		walked(file);
@@ -106,7 +110,8 @@ export function looseThis(project: Project): ReadonlySet<B.Node> {
 		if (said) target.typeAnnotation = typed(t);
 		f.body.body.unshift(taken);
 	}
-	for (const { program } of project.files) heldCalls(program, keptIn(project));
+	const kept = new Set([...keptIn(project), ...lent.names]);
+	for (const file of project.files) heldCalls(file, kept);
 	return new Set(found.keys());
 }
 
@@ -136,14 +141,17 @@ function keptIn(project: Project): ReadonlySet<string> {
 }
 
 /** `this.fn(x)` of such a field: the object that has it is the `this` of the function. */
-function heldCalls(program: B.Program, kept: ReadonlySet<string>): void {
+function heldCalls(file: HandFile, kept: ReadonlySet<string>): void {
+	const own = ownNamesOf(file);
 	const made = new Set<B.Node>();
-	rewrite(program, (n) => {
+	rewrite(file.program, (n) => {
 		if (n.type !== 'CallExpression' || made.has(n) || !isMember(n.callee)) return undefined;
 		const { object } = n.callee;
 		const name = memberName(n.callee);
 		if (n.callee.computed || !name || !kept.has(name)) return undefined;
 		if (object.type === 'Super' || hasCall(object)) return undefined;
+		// (`console.log` is none, whatever field is called `log`.)
+		if (object.type === 'Identifier' && !own.has(object.name)) return undefined;
 		const to = copyOf(object) as B.Expression;
 		const on = calledOn(n.callee, to, n.arguments as B.Expression[]);
 		made.add(on);

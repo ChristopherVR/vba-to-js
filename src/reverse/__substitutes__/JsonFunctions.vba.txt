@@ -1479,7 +1479,18 @@ Public Sub JsonStoreAt(ByRef target As Variant, ByRef value As Variant, ByRef st
     Dim inner As Variant, n As Long, key As Variant
     If IsObject(target) Then
         If TypeName(target) <> "Dictionary" Then
+            If VarType(steps(at)) <> vbString Then
+                ' An item of a list that several names share.
+                inner = target.items
+                JsonStoreAt inner, value, steps, at
+                target.items = inner
+                Exit Sub
+            End If
             ' A field of an object of a class.
+            If at = UBound(steps) Then
+                If IsObject(value) Then CallByName target, steps(at), VbSet, value Else CallByName target, steps(at), VbLet, value
+                Exit Sub
+            End If
             If IsObject(CallByName(target, steps(at), VbGet)) Then Set inner = CallByName(target, steps(at), VbGet) Else inner = CallByName(target, steps(at), VbGet)
             JsonStoreAt inner, value, steps, at + 1
             If Not IsObject(inner) Then CallByName target, steps(at), VbLet, inner

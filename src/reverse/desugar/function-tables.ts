@@ -5,11 +5,12 @@
 import type * as B from '@babel/types';
 import { plain } from '../array-changes';
 import type { Project } from './files';
+import { asFunction } from './lent-methods';
 import { isMember, memberName } from './methods';
 import { find, isFunction, keyName, rewrite } from './rewrite';
 
 /** Whether a function says `this` outside of the functions in it. */
-function saysThis(f: B.Node): boolean {
+export function saysThis(f: B.Node): boolean {
 	let out = false;
 	rewrite(f, (n) => {
 		if (n !== f && isFunction(n) && n.type !== 'ArrowFunctionExpression') return false;
@@ -78,12 +79,7 @@ export function functionTables(project: Project): ReadonlySet<B.Node> {
 	const out = new Set<B.Node>();
 	for (const o of tables.values())
 		for (const p of o?.properties ?? []) {
-			if (p.type === 'ObjectMethod') {
-				const { params, body, async, returnType, loc } = p;
-				const f = { type: 'FunctionExpression', id: null, params, body, async, returnType, loc };
-				Object.assign(p, { type: 'ObjectProperty', value: f, shorthand: false });
-				for (const key of ['params', 'body', 'kind', 'method']) Reflect.deleteProperty(p, key);
-			}
+			if (p.type === 'ObjectMethod') asFunction(p);
 			out.add((p as unknown as B.ObjectProperty).value);
 		}
 	return out;

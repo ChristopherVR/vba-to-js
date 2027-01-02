@@ -90,9 +90,15 @@ class MethodValues {
 	private readonly held: HeldFunctions;
 	private readonly named: NamedMethods;
 
+	/** The method a member names; a function that takes its `this` from the call is a value. */
+	private methodOf(e: Access): Method | null {
+		const found = this.methods.of(e);
+		return found && this.loose.has(found.m) ? null : found;
+	}
+
 	/** A function that calls the method of an object. */
 	private value(e: Access, given: B.Expression[] = []): B.Expression | null {
-		const found = this.methods.of(e);
+		const found = this.methodOf(e);
 		if (!found || this.methods.prototype(e.object) || e.object.type === 'Super') return null;
 		if (this.fields.has(found.m)) return null;
 		if (found.optional) {
@@ -157,7 +163,7 @@ class MethodValues {
 					? list.elements
 					: [{ type: 'SpreadElement', argument: list }]
 		) as B.Expression[];
-		const found = isMember(f) ? this.methods.of(f) : null;
+		const found = isMember(f) ? this.methodOf(f) : null;
 		if (!isMember(f) || !found) return this.free(f, how, to, args, found);
 		const on = this.receiver(f, to);
 		if (!on) {

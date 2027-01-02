@@ -3,6 +3,7 @@
 // holds that array too, both need the object that shares it.
 import type * as B from '@babel/types';
 import { plain } from '../../array-changes';
+import { annotationOf } from '../annotations';
 import type { Project } from '../files';
 import { find, isFunction, keyName } from '../rewrite';
 import type { Binding } from '../steps/bindings';
@@ -67,14 +68,27 @@ function isCopied(a: B.Node, own: Binding | null | undefined): boolean {
 	return own.fn !== null && own.uses.some((u) => u.fns[0] !== own.fn);
 }
 
+/** Whether nothing says the type of a parameter: VBA gets the value of it then, not the variable. */
+function isUntyped({ node }: Binding): boolean {
+	const p = node.type === 'TSParameterProperty' ? node.parameter : node;
+	return !annotationOf(p.type === 'AssignmentPattern' ? p.left : p);
+}
+
 /** The arrays that a function value changes, which it is given: `(log) => log.push('x')`. */
-function changedByCallbacks(project: Project, places: Places): Set<Cell> {
+function changedByCallbacks(
+	project: Project,
+	places: Places,
+	/** Gets those that come by value. */
+	byValue: Set<Cell>,
+): Set<Cell> {
 	const kept = new Set(project.files.flatMap((f) => [...keptFunctions(f.program, places)]));
 	const out = new Set<Cell>();
 	for (const { array, cell } of places.changes.values()) {
 		const at = plain(array);
 		const own = at.type === 'Identifier' ? places.binding(at) : null;
-		if (own?.kind === 'parameter' && own.fn && kept.has(own.fn)) out.add(cell.root);
+		if (own?.kind !== 'parameter' || !own.fn || !kept.has(own.fn)) continue;
+		out.add(cell.root);
+		if (isUntyped(own)) byValue.add(cell.root);
 	}
 	return out;
 }
@@ -137,7 +151,8 @@ function changedByMethods(project: Project, places: Places, kept: ReadonlySet<B.
 /** The arrays that a kept function changes and that something else has too. */
 export function changedLater(project: Project, places: Places): Set<Cell> {
 	const out = new Set<Cell>();
-	const handed = changedByCallbacks(project, places);
+	const byValue = new Set<Cell>();
+	const handed = changedByCallbacks(project, places, byValue);
 	const all = new Set(project.files.flatMap((f) => [...keptFunctions(f.program, places)]));
 	for (const cell of changedByMethods(project, places, all)) out.add(cell);
 	const changed = new Set([...places.changes.values()].map(({ cell }) => cell.root));
@@ -167,9 +182,9 @@ export function changedLater(project: Project, places: Places): Set<Cell> {
 		for (const c of find(program, (n): n is B.CallExpression => n.type === 'CallExpression'))
 			for (const a of c.arguments) {
 				const own = a.type === 'Identifier' ? places.binding(a) : null;
-				if (handed.size && isCopied(a, own)) {
+				if (handed.size) {
 					const { root } = places.of(a);
-					if (handed.has(root)) out.add(root);
+					if (byValue.has(root) || (handed.has(root) && isCopied(a, own))) out.add(root);
 				}
 				if (!own || !isKept(own)) continue;
 				const { root } = places.of(a);

@@ -10,6 +10,7 @@ import { declared, type Project } from '../files';
 import { exported, find, id, isFunction, rewrite, typed } from '../rewrite';
 import { code } from '../steps/code';
 import type { Cell } from './cell';
+import { listsThemselves } from './itself';
 import { changedLater } from './kept';
 import { fieldName } from './patterns';
 import { Places } from './places';
@@ -141,6 +142,11 @@ export function sharedLists(project: Project, unshown: Unshown | null): string |
 	const programs = project.files.map((f) => f.program);
 	for (const p of programs) for (const n of find(p, (_): _ is B.Node => true)) annotate(n);
 	for (const f of project.files) if (f.untyped) sayUses(f.program, places, types);
+	for (const p of programs)
+		listsThemselves(p, (on) => {
+			const { root } = places.of(on);
+			return cells.has(root) && !root.made.has(plain(on));
+		});
 	const made = new Map<B.Node, Cell>();
 	for (const cell of cells)
 		for (const n of cell.made) {

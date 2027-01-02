@@ -5,6 +5,7 @@ import { plain } from '../../array-changes';
 import { annotationOf } from '../annotations';
 import type { Project } from '../files';
 import { find, isFunction } from '../rewrite';
+import { supportName } from '../support-call';
 import { Cell } from './cell';
 import { libraryCall, READS } from './library';
 import { Maps } from './maps';
@@ -266,6 +267,8 @@ export class Places extends Patterns {
 
 	private call(e: Call): Cell {
 		const callee = plain(e.callee);
+		// `handler.call(to, list)`: the function, and the last argument, with the object it is given.
+		if (/^(?:With|Given)This$/.test(supportName(e) ?? '')) return this.of(e.arguments[0] as B.Node);
 		const nodes = e.arguments as B.Node[];
 		const args = nodes.map((a) => this.of(a.type === 'SpreadElement' ? a.argument : a));
 		const spread = nodes.map((a) => a.type === 'SpreadElement');
