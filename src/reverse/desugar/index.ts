@@ -12,6 +12,7 @@ import { localClasses, localEnums, namedClasses } from './local-classes';
 import { argumentsObjects } from './arguments-object';
 import { errorDetails } from './error-details';
 import { selfNames } from './self-names';
+import { addedMembers } from './added-members';
 import { assignedFields } from './assigned-fields';
 import { asyncStreams } from './async-streams';
 import { caught } from './caught';
@@ -146,6 +147,7 @@ export function desugar(
 	selfNames(project);
 	errorDetails(project);
 	new ConstantKeys(project).nameSymbols();
+	addedMembers(project);
 	assignedFields(project);
 	functionDetails(project);
 	inheritedStatics(project);

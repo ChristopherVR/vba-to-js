@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.281](./0.1.281) | 2027-01-02 | Methods picked by name, members added later and classes that extend Array to VBA       |
 | [0.1.280](./0.1.280) | 2027-01-02 | Plain JavaScript to VBA: missing members, short rows, defaults, files that register    |
 | [0.1.279](./0.1.279) | 2027-01-02 | Lists in copied objects, properties defined in constructors, records keyed by data     |
 | [0.1.278](./0.1.278) | 2027-01-02 | Comparisons counted as numbers, recursive readers of a list, fields and parameters     |

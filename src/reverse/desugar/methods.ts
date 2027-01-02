@@ -130,7 +130,21 @@ export class Methods {
 		const key = plain(e.property);
 		if (!e.computed || e.object.type === 'Super' || this.isConstant(key)) return false;
 		const on = this.receivers.of(e.object);
-		return !!on && on !== 'other' && /^Class/.test(on.type);
+		if (!on || on === 'other') return false;
+		// (`this[this.length - 1]` is an item, as that of a class which extends Array.)
+		if (key.type === 'BinaryExpression' && key.operator !== '+') return false;
+		return /^Class/.test(on.type) || this.isActing(on);
+	}
+
+	/** An object with methods, which is one of a class in VBA. */
+	private isActing(on: Holder): on is B.ObjectExpression {
+		return on.type === 'ObjectExpression' && on.properties.some((p) => p.type === 'ObjectMethod');
+	}
+
+	/** Whether what `o[name]` gives may be a function that a field holds, and no method. */
+	holdsFunctions(e: Access): boolean {
+		const on = this.receivers.of(e.object);
+		return !!on && on !== 'other' && this.isActing(on);
 	}
 
 	binding(e: B.Node): Binding | null {

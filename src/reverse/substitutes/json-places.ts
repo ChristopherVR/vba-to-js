@@ -112,8 +112,11 @@ export class JsonPlaces {
 	/** Whether a record may be without the field that `o.name` reads. */
 	isLoose(e: B.MemberExpression | B.OptionalMemberExpression): boolean {
 		const t = this.x.kindOf(e.object);
-		if (!t?.shape || !this.x.ctx.handwritten || e.property.type !== 'Identifier') return false;
-		return fieldOf(t, e.computed ? null : e.property.name)?.optional === true;
+		if (!this.x.ctx.handwritten || e.property.type !== 'Identifier') return false;
+		const field = t?.shape && fieldOf(t, e.computed ? null : e.property.name);
+		if (field) return field.optional;
+		// (Plain JavaScript reads what nothing has given the object, and that is no mistake there.)
+		return t?.dict === 'record' && !e.computed && this.x.ctx.program.untyped.size > 0;
 	}
 
 	/** The key of a part as VBA text. */

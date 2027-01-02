@@ -6,7 +6,7 @@ import { plain } from '../array-changes';
 import { declared, moduleName, type HandFile, type Project } from './files';
 import { nameOf } from './name-index';
 import { asMethod, usesThis } from './object-members';
-import { optionsIn, partsByType } from './option-copies';
+import { optionsIn, optionsSaid, partsByType } from './option-copies';
 import { copyOf, find, id, keyName, member, rewrite } from './rewrite';
 import { Bindings, type Binding } from './steps/bindings';
 
@@ -100,10 +100,22 @@ class ObjectCopies {
 				if (byType) replaced = after;
 				shape = byType ?? shape;
 			}
-			const options = shape ? null : optionsIn(this.project, names, p.argument);
+			const isOwnMethod = (name: string): boolean =>
+				(all.get(name) ?? []).some((q) => q.type === 'ObjectMethod');
+			const options = shape
+				? null
+				: (optionsIn(this.project, names, p.argument) ??
+					(file.untyped && [...all.keys()].some(isOwnMethod)
+						? optionsSaid(this.project, names, file.program, p.argument, isOwnMethod)
+						: null));
 			if (options) {
-				if ([...options.names].some((name) => !all.has(name))) return null;
+				if ([...options.names].some((name) => !all.has(name) && !options.always.has(name)))
+					return null;
 				for (const name of options.names) {
+					if (!all.has(name)) {
+						add(name, property(name, member(p.argument as B.Expression, name)));
+						continue;
+					}
 					const [before, ...more] = all.get(name) ?? [];
 					const made = before && !more.length ? options.merged(name, before) : null;
 					if (!made) return null;

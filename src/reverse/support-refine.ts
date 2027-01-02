@@ -54,9 +54,8 @@ const REFINEMENTS: readonly Refinement[] = [
 			'\tEnd If',
 		],
 	},
-	...['MakeFunction', 'SymbolNew', 'SymbolFor'].map((when) => {
-		const [is, kind] =
-			when === 'MakeFunction' ? ['IsFunction', 'function'] : ['IsSymbol', 'symbol'];
+	...['MakeFunction', 'MethodOf', 'SymbolNew', 'SymbolFor'].map((when) => {
+		const [is, kind] = when.startsWith('M') ? ['IsFunction', 'function'] : ['IsSymbol', 'symbol'];
 		return {
 			when,
 			asked: true,

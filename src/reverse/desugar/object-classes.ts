@@ -3,6 +3,7 @@
 // when the object is made. A variable that changes afterwards is shared (shared-variables.ts), and
 // the name of the object itself is `this`.
 import type * as B from '@babel/types';
+import type { Grown } from './added-members';
 import { isActing } from '../acting-types';
 import type { LiteralPart } from './class-origin';
 import { analyseCaptures, type Binding, type CaptureAnalysis } from '../substitutes/capture';
@@ -28,6 +29,7 @@ import {
 } from './object-members';
 import { placeType } from './object-places';
 import { nameOf } from './name-index';
+import type { Unlisted } from './private-names';
 import { place, SharedVariables, sharesArray } from './shared-variables';
 
 type Uses = ReadonlyMap<string, { readonly binding: Binding; readonly uses: Set<B.Identifier> }>;
@@ -366,11 +368,13 @@ export class ObjectClasses {
 			field(owner.key, self(), true, t);
 		}
 		if (this.file.untyped)
-			for (const key of ownNames(methods))
+			for (const key of new Set([...ownNames(methods), ...((o as Grown).added ?? [])]))
 				if (!o.properties.some((p) => keyName(p) === key) && !body.some((m) => keyName(m) === key))
 					body.unshift({
 						...{ type: 'ClassProperty', key: id(key), value: null, accessibility: 'public' },
+						...{ optional: true, added: true },
 					} as unknown as B.ClassProperty);
+		const added = body.flatMap((m) => ((m as Unlisted).added ? [keyName(m) as string] : []));
 		for (const m of methods)
 			body.push({ ...m, type: 'ClassMethod', static: false } as unknown as B.ClassMethod);
 		if (params.length)
@@ -390,7 +394,7 @@ export class ObjectClasses {
 			type: 'ClassDeclaration',
 			id: id(name),
 			superClass: null,
-			body: { type: 'ClassBody', body, ofLiteral: partsOf(o, givers) },
+			body: { type: 'ClassBody', body, ofLiteral: partsOf(o, givers, added) },
 			...(contracts.length && {
 				implements: contracts.map((c) => ({
 					type: 'TSExpressionWithTypeArguments',
@@ -406,7 +410,7 @@ export class ObjectClasses {
 	}
 }
 
-function partsOf(o: B.ObjectExpression, hidden: ReadonlySet<string>): LiteralPart[] {
+function partsOf(o: Grown, hidden: ReadonlySet<string>, added: readonly string[]): LiteralPart[] {
 	const parts = new Map<string, string | null>();
 	for (const p of o.properties) {
 		const name = p.type === 'SpreadElement' ? null : keyName(p);
@@ -417,7 +421,17 @@ function partsOf(o: B.ObjectExpression, hidden: ReadonlySet<string>): LiteralPar
 		else if (before === '[Getter]' || before === '[Setter]') parts.set(name, '[Getter/Setter]');
 		else parts.set(name, p.kind === 'get' ? '[Getter]' : '[Setter]');
 	}
-	return [...parts].map(([name, says]) => ({ name, says }));
+	for (const name of added) parts.set(name, null);
+	// (What is stored later comes after what the literal says, in the order of the program.)
+	const place = (name: string): number => {
+		const at = o.stored?.indexOf(name) ?? -1;
+		// (What only a method gives comes between the two.)
+		return at < 0 && added.includes(name) ? (o.beside ?? 0) - 0.5 : at;
+	};
+	return [...parts]
+		.map(([name, says]) => ({ name, says }))
+		.sort((a, b) => place(a.name) - place(b.name));
 }
 
-const called = (name: string): string => `[Function: ${name}]`;
+const called = (name: string): string =>
+	name === '(anonymous)' ? '[Function (anonymous)]' : `[Function: ${name}]`;

@@ -5,6 +5,8 @@
 import type * as B from '@babel/types';
 import type { ClassPlace, Project } from './files';
 import { membersOf } from './parts';
+import { keyword } from './support-call';
+import { Receivers } from './receivers';
 import { copyOf, find, id, keyName, member, rewrite, run, self, store } from './rewrite';
 
 export type CollectionKind = 'Map' | 'Set' | 'Array';
@@ -41,6 +43,13 @@ const FILL: Readonly<Record<CollectionKind, (name: string, field: string, set: s
 	};
 
 type Call = B.CallExpression | B.NewExpression;
+
+/** What gives the collection itself back. */
+const ADDS: Readonly<Record<CollectionKind, string | null>> = {
+	Map: 'set',
+	Set: 'add',
+	Array: null,
+};
 
 const isSuperCall = (n: B.Node): n is B.CallExpression =>
 	n.type === 'CallExpression' && n.callee.type === 'Super';
@@ -112,7 +121,10 @@ export class CollectionClasses {
 			node.superClass as B.Node,
 			`A VBA class cannot extend ${kind}: ${root.name} holds one in ${field}, and what it does not have itself is asked of ${field}${kind === 'Array' ? ' (map, filter and slice give a plain array)' : ''}`,
 		);
-		for (const c of family) this.superUses(c, field);
+		for (const c of family) this.superUses(c, field, kind, family);
+
+		if (this.isChained(family, ADDS[kind]))
+			node.body.body.push(...this.adder(ADDS[kind] as string, field));
 
 		// `new Registry(entries)`, where no constructor of the program takes them.
 		const plain = new Set(
@@ -149,7 +161,11 @@ export class CollectionClasses {
 		const type = {
 			type: 'TSTypeReference',
 			typeName: id(kind),
-			...(node.superTypeParameters && { typeParameters: copyOf(node.superTypeParameters) }),
+			...(node.superTypeParameters
+				? { typeParameters: copyOf(node.superTypeParameters) }
+				: kind === 'Array' && {
+						typeParameters: { type: 'TSTypeParameterInstantiation', params: [keyword('Any')] },
+					}),
 		} as B.TSTypeReference;
 		const members = membersOf(
 			`${field}: any = ${kind === 'Array' ? '[]' : `new ${kind}()`};`,
@@ -191,21 +207,49 @@ export class CollectionClasses {
 		node.superTypeParameters = null;
 	}
 
+	/** Whether `registry.set(k, v)` is used for the registry it gives back: the class gets a `set` then. */
+	private isChained(family: readonly ClassPlace[], add: string | null): boolean {
+		if (!add || family.some((c) => declares(c, add))) return false;
+		const all = new Set<B.Node>(family.map((c) => c.node));
+		const receivers = (this.receivers ??= new Receivers(this.project, true));
+		let isUsed = false;
+		for (const { program } of this.project.files)
+			rewrite(program, (n, parent) => {
+				if (isUsed || n.type !== 'CallExpression' || parent?.type === 'ExpressionStatement') return;
+				const { callee: f } = n;
+				if (f.type !== 'MemberExpression' || keyName({ key: f.property } as B.Node) !== add) return;
+				if (/^(?:ThisExpression|Super)$/.test(f.object.type)) return;
+				isUsed = all.has(receivers.of(f.object) as B.Node);
+			});
+		return isUsed;
+	}
+
+	private receivers: Receivers | null = null;
+
 	private adder(add: string, field: string): B.ClassBody['body'] {
 		return membersOf(
 			add === 'add'
-				? `add(value: any): any { this.${field}.add(value); return this; }`
-				: `set(key: any, value: any): any { this.${field}.set(key, value); return this; }`,
+				? `add(value: any): this { this.${field}.add(value); return this; }`
+				: `set(key: any, value: any): this { this.${field}.set(key, value); return this; }`,
 		);
 	}
 
 	/** `super.set(k, v)` is `this.items.set(k, v)`, unless a class in between has a `set`. */
-	private superUses(c: ClassPlace, field: string): void {
+	private superUses(
+		c: ClassPlace,
+		field: string,
+		kind: CollectionKind,
+		family: readonly ClassPlace[],
+	): void {
 		const bases = this.line(c).slice(1);
 		rewrite(c.node.body, (n, parent) => {
 			const m = n.type === 'CallExpression' ? n.callee : n;
-			if (m.type !== 'MemberExpression' || m.object.type !== 'Super') return;
+			if (m.type !== 'MemberExpression') return;
 			const name = m.property.type === 'Identifier' && !m.computed ? m.property.name : null;
+			// `return this.set(k, v)` of a class that has no `set` of its own gives the object back too.
+			const isOwn = m.object.type === 'ThisExpression' && n !== m && name === ADDS[kind];
+			if (m.object.type !== 'Super' && !(isOwn && !family.some((f) => declares(f, name ?? ''))))
+				return;
 			if (name === null || bases.some((b) => declares(b, name))) return;
 			m.object = member(self(), field);
 			// Both give the object back.

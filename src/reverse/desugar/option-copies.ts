@@ -19,7 +19,8 @@ import {
 	member,
 	type Made,
 } from './rewrite';
-import type { Bindings } from './steps/bindings';
+import { saidOptions } from './said-options';
+import type { Binding, Bindings } from './steps/bindings';
 
 type Property = B.ObjectExpression['properties'][number];
 
@@ -27,6 +28,8 @@ export interface Options {
 	/** What the type has, of which each may be left out. */
 	readonly names: ReadonlySet<string>;
 	readonly methods: ReadonlySet<string>;
+	/** What is given every time, whatever the object had before. */
+	readonly always: ReadonlySet<string>;
 	/** The property that takes what is given, or else what `p` says. */
 	merged(name: string, p: Property): Property | null;
 }
@@ -114,6 +117,46 @@ export function optionsIn(
 	const whole = isPart && members.length ? (open ?? null) : null;
 	const methods = methodNames(project, whole) ?? new Set<string>();
 	if (!whole || b.uses.some((u) => u.write) || isStored(project, at.name)) return null;
+	const own = new Set(membersOf(project, whole).map((m) => keyName(m) ?? ''));
+	return optionsOf(project, at, p, b, { names: own, methods, whole });
+}
+
+/** What plain JavaScript gives a parameter, as its calls say (said-options.ts). */
+export function optionsSaid(
+	project: Project,
+	names: Bindings | undefined,
+	program: B.Program,
+	e: B.Node,
+	isMethod: (name: string) => boolean,
+): Options | null {
+	const at = plain(e);
+	const b = at.type === 'Identifier' ? names?.of(at) : null;
+	if (at.type !== 'Identifier' || b?.kind !== 'parameter') return null;
+	const p = b.node.type === 'AssignmentPattern' ? b.node.left : b.node;
+	if (annotationOf(p) || b.uses.some((u) => u.write) || isStored(project, at.name)) return null;
+	const said = saidOptions(project, program, b);
+	if (!said) return null;
+	const own = [...said.names.keys()];
+	const methods = new Set(own.filter(isMethod));
+	// A method is replaced by a function, and not by anything else.
+	if ([...methods].some((name) => !said.functions.has(name))) return null;
+	const always = new Set(own.filter((name) => said.names.get(name)));
+	return optionsOf(project, at, p, b, { names: new Set(own), methods, whole: null, always });
+}
+
+function optionsOf(
+	project: Project,
+	at: B.Identifier,
+	p: B.Node,
+	b: Binding,
+	said: {
+		readonly names: ReadonlySet<string>;
+		readonly methods: ReadonlySet<string>;
+		readonly whole: B.TSType | null;
+		readonly always?: ReadonlySet<string>;
+	},
+): Options | null {
+	const { names, methods, whole } = said;
 	const isOpen = p.type === 'Identifier' && !!p.optional;
 	if (isOpen && (b.uses.length > 1 || !filled(project, p))) return null;
 	const has = (name: string): B.Expression => {
@@ -126,15 +169,16 @@ export function optionsIn(
 		} as B.Expression;
 	};
 	return {
-		names: new Set(membersOf(project, whole).map((m) => keyName(m) ?? '')),
+		names,
 		methods,
+		always: said.always ?? new Set(),
 		merged(name, given) {
 			if (given.type === 'SpreadElement') return null;
 			if (methods.has(name)) {
 				const own =
 					given.type === 'ObjectMethod'
 						? given
-						: (asMethod(given) ?? calling(project, whole, given));
+						: (asMethod(given) ?? (whole && calling(project, whole, given)));
 				const params = own?.params ?? [];
 				const isPlain = (x: B.Node): x is B.Identifier => x.type === 'Identifier';
 				if (!own || own.kind !== 'method' || own.generator || !params.every(isPlain)) return null;

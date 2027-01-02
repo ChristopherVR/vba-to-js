@@ -5,10 +5,12 @@ import type * as B from '@babel/types';
 import { plain } from '../array-changes';
 import { boundMethods } from './bound-methods';
 import { boundTo, calledOn } from './loose-this';
+import { isSame, isTest, isValue } from './expression-places';
 import type { Project } from './files';
 import { HeldFunctions } from './held-functions';
 import { MethodPatterns } from './method-patterns';
 import { isMember, memberName, Methods, type Access, type Method } from './methods';
+import { asks, isOnlyTest, NamedMethods } from './named-methods';
 import { replacedMethods } from './replaced-methods';
 import {
 	block,
@@ -24,21 +26,6 @@ import {
 	variable,
 } from './rewrite';
 import { Signature, type Signed } from './signatures';
-import { support } from './support-call';
-
-/** The same object by the same names. */
-function isSame(a: B.Node, b: B.Node): boolean {
-	if (a.type !== b.type) return false;
-	if (a.type === 'Identifier') return a.name === (b as B.Identifier).name;
-	if (a.type === 'ThisExpression') return true;
-	return (
-		isMember(a) &&
-		isMember(b) &&
-		memberName(a) !== null &&
-		memberName(a) === memberName(b) &&
-		isSame(a.object, b.object)
-	);
-}
 
 const isNothing = (e: B.Node | undefined): boolean =>
 	!e || e.type === 'NullLiteral' || (e.type === 'Identifier' && e.name === 'undefined');
@@ -56,6 +43,7 @@ class MethodValues {
 	) {
 		this.patterns = new MethodPatterns(project, methods);
 		this.held = new HeldFunctions(project, methods, loose);
+		this.named = new NamedMethods(methods);
 	}
 
 	apply(): void {
@@ -69,13 +57,16 @@ class MethodValues {
 					return this.borrowed(n) ?? undefined;
 				if (n.type === 'UnaryExpression' && n.operator === 'typeof') {
 					const of = n.argument;
-					if (isMember(of) && this.methods.mayHave(of)) return asks('TypeOfMember', of);
+					if (isMember(of) && (this.methods.mayHave(of) || this.methods.isFoundByName(of)))
+						return asks('TypeOfMember', of);
 					const found = isMember(of) ? this.methods.of(of) : null;
 					// (`typeof log.close === 'function'` has a form of its own: optional-members.ts.)
 					if (!found || (found.optional && parent?.type === 'BinaryExpression')) return undefined;
 					const says = text('function');
 					return found.optional ? ifThere(of as B.Expression, says, text('undefined')) : says;
 				}
+				const named = isMember(n) && parent && this.named.read(n, parent, key);
+				if (named) return named;
 				if (isMember(n) && parent && isValue(parent, key)) return this.value(n) ?? undefined;
 				if (isMember(n) && parent && isTest(parent, key) && this.methods.mayHave(n))
 					// (`x.hooks || []` gives what is there.)
@@ -97,6 +88,7 @@ class MethodValues {
 	private readonly refused = new Set<B.Node>();
 	private readonly patterns: MethodPatterns;
 	private readonly held: HeldFunctions;
+	private readonly named: NamedMethods;
 
 	/** A function that calls the method of an object. */
 	private value(e: Access, given: B.Expression[] = []): B.Expression | null {
@@ -135,7 +127,7 @@ class MethodValues {
 	private borrowed(n: B.CallExpression | B.OptionalCallExpression): B.Expression | null {
 		const c = n.callee;
 		if (isMember(c) && this.methods.isFoundByName(c))
-			return support('CallMember', [c.object, c.property, ...n.arguments]);
+			return this.named.call(c, n.arguments as B.Expression[]);
 		if (isMember(c) && this.held.isHeld(c)) return this.onHolder(c, n.arguments as B.Expression[]);
 		const how = isMember(c) ? memberName(c) : null;
 		// (A class can have a method `call` of its own.)
@@ -156,6 +148,8 @@ class MethodValues {
 		)
 			return null;
 		const list = rest[0];
+		const named = isMember(f) && to && this.named.borrowed(f, how, to, rest);
+		if (named) return named;
 		const args = (
 			how !== 'apply' || !list
 				? rest
@@ -289,51 +283,6 @@ const enclosed = (kept: B.Statement[], f: B.Expression): B.Expression =>
 		expression: false,
 		async: false,
 	} as unknown as B.Expression);
-
-/** What the running program tells of a member that may be a method. */
-const asks = (procedure: string, e: Access): B.Expression =>
-	support(procedure, [e.object, text(memberName(e) as string)]);
-
-/** Whether a value is tested and not given on. */
-const isOnlyTest = (parent: B.Node): boolean =>
-	parent.type !== 'LogicalExpression' || parent.operator === '&&';
-
-/** Whether only the truth of a value is asked for. */
-const isTest = (parent: B.Node, key: string): boolean =>
-	key === 'test' ||
-	(parent.type === 'UnaryExpression' && parent.operator === '!') ||
-	(parent.type === 'LogicalExpression' && key === 'left' && parent.operator !== '??');
-
-/** Whether a member is read for the function it is: not called, stored into or asked about. */
-function isValue(parent: B.Node, key: string): boolean {
-	switch (parent.type) {
-		case 'CallExpression':
-		case 'OptionalCallExpression':
-		case 'NewExpression':
-			return key === 'arguments';
-		case 'AssignmentExpression':
-			return key === 'right';
-		case 'MemberExpression':
-		case 'OptionalMemberExpression':
-		case 'UnaryExpression':
-		case 'UpdateExpression':
-		case 'BinaryExpression':
-		case 'IfStatement':
-		case 'TaggedTemplateExpression':
-			return false;
-		case 'ParenthesizedExpression':
-		case 'TSNonNullExpression':
-			return false;
-		case 'LogicalExpression':
-		case 'ConditionalExpression':
-			return !(key === 'left' || key === 'test');
-		case 'ForOfStatement':
-		case 'ForInStatement':
-			return key === 'right';
-		default:
-			return !/Pattern$|^RestElement$/.test(parent.type) || key === 'right';
-	}
-}
 
 /** Writes methods that are used as values as functions. */
 export function methodValues(project: Project, loose: ReadonlySet<B.Node>): void {

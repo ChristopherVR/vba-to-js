@@ -58,7 +58,7 @@ function classesOf(program: ProgramInfo): Shown[] {
 	});
 }
 
-const hasAdded = (c: Shown): boolean => !c.origin.ofLiteral && c.fields.some((f) => f.added);
+const hasAdded = (c: Shown): boolean => c.fields.some((f) => f.added);
 
 /** The object that lists the fields, without those that only other objects got. */
 function listed(c: Shown, pairsOf: string, support = ''): string {

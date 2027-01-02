@@ -3,7 +3,7 @@
 import type * as B from '@babel/types';
 import { supportName, type SupportCall } from '../desugar/support-call';
 import type { ExpressionWriter } from '../expressions';
-import { ASKS, provideAsked } from './asked-methods';
+import { ASKS, provideAsked, provideMethods, provideTakes } from './asked-methods';
 import { proxyClass } from './proxies';
 import { operand } from './value-of';
 import { atom, stringOut, type Out } from '../syntax';
@@ -39,6 +39,11 @@ export class SupportCalls {
 		});
 		const { generated, options } = this.x.ctx;
 		if (ASKS[name]) provideAsked(this.x);
+		if (name === 'MethodOf') provideMethods(this.x);
+		if (name === 'CallNamed') {
+			provideTakes(this.x);
+			generated.support.appliesAll = true;
+		}
 		if (name === 'TypeOfMember') generated.support.typeOf();
 		if (name === 'ProxyNew') {
 			const [target] = e.arguments;
