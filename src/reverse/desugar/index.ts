@@ -85,6 +85,7 @@ import { spreadAssigns } from './spread-assigns';
 import { booleanResults } from './boolean-results';
 import { storedDefaults } from './stored-defaults';
 import { startCode } from './start-code';
+import { forwardedArguments } from './forwarded-arguments';
 import { Statics } from './statics';
 import { symbols } from './symbols';
 import { filledPlaces } from './filled-places';
@@ -140,6 +141,7 @@ export function desugar(
 	storedDefaults(project);
 	spreadAssigns(project);
 	varScopes(project);
+	forwardedArguments(project);
 	argumentsObjects(project);
 	moduleFunctions(project);
 	plainHeads(project);

@@ -180,6 +180,12 @@ function fromBelow(
 		c.body.body.splice(c.body.body.filter(isField).length, 0, field);
 		return;
 	}
+	// `this.defaults` of a class whose subclasses say what they are.
+	if (found.every(({ m }) => m.type === 'ClassProperty')) {
+		const field = { ...(first.m as B.ClassProperty), value: null, optional: true, added: true };
+		c.body.body.splice(c.body.body.filter(isField).length, 0, field);
+		return;
+	}
 	const isMethod = (m: B.Node): m is B.ClassMethod =>
 		m.type === 'ClassMethod' && m.kind === 'method';
 	const methods = found.map(({ m }) => m);

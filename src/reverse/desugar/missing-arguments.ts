@@ -32,6 +32,21 @@ export function missingArguments(project: Project): void {
 			if (name && !e.arguments.some((a) => a.type === 'SpreadElement'))
 				note(name, e.arguments.length);
 		}
+	const bases = new Map<string, string>();
+	// `new Urgent()` runs the constructor of the base where the class has none of its own.
+	for (const p of programs)
+		for (const c of find(p, (n): n is B.ClassDeclaration => n.type === 'ClassDeclaration')) {
+			const isMade = c.body.body.some((m) => keyName(m) === 'constructor');
+			if (!isMade && c.id && c.superClass?.type === 'Identifier')
+				bases.set(c.id.name, c.superClass.name);
+		}
+	for (const name of bases.keys()) {
+		const count = least.get(`new ${name}`);
+		if (count === undefined) continue;
+		let at = name;
+		for (let i = 0; i < 100 && bases.has(at); i++) at = bases.get(at) as string;
+		note(`new ${at}`, count);
+	}
 	const open = (f: B.Function, name: string): void => {
 		const from = least.get(name);
 		if (from === undefined) return;

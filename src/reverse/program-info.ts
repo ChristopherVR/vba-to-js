@@ -226,7 +226,13 @@ export class ProgramInfo implements TypeNames {
 					// (Only the static types tell what the functions of an object give.)
 					const isOpen = !!known && (isPlain(known) || known.dict === 'record');
 					const t = isOpen ? this.statics.of(v.init) : null;
-					if (isStructured(t)) m.variables.set(lower(v.id.name), t);
+					// (VBA refuses `Set x = m.rate` where `rate` is declared As Double.)
+					const isScalar =
+						known?.name === 'Variant' &&
+						!!t &&
+						!t.nullable &&
+						/^(?:Double|String|Boolean)$/.test(t.name);
+					if (isStructured(t) || isScalar) m.variables.set(lower(v.id.name), t as VbaType);
 				}
 			if (d.type !== 'ClassDeclaration' || !d.id) continue;
 			const members = this.classes.get(lower(d.id.name))?.members;

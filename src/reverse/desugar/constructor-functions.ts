@@ -225,6 +225,7 @@ function inBody(holder: { body: B.Statement[] }, program: B.Node): void {
 		const c = changeOf(s);
 		if (!c || !functions.has(c.of)) continue;
 		changes.set(s, c);
+		if (c.base && functions.has(c.base)) made.add(c.base);
 		if (c.base || c.members?.some((m) => !m.isStatic) || !c.members?.length) made.add(c.of);
 	}
 	const isOpen = find(program, (n): n is B.Node => isOpenNew(n)).length > 0;

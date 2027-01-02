@@ -61,6 +61,15 @@ export function constructorOf(
 					given.map((a) => ({ type: 'SpreadElement', argument: a }) as B.SpreadElement);
 		return { ...n, callee: { type: 'Super' }, arguments: args } as B.CallExpression;
 	});
+	// `return Base.apply(this, arguments);`
+	const last = made.body.body.at(-1);
+	if (last?.type === 'ReturnStatement' && last.argument?.type === 'CallExpression')
+		if (last.argument.callee.type === 'Super')
+			made.body.body.splice(-1, 1, {
+				type: 'ExpressionStatement',
+				expression: last.argument,
+				loc: last.loc,
+			} as B.ExpressionStatement);
 	if (base && !isCalled)
 		made.body.body.unshift({
 			type: 'ExpressionStatement',
@@ -120,7 +129,9 @@ function passedOn(
 			of(classes.get(nameOf(cls.superClass) ?? '')));
 	const above = of(classes.get(base));
 	const isPlain = [...m.params, ...(above?.params ?? [])].every((p) => p.type === 'Identifier');
-	if (!above || !isPlain) return null;
+	// (What it takes is not all in its parameters when it asks for `arguments`.)
+	const asks = (n: B.Node): n is B.Node => nameOf(n) === 'arguments';
+	if (!above || !isPlain || find(above.body, asks).length) return null;
 	const own = m.params as B.Identifier[];
 	const more = (above.params as B.Identifier[]).slice(own.length);
 	const isTaken = (p: B.Identifier): boolean =>

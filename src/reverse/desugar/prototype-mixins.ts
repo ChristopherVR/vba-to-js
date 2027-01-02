@@ -236,7 +236,7 @@ function methodOf(
 	if (e.left.type !== 'MemberExpression' || e.left.computed) return null;
 	const cls = classes.get(ofPrototype(e.left.object));
 	const value = plain(e.right);
-	return cls && value.type === 'FunctionExpression'
+	return cls && (value.type === 'FunctionExpression' || standsAlone(value))
 		? { cls, name: nameOf(e.left.property), value }
 		: null;
 }
