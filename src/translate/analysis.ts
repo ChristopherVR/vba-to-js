@@ -268,7 +268,11 @@ export class ProgramFacts {
 				)
 					this.usesTypedVariantArrays = true;
 			}
-			for (const target of first ? [] : rewritten(s)) this.shared(target, proc.module);
+			for (const target of first ? [] : rewritten(s)) {
+				this.shared(target, proc.module);
+				const b = target.kind === 'Name' ? this.bound.binding(target) : undefined;
+				if (b?.kind === 'dynamic') this.basicLocal(b.fallback);
+			}
 			if (s.kind === 'ReDim' && first)
 				this.usesTypedVariantArrays ||= s.clauses.some(
 					(c) => c.asClause !== null && this.bound.typeOf(c.target).kind === 'variant',

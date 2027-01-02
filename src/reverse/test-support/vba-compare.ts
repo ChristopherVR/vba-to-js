@@ -5,7 +5,7 @@
 //   and a block `If`, `Dim a, b` and two `Dim`s, `Call F(x)` and `F x`, `Next i` and `Next`,
 //   a loop on one line and over several, `While ... Wend` and `Do While ... Loop`, `Select Case x` and an `If` chain on `x`, a `With`
 //   on a variable and the variable written out, `Me.x` and `x`, an implicit and an explicit
-//   `Public`/`Private`/`Variant`, `VBA.Err` and `Err`, ByVal and ByRef for a parameter the procedure never assigns,
+//   `Public`/`Private`/`Variant`, a variable used without a declaration and its `Dim`, `VBA.Err` and `Err`, ByVal and ByRef for a parameter the procedure never assigns,
 //   an `Exit Sub` where the procedure ends anyway, redundant parentheses, literal spellings.
 // - `different`: anything else.
 import { canonical } from './vba-normaliser';

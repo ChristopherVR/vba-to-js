@@ -213,7 +213,7 @@ export class ProcedureWriter {
 			)
 		) {
 			st.nestedStatics.set(marker, line);
-		} else this.ctx.writer.line(line);
+		} else if (line) this.ctx.writer.line(line);
 	}
 
 	/** GoSub targets: `Exit Sub`, then each nested function as `Label:` ... `Return`. */

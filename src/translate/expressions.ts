@@ -383,7 +383,9 @@ export class ExpressionTranslator {
 			case 'static': {
 				const name = this.staticName(sym);
 				const place = this.ctx.isClass ? member(id('this'), name) : id(name);
-				return autoInstance(sym) ? this.noted(member(place, 'value'), sym) : place;
+				return autoInstance(sym) || this.ctx.facts.basicLocals.has(sym)
+					? this.noted(member(place, 'value'), sym)
+					: place;
 			}
 			default: {
 				this.proc?.referenced.add(sym);

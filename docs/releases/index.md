@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.285](./0.1.285) | 2027-01-02 | Undeclared variables in VBA modules without Option Explicit.                           |
 | [0.1.284](./0.1.284) | 2027-01-02 | Classes kept in objects, as programs had them before modules                           |
 | [0.1.283](./0.1.283) | 2027-01-02 | Classes that a module function gives out, static members of a class as a value         |
 | [0.1.282](./0.1.282) | 2027-01-02 | Methods replaced at run time, getters in order and shared lists that begin as null     |

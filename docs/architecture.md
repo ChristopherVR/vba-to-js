@@ -474,7 +474,7 @@ running 100k Class_Terminate calls. Keeping the caller's line for an error's sta
 
 ## Known gaps
 
-`src/compile/pipeline/conformance-known.json` lists the corpus cases that fail. All 281 cases
+`src/compile/pipeline/conformance-known.json` lists the corpus cases that fail. All 285 cases
 in the sibling vba-interpreter corpus pass. The list may only shrink.
 
 For positional calls to a late-bound compiled class, `items`, `items()` and

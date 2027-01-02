@@ -20,6 +20,12 @@ export const annotationOf = (n: B.Node): B.TSType | null =>
 const isAutoNew = (n: B.Node | null | undefined): n is B.CallExpression =>
 	n?.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === 'autoNew';
 
+/** The cells that are constants: of a variable declared As New, and of an undeclared name. */
+const isCell = (n: B.Node | null | undefined): boolean =>
+	n?.type === 'CallExpression' &&
+	n.callee.type === 'Identifier' &&
+	/^(autoNew|basicLocal)$/.test(n.callee.name);
+
 /** A class field declared As New: its private cell, and the accessors that stand for its name. */
 export interface NewField {
 	readonly name: string;
@@ -115,7 +121,7 @@ export function translatorStatics(body: readonly B.Statement[]): {
 			const v = body[j] as B.Statement;
 			if (
 				v.type !== 'VariableDeclaration' ||
-				(v.kind !== 'let' && !v.declarations.every((d) => isAutoNew(d.init))) ||
+				(v.kind !== 'let' && !v.declarations.every((d) => isCell(d.init))) ||
 				!v.declarations.every(
 					(d) =>
 						d.id.type === 'Identifier' && local(d.id.name) !== null && !elsewhere(d.id.name, s, v),

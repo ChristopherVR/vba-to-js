@@ -1,6 +1,7 @@
 // Test helper: a parsed VBA module normalised so that spellings VBA treats alike compare equal
 // (see vba-compare.ts for the list), as JSON.
 import { parseModule } from 'vba-interpreter/lang';
+import { bindProgram } from 'vba-interpreter/semantic';
 import { isObj, type Json, type Obj } from './vba-json';
 import { assigns, isResized, selectAsIf, withExpanded, withoutDeclarations } from './vba-rewrites';
 import { withoutName } from './vba-tokens';
@@ -30,7 +31,11 @@ class Normaliser {
 		private readonly enums: ReadonlySet<string>,
 		/** The module's `Option Base`: an array bound without a lower bound starts there. */
 		private readonly base: number,
+		/** What each procedure uses without declaring it, as declarations: `Dim x` says the same. */
+		private readonly undeclared: readonly (readonly Json[])[],
 	) {}
+
+	private procedures = 0;
 
 	/** A statement list: split declarations, drop tail exits, Select/With/While rewrites. */
 	list(stmts: Json[], tail: boolean): Json[] {
@@ -238,7 +243,10 @@ class Normaliser {
 	}
 
 	private procedure(n: Obj): Json {
-		const body = Array.isArray(n.body) ? n.body : [];
+		const body = [
+			...(this.undeclared[this.procedures++] ?? []),
+			...(Array.isArray(n.body) ? n.body : []),
+		];
 		const params = (Array.isArray(n.parameters) ? n.parameters : []).map((p) => {
 			if (!isObj(p) || !isObj(p.name)) return p;
 			const name = String(p.name.name).toLowerCase();
@@ -260,6 +268,29 @@ class Normaliser {
 	}
 }
 
+/** The variables each procedure of a module uses without declaring them, as `Dim` statements. */
+function undeclared(source: string): Json[][] {
+	const bound = bindProgram([{ name: 'M', kind: 'class', source }]).module('M');
+	return (bound?.procedures ?? []).map((p) =>
+		[...p.locals, ...p.statics]
+			// (A name that is only read may belong to another module.)
+			.filter((v) => v.implicit && (v.usage.written || v.usage.passedByRef))
+			.map((v) => ({
+				kind: 'VariableDeclaration',
+				keyword: 'Dim',
+				declarators: [
+					{
+						kind: 'VariableDeclarator',
+						name: { kind: 'NameRef', name: v.name },
+						withEvents: false,
+						dimensions: null,
+						asClause: `as:${v.type.kind === 'scalar' ? v.type.name.toLowerCase() : 'variant'}`,
+					},
+				],
+			})),
+	);
+}
+
 /** The normalised program of a module, as JSON. */
 export function canonical(source: string): string {
 	const { module } = parseModule(withoutName(source));
@@ -267,7 +298,11 @@ export function canonical(source: string): string {
 	for (const m of module.members)
 		if (m.kind === 'EnumDeclaration') enums.add(m.name.name.toLowerCase());
 	const option = module.members.find((m) => m.kind === 'OptionBase');
-	const n = new Normaliser(enums, option?.kind === 'OptionBase' ? option.base : 0);
+	const n = new Normaliser(
+		enums,
+		option?.kind === 'OptionBase' ? option.base : 0,
+		undeclared(withoutName(source)),
+	);
 	const members = (module.members as unknown as Json[]).flatMap((m) => {
 		if (!isObj(m)) return [m];
 		if (m.kind === 'VariableDeclaration' && Array.isArray(m.declarators)) {

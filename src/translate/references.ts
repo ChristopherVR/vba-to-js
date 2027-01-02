@@ -147,8 +147,10 @@ export class ReferenceTranslator {
 		}
 		if (e.kind === 'Name' && b) {
 			if (b.kind === 'dynamic' && b.fallback) {
-				if (ctx.facts.basicLocals.has(b.fallback))
-					return call(this.x.helper('basicRef'), [id(this.x.localName(b.fallback))]);
+				if (ctx.facts.basicLocals.has(b.fallback)) {
+					const cell = this.x.place(e);
+					return call(this.x.helper('basicRef'), [cell.kind === 'member' ? cell.object : cell]);
+				}
 				// Without Option Explicit an undeclared name is a variable, kept on the host object.
 				if (!ctx.module.options.explicit)
 					return this.accessorRef(

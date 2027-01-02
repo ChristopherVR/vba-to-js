@@ -57,6 +57,8 @@ writable parameter uses the host object's property when it has one, and is other
 variable of the procedure (`const total = basicLocal(host, 'total')`). So it is in every
 module without `Option Explicit`, VBA's included. A name that is only read is a property
 of the host object: `host.total`.
+In VBA modules, a loop variable, a name written with a type-declaration character (`n%`) and
+an assigned name that `DefInt` and the like give a type are always variables (`let i`).
 
 Plain Basic packs `RGB(1, 2, 3)` as `&H010203`. The `Red`, `Green` and `Blue` functions
 read that order. Each input channel must be in the range 0 to 255 after conversion
@@ -1034,13 +1036,13 @@ the reverse reports as a `name` error.
 
 ## How close the round trip comes
 
-Over the vba-interpreter conformance corpus (281 cases, 395 program modules besides the harness),
+Over the vba-interpreter conformance corpus (285 cases, 401 program modules besides the harness),
 VBA translated to TypeScript and back (`src/reverse/roundtrip.test.ts`):
 
 | Result                                                                             | Modules |
 | ---------------------------------------------------------------------------------- | ------- |
 | **exact**: the same tokens and comments (keyword case, spacing, blank lines aside) | 69      |
-| **equivalent**: the same program once what VBA treats alike is normalised          | 326     |
+| **equivalent**: the same program once what VBA treats alike is normalised          | 332     |
 | **different**                                                                      | 0       |
 
 Equivalent normalises `Dim a, b` against two `Dim`s, a single-line against a block `If`,
@@ -1049,9 +1051,9 @@ chain, `While ... Wend` against `Do While`, implicit `Public`, `ByRef` and `Vari
 equal to the type's initial value, and the position of `Dim` statements in a procedure
 (`src/reverse/test-support/vba-compare.ts`). Most exact misses are an added `Public` or `ByVal`.
 Both known-difference lists in `src/reverse/roundtrip-known.json` are empty.
-Run back through the interpreter, all 281 round-tripped programs print what Excel printed.
+Run back through the interpreter, all 285 round-tripped programs print what Excel printed.
 
 The translated TypeScript itself, run on the helpers (`src/translate/semantic.test.ts`), matches
-Excel in all 281 cases, including numeric Variant subtypes. The expected differences list
+Excel in all 285 cases, including numeric Variant subtypes. The expected differences list
 in `src/translate/semantic-known.json` is empty. These results cover the captured programs
 and leave the object model and language limitations described above.

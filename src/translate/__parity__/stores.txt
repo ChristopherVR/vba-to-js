@@ -8085,3 +8085,148 @@ Book BBook A
  5 
  9 
  438 
+=== undeclared_recursion
+--- M standard
+Sub Walk(ByVal d As Long)
+    For i = 1 To 2
+        If d > 0 Then Walk d - 1
+        Debug.Print d & ":" & i & " ";
+    Next
+End Sub
+Sub Main()
+    Walk 1
+    Debug.Print
+End Sub
+--- prints
+0:1 0:2 1:1 0:1 0:2 1:2 
+=== undeclared_counters
+--- M standard
+Function Total(n)
+    For i = 1 To n: Total = Total + i: Next
+End Function
+Sub Main()
+    For i = 1 To 3: Debug.Print i & "=" & Total(i);: Next
+    Debug.Print i
+    Other
+End Sub
+Sub Other()
+    Debug.Print IsEmpty(i)
+End Sub
+--- prints
+1=12=33=6 4 
+True
+=== undeclared_for_each
+--- M standard
+Sub Inner()
+    For Each v In Array("x", "y"): Debug.Print v;: Next
+End Sub
+Sub Main()
+    For Each v In Array(1, 2): Inner: Debug.Print v;: Next
+    Debug.Print IsEmpty(v)
+    Chk
+End Sub
+Sub Chk()
+    Debug.Print IsEmpty(v)
+End Sub
+--- prints
+xy 1 xy 2 True
+True
+=== undeclared_file_targets
+--- M standard
+Sub Main()
+    f = FreeFile
+    p = Environ$("TEMP") & "\vbjs_sa.txt"
+    Open p For Output As #f
+    Print #f, "one": Print #f, "2,three": Write #f, 5, "q"
+    Close #f
+    Open p For Input As #f
+    Line Input #f, txt
+    Input #f, a, b
+    Input #f, c, d
+    Debug.Print txt; a; b; c; d; TypeName(a); TypeName(c)
+    Other
+    Debug.Print txt; a
+    Close #f
+    Kill p
+End Sub
+Sub Other()
+    Debug.Print IsEmpty(txt); IsEmpty(a)
+End Sub
+--- prints
+one 2 three 5 qIntegerInteger
+TrueTrue
+one 2 
+=== undeclared_in_static
+--- M standard
+Sub Hit()
+    Static n
+    n = n + 1: last = n: Debug.Print n; last;
+End Sub
+Static Function Cnt(z)
+    t = t + z: s = s & z
+    For i = 1 To 2: u = u + i: Next
+    Cnt = t & "/" & s & "/" & u & "/" & i
+End Function
+Sub Main()
+    Hit: Hit: Debug.Print
+    Debug.Print Cnt(2); " "; Cnt(3)
+    Mid(tx, 1) = "q"
+End Sub
+--- prints
+ 1  1 
+2/2/3/3 5/23/6/3
+error 5
+=== undeclared_static_class
+--- M standard
+Sub Main()
+    Set o = New K
+    o.Hit 2: o.Hit 3: Debug.Print o.Txt(4)
+    Set p = New K: p.Hit 1
+End Sub
+--- K class
+Static Sub Hit(z)
+    t = t + z: Debug.Print t;
+    Up t: Debug.Print t
+End Sub
+Private Sub Up(r)
+    r = r * 2
+End Sub
+Static Property Get Txt(n)
+    For i = 1 To n: s = s & i: Next
+    Txt = s
+End Property
+--- prints
+ 2  4 
+ 7  14 
+1234
+ 1  2 
+=== undeclared_deflng
+--- M standard
+DefLng A-Z
+Sub Main()
+    total = 7 / 2: cnt = total + 0.6
+    Debug.Print total; cnt; TypeName(cnt)
+    Bump total: Debug.Print total
+    For i = 1 To 3: total = total + i / 2: Next: Debug.Print total
+    nm$ = "x": Debug.Print nm$; Len(nm)
+    ReDim arr(3): arr(1) = 2.6: Debug.Print arr(1); TypeName(arr)
+    Debug.Print Sum(1.6, 2.6)
+End Sub
+Sub Bump(v): v = v + 1.5: End Sub
+Function Sum(a, b): Sum = a + b: End Function
+--- prints
+ 4  5 Long
+ 6 
+ 8 
+x 1 
+ 3 Long()
+ 5 
+=== undeclared_defint
+--- M standard
+DefInt I-N
+Sub Main()
+    i = 7 / 2
+    Debug.Print i
+End Sub
+--- prints
+ 4 
