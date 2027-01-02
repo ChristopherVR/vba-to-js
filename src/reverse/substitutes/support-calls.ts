@@ -3,6 +3,7 @@
 import type * as B from '@babel/types';
 import { supportName, type SupportCall } from '../desugar/support-call';
 import type { ExpressionWriter } from '../expressions';
+import { ASKS, provideAsked } from './asked-methods';
 import { proxyClass } from './proxies';
 import { operand } from './value-of';
 import { atom, stringOut, type Out } from '../syntax';
@@ -11,6 +12,7 @@ import { PROMISE, heldArray, typeNamed, type VbaType } from '../types';
 /** Procedures that give a promise. */
 const PROMISES = /^Promise(?:New|Start|Continue|Then|Last|Join|Of|Rejected)$/;
 const RESULTS: Readonly<Record<string, string>> = {
+	...ASKS,
 	TimerStart: 'Long',
 	IsPromise: 'Boolean',
 	ReflectSet: 'Boolean',
@@ -36,6 +38,8 @@ export class SupportCalls {
 				: this.x.text((name === 'NumberOrNull' ? operand(this.x, a) : a) as B.Expression);
 		});
 		const { generated, options } = this.x.ctx;
+		if (ASKS[name]) provideAsked(this.x);
+		if (name === 'TypeOfMember') generated.support.typeOf();
 		if (name === 'ProxyNew') {
 			const [target] = e.arguments;
 			const t = target ? this.x.kindOf(target) : null;

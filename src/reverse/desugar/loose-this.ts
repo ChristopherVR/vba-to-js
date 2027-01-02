@@ -4,6 +4,7 @@
 // `list.forEach(function (x) { this.add(x); }, this)`, whose function stands where its `this` is.
 import type * as B from '@babel/types';
 import type { HandFile, Project } from './files';
+import { functionTables } from './function-tables';
 import { isMember, memberName } from './methods';
 import { block, call, find, id, isFunction, rewrite, typed, variable } from './rewrite';
 import { Signature, type Signed } from './signatures';
@@ -63,6 +64,7 @@ export function looseThis(project: Project): ReadonlySet<B.Node> {
 	// (What a decorator gives back is a method, which the decorators' pass knows.)
 	const isDecorator = (n: B.Node): n is B.Decorator => n.type === 'Decorator';
 	if (project.files.some(({ program }) => find(program, isDecorator).length)) return new Set();
+	const tables = functionTables(project);
 	const found = new Map<Plain, { all: B.ThisExpression[]; asks: boolean }>();
 	for (const file of project.files) {
 		walked(file);
@@ -70,8 +72,9 @@ export function looseThis(project: Project): ReadonlySet<B.Node> {
 			if (n.type !== 'FunctionExpression' && n.type !== 'FunctionDeclaration') return undefined;
 			// What an object holds under a name is a method of it.
 			const isMethod =
-				(key === 'value' && !!parent && /Property$/.test(parent.type)) ||
-				(key === 'right' && parent?.type === 'AssignmentExpression' && isMember(parent.left));
+				!tables.has(n) &&
+				((key === 'value' && !!parent && /Property$/.test(parent.type)) ||
+					(key === 'right' && parent?.type === 'AssignmentExpression' && isMember(parent.left)));
 			const selves = isMethod ? null : selvesOf(n);
 			if (selves?.all.length) found.set(n, selves);
 			return undefined;

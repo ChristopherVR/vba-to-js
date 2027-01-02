@@ -442,8 +442,10 @@ export class SimpleWriter {
 		const proc = this.st.proc;
 		const t = this.x.kindOf(arg);
 		// (A value of type `any` can be an object as well.)
+		// (`let at = null; if (x) at = [1, 2]; return at;`: a list, or Nothing.)
+		const isOpen = this.ctx.handwritten && !!t?.nullable && proc.resultType?.name === 'Variant';
 		const known =
-			(!!t && (t.name !== 'Variant' || t.array || !!t.list || !!t.big || !!t.nan)) ||
+			(!isOpen && !!t && (t.name !== 'Variant' || t.array || !!t.list || !!t.big || !!t.nan)) ||
 			(proc.resultType !== null && proc.resultType.name !== 'Variant');
 		const set =
 			this.isSetReference(arg) ||

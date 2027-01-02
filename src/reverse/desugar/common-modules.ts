@@ -51,7 +51,9 @@ export function commonModules(files: readonly HandFile[], names: NameAllocator):
 			(isModule ? ({ kind: 'named', also: new Map() } satisfies Shape) : null);
 		if (shape) shapes.set(moduleName(file.fileName).toLowerCase(), shape);
 	}
-	if (shapes.size) for (const file of files) imports(file, shapes, names);
+	// (`require('./shapes');` of a file that only registers what it makes, and exports nothing.)
+	const all = new Set(files.map((file) => moduleName(file.fileName).toLowerCase()));
+	for (const file of files) imports(file, shapes, all, names);
 }
 
 class Exports {
@@ -194,6 +196,7 @@ const listed = (local: string, name: string): B.ExportNamedDeclaration =>
 function imports(
 	{ program }: HandFile,
 	shapes: ReadonlyMap<string, Shape>,
+	all: ReadonlySet<string>,
 	names: NameAllocator,
 ): void {
 	const out: B.Statement[] = [];
@@ -222,8 +225,9 @@ function imports(
 	const one = (path: string, name: string, local: string): void =>
 		add(path, [{ type: 'ImportSpecifier', imported: id(name), local: id(local) } as B.Node]);
 	program.body = program.body.flatMap((s): B.Statement[] => {
-		if (s.type === 'ExpressionStatement' && shapeOf(required(s.expression) ?? '')) {
-			add(required(s.expression) as string, []);
+		const loaded = s.type === 'ExpressionStatement' ? required(s.expression) : null;
+		if (loaded !== null && all.has(moduleName(loaded).toLowerCase())) {
+			add(loaded, []);
 			return [];
 		}
 		if (s.type !== 'VariableDeclaration') return [s];

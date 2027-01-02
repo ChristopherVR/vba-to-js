@@ -17,6 +17,7 @@ import { FETCH_PROCEDURES } from './support-fetch';
 import { FILE_PROCEDURES } from './support-files';
 import { LOCALE_PROCEDURES } from './support-locale';
 import { MATH_PROCEDURES } from './support-math';
+import { ASKED_PROCEDURES } from './support-asked';
 import { MEMBER_PROCEDURES } from './support-members';
 import { MATCHER_PROCEDURES } from './support-matcher';
 import { NamedMembers } from './support-named';
@@ -48,6 +49,7 @@ const PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
 	...VALUE_PROCEDURES,
 	...SHOW_PROCEDURES,
 	...ORDER_PROCEDURES,
+	...ASKED_PROCEDURES,
 	...TABLE_PROCEDURES,
 	...TYPED_PROCEDURES,
 	...MEMBER_PROCEDURES,

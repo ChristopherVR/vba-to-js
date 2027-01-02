@@ -81,6 +81,16 @@ export class Methods {
 		return this.in(on, name);
 	}
 
+	/** Whether an object of which nothing is known is asked for a name that some class has as a method. */
+	mayHave(e: Access): boolean {
+		const name = memberName(e);
+		if (name === null || LIBRARY.has(name) || !this.byName.has(name)) return false;
+		if (this.prototype(e.object) || this.receivers.of(e.object)) return false;
+		// (One that an interface may leave out has a form of its own: optional-members.ts.)
+		if (this.byName.get(name)?.optional) return false;
+		return this.receivers.holders.some((h) => /^Class/.test(h.type) && !!this.in(h, name));
+	}
+
 	/** The method that objects of a class have by a name. */
 	in(own: Holder, name: string): Method | null {
 		const found = this.receivers.declaring(own, name);

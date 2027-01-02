@@ -2,6 +2,7 @@
 // them, in a variable or as the result of a call (`f(ages.get('ann'))`): the parameter then takes its
 // default, as it does when the argument is left out.
 import type * as B from '@babel/types';
+import { patternNames } from '../desugar/steps/bindings';
 import { visitAll } from '../function-shape';
 
 const MAYBE = /^(?:find|findLast|pop|shift|get|at)$/;
@@ -65,8 +66,27 @@ export class CallArguments {
 	/** `untyped`: the files of plain JavaScript, where only the calls say what they leave out. */
 	constructor(files: Iterable<B.Node>, untyped: Iterable<B.Node> = []) {
 		const all = [...files];
-		this.fewest = fewestGiven([...untyped]);
-		visitAll(all, (n) => {
+		const open = new Set(untyped);
+		this.fewest = fewestGiven([...open]);
+		// What a parameter is given is passed on, in files that say no types.
+		let known = -1;
+		while (known !== this.maybe.size) {
+			known = this.maybe.size;
+			for (const f of all) {
+				this.isOpen = open.has(f);
+				this.names(f);
+			}
+			for (const f of all) {
+				this.isOpen = open.has(f);
+				this.calls(f);
+			}
+			for (const f of open) this.parameters(f);
+		}
+	}
+
+	/** The variables and members of a file that can be undefined. */
+	private names(file: B.Node): void {
+		visitAll([file], (n) => {
 			if (n.type === 'TSFunctionType') {
 				const at = n.parameters.findIndex((p) => p.type === 'RestElement' || !!p.optional);
 				if (at >= 0) this.leftOut = Math.min(this.leftOut, at);
@@ -79,10 +99,18 @@ export class CallArguments {
 				(n.optional || hasUndefined(annotation(n)))
 			)
 				this.maybe.add(n.key.name);
-			else if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && this.can(n.init))
-				this.maybe.add(n.id.name);
+			else if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier') {
+				if (n.init ? this.can(n.init) : this.isOpen) this.maybe.add(n.id.name);
+			} else if (this.isOpen && n.type === 'VariableDeclarator')
+				for (const i of patternNames(n.id)) this.maybe.add(i.name);
+			else if (this.isOpen && n.type === 'AssignmentExpression' && n.left.type === 'Identifier')
+				if (this.can(n.right)) this.maybe.add(n.left.name);
 		});
-		visitAll(all, (n) => {
+	}
+
+	/** The arguments of a file's calls that can be undefined. */
+	private calls(file: B.Node): void {
+		visitAll([file], (n) => {
 			if (n.type !== 'CallExpression' && n.type !== 'NewExpression') return;
 			if (n.type === 'CallExpression') this.most = Math.max(this.most, n.arguments.length);
 			const { callee } = n;
@@ -102,6 +130,28 @@ export class CallArguments {
 			});
 		});
 	}
+
+	/** The parameters of plain JavaScript that calls give such an argument. */
+	private parameters(file: B.Node): void {
+		const add = (name: string | null, f: B.Node | null | undefined): void => {
+			if (name === null || !f || !('params' in f)) return;
+			(f.params as B.Node[]).forEach((p, i) => {
+				if (p.type === 'Identifier' && this.mayBeUndefined(name, i)) this.maybe.add(p.name);
+			});
+		};
+		visitAll([file], (n) => {
+			if (n.type === 'FunctionDeclaration') add(nameOf(n.id), n);
+			else if (n.type === 'VariableDeclarator') add(nameOf(n.id), n.init);
+			else if (n.type === 'ObjectProperty') add(nameOf(n.key), n.value);
+			else if (n.type === 'ClassMethod' || n.type === 'ObjectMethod') add(nameOf(n.key), n);
+			if (n.type === 'ClassDeclaration')
+				for (const m of n.body.body)
+					if (m.type === 'ClassMethod' && m.kind === 'constructor') add(`new ${n.id?.name}`, m);
+		});
+	}
+
+	/** Whether the file that is read says no types: an item or a member may be missing then. */
+	private isOpen = false;
 
 	/** Whether a call of a function value may have no argument at a place. */
 	mayBeLeftOut(place: number): boolean {
@@ -130,6 +180,7 @@ export class CallArguments {
 			case 'LogicalExpression':
 				return this.can(e.right) || (e.operator === '&&' && this.can(e.left));
 			case 'MemberExpression':
+				if (this.isOpen) return e.computed || nameOf(e.property) !== 'length';
 				return e.property.type === 'Identifier' && !e.computed && this.maybe.has(e.property.name);
 			case 'CallExpression':
 				return (

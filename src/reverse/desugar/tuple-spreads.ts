@@ -38,8 +38,14 @@ class TupleSpreads extends NameIndex {
 	/** The call of an array method that each callback is given to. */
 	private readonly walks = new Map<B.Node, B.CallExpression>();
 
+	/** The class above, for each `super(...)`. */
+	private readonly supers = new Map<B.Node, B.Node>();
+
 	constructor(private readonly project: Project) {
 		super(project);
+		for (const { node } of project.classes())
+			for (const n of find(node, (x): x is B.CallExpression => x.type === 'CallExpression'))
+				if (n.callee.type === 'Super' && node.superClass) this.supers.set(n, node.superClass);
 		for (const [c, e] of this.calls) {
 			const [f] = e.arguments;
 			if (f && isFunction(f) && c.type === 'MemberExpression' && !c.computed)
@@ -131,14 +137,19 @@ class TupleSpreads extends NameIndex {
 
 	/** How many arguments a spread is; null where the call takes it as it is, or nothing says it. */
 	private taken(e: Call, at: number, type: B.TSType | null): number | null {
-		const f = e.type === 'NewExpression' ? this.constructorOf(e) : this.target(e);
+		const made = e.type === 'NewExpression' ? e.callee : this.supers.get(e);
+		const f = made ? this.constructorOf(made) : this.target(e as B.CallExpression);
 		if (!f && !this.isPlaced(e)) return null;
 		if (f?.params.slice(0, at + 1).some((p) => p.type === 'RestElement')) return null;
 		if (type?.type === 'TSTupleType') return this.lengthOf(type, f?.params.slice(at));
 		if (type || !f || at < e.arguments.length - 1) return null;
-		return f.params.some((p) => p.type !== 'Identifier' || p.optional)
-			? null
-			: f.params.length - at;
+		// (An item that is not there is undefined, which a parameter with a default takes.)
+		const isOpen = this.project.files.some((file) => file.untyped);
+		const isTaken = (p: B.Node): boolean =>
+			p.type === 'Identifier'
+				? isOpen || !p.optional
+				: isOpen && p.type === 'AssignmentPattern' && p.left.type === 'Identifier';
+		return f.params.every(isTaken) ? f.params.length - at : null;
 	}
 
 	/** A function in a variable, a method of a Map or a text, or `new Date`. */
@@ -161,14 +172,15 @@ class TupleSpreads extends NameIndex {
 		return isOpen ? null : t.elementTypes.length;
 	}
 
-	private constructorOf(e: B.NewExpression): B.Function | null {
-		const b = e.callee.type === 'Identifier' ? this.binding(e.callee) : null;
-		if (b?.node.type !== 'ClassDeclaration') return null;
-		return (
-			b.node.body.body.find(
-				(m): m is B.ClassMethod => m.type === 'ClassMethod' && m.kind === 'constructor',
-			) ?? null
+	/** The constructor that `new` of a class runs: its own, or the one of a class above it. */
+	private constructorOf(of: B.Node, depth = 0): B.Function | null {
+		const b = of.type === 'Identifier' ? this.binding(of) : null;
+		if (b?.node.type !== 'ClassDeclaration' || depth > 50) return null;
+		const { body, superClass } = b.node;
+		const own = body.body.find(
+			(m): m is B.ClassMethod => m.type === 'ClassMethod' && m.kind === 'constructor',
 		);
+		return own ?? (superClass ? this.constructorOf(superClass, depth + 1) : null);
 	}
 
 	/** The type a program writes for a value: a tuple, or the array it is in. */

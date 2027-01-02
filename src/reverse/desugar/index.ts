@@ -145,6 +145,7 @@ export function desugar(
 	localEnums(project);
 	selfNames(project);
 	errorDetails(project);
+	new ConstantKeys(project).nameSymbols();
 	assignedFields(project);
 	functionDetails(project);
 	inheritedStatics(project);
@@ -196,7 +197,6 @@ export function desugar(
 	swaps(project);
 	lastItems(project);
 	firstItems(project);
-	// Before the symbols that are values: one that only names members is a name.
 	new ConstantKeys(project).apply();
 	symbols(project);
 	proxies(project);

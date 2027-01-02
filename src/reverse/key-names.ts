@@ -33,6 +33,23 @@ const LIBRARY: ReadonlySet<string> = new Set(
 const isKeyed = (e: B.Node): boolean =>
 	e.type === 'MemberExpression' && e.computed && keyOf(e.property, true) === null;
 
+const isMember = (n: B.Node): n is B.MemberExpression | B.OptionalMemberExpression =>
+	n.type === 'MemberExpression' || n.type === 'OptionalMemberExpression';
+
+const isMissing = (e: B.Node): boolean =>
+	e.type === 'NullLiteral' || (e.type === 'Identifier' && e.name === 'undefined');
+
+/** Whether a member is read to tell whether it is there. */
+function isAsked(parent: B.Node, key: string): boolean {
+	if (key === 'test' || parent.type === 'LogicalExpression') return true;
+	if (parent.type === 'UnaryExpression') return /^(?:!|typeof)$/.test(parent.operator);
+	return (
+		parent.type === 'BinaryExpression' &&
+		/^[!=]==?$/.test(parent.operator) &&
+		isMissing(key === 'left' ? parent.right : parent.left)
+	);
+}
+
 export class KeyNames {
 	private readonly keys = new Set<string>();
 	/** The keys that a function is written for. */
@@ -41,6 +58,8 @@ export class KeyNames {
 	private open = false;
 	/** Whether keys are worked out where a value is stored: `row[head[i]] = value`. */
 	private stores = false;
+	/** The values that are asked whether they have a member: `x.tag !== undefined`. */
+	private readonly asked = new Set<B.Node>();
 	/** The names that caught values have. */
 	private readonly caught = new Set<string>();
 
@@ -54,7 +73,9 @@ export class KeyNames {
 		const sizes = new Set<B.Node>();
 		for (const program of programs)
 			if (program)
-				rewrite(program, (n) => {
+				rewrite(program, (n, parent, key) => {
+					if (untyped.has(program) && isMember(n) && parent && isAsked(parent, key))
+						this.asked.add(plain(n.object));
 					if (calls(n, 'Array', 'from')) {
 						const [of] = (n as B.CallExpression).arguments;
 						if (of?.type === 'ObjectExpression') for (const p of of.properties) sizes.add(p);
@@ -114,7 +135,7 @@ export class KeyNames {
 			const isCaught = of?.type === 'Identifier' && this.caught.has(of.name);
 			return name === 'name' && this.stores && !isCaught;
 		}
-		for (const { members } of this.classes.values()) if (members.has(lower(name))) return false;
-		return true;
+		if (of && this.asked.has(of)) return true;
+		return ![...this.classes.values()].some((c) => c.members.has(lower(name)));
 	}
 }

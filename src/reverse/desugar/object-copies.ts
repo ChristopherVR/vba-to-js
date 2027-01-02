@@ -153,7 +153,11 @@ class ObjectCopies {
 			const method =
 				p.type === 'ObjectMethod' ? p : p.value.type === 'FunctionExpression' ? asMethod(p) : null;
 			if (!method || isAccessor(method)) {
-				out.set(name, read(name));
+				// (What only a setter takes is undefined where it is read.)
+				const isRead = object.properties.some(
+					(q) => keyName(q) === name && !(q.type === 'ObjectMethod' && q.kind === 'set'),
+				);
+				out.set(name, isRead ? read(name) : () => property(name, id('undefined')));
 				continue;
 			}
 			if (!this.canMove(home, method, home !== file)) return null;
@@ -205,7 +209,8 @@ class ObjectCopies {
 	private isWhole(home: HandFile, b: Binding, o: B.ObjectExpression): boolean {
 		const data = new Set<string>();
 		for (const p of o.properties) {
-			if (p.type !== 'ObjectProperty' || p.value.type === 'FunctionExpression') continue;
+			if (!isAccessor(p))
+				if (p.type !== 'ObjectProperty' || p.value.type === 'FunctionExpression') continue;
 			const name = keyName(p);
 			if (name !== null) data.add(name);
 		}

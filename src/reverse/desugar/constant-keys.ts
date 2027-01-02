@@ -28,8 +28,22 @@ export class ConstantKeys {
 
 	constructor(private readonly project: Project) {}
 
-	apply(): void {
+	/** Gives the members that a symbol names their names, before the fields of classes are declared. */
+	nameSymbols(): void {
 		this.findSymbols();
+		if (!this.symbols.size) return;
+		for (const { program } of this.project.files)
+			rewrite(program, (n) => {
+				if (!('computed' in n) || !n.computed) return;
+				const at = 'property' in n ? 'property' : 'key';
+				const key = (n as unknown as Record<string, B.Node | undefined>)[at];
+				const own = key?.type === 'Identifier' ? this.symbols.get(key.name) : undefined;
+				if (own)
+					Object.assign(n, { computed: false, [at]: Object.assign(id(own), { loc: key?.loc }) });
+			});
+	}
+
+	apply(): void {
 		const members = new Set<string>();
 		for (const file of this.project.files)
 			rewrite(file.program, (n) => {
@@ -45,13 +59,11 @@ export class ConstantKeys {
 			rewrite(file.program, (n) => {
 				if (n.type !== 'MemberExpression' && n.type !== 'OptionalMemberExpression') return;
 				if (!n.computed) return;
-				const own =
-					n.property.type === 'Identifier' ? this.symbols.get(n.property.name) : undefined;
-				const key = own ?? this.text(file, n.property);
-				if (key === null || (!own && !members.has(key))) return;
-				const name = own ?? this.given.get(key) ?? key;
+				const key = this.text(file, n.property);
+				if (key === null || !members.has(key)) return;
+				const name = this.given.get(key) ?? key;
 				// A key that an object literal has too may be read from a Dictionary: the types tell.
-				if (!own && records.has(key)) {
+				if (records.has(key)) {
 					(n as Made).named = name;
 					return;
 				}
@@ -68,19 +80,18 @@ export class ConstantKeys {
 			return;
 		}
 		if (key.type === 'PrivateName') return;
-		const own = key.type === 'Identifier' ? this.symbols.get(key.name) : undefined;
-		const text = own ?? this.text(file, key);
+		const text = this.text(file, key);
 		// `'@vba:...'` is what the translator writes in its own classes.
 		if (text === null || text.startsWith('@vba')) return;
 		members.add(text);
-		if (!own && !PLAIN.test(text) && !this.given.has(text)) {
+		if (!PLAIN.test(text) && !this.given.has(text)) {
 			const made = this.project.names.fresh(
 				text.replace(/\W+/g, '_').replace(/^[\d_]+|_+$/g, '') || 'member',
 			);
 			this.given.set(text, made);
 			this.project.note(file, m, `VBA has no member named ${JSON.stringify(text)}: it is ${made}`);
 		}
-		m.key = Object.assign(id(own ?? this.given.get(text) ?? text), { loc: key.loc });
+		m.key = Object.assign(id(this.given.get(text) ?? text), { loc: key.loc });
 		m.computed = false;
 	}
 

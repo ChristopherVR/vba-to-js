@@ -342,6 +342,8 @@ export class StaticTypes {
 		);
 		const isKnown = given.length > 0 && !given.some((e) => uses.some((u) => u.id === e));
 		const t = isKnown ? this.either([null, ...given]) : null;
+		// (A store of a list that may still be null has to ask which it is.)
+		if (t && (t.list || t.array) && !t.object) return { ...t, nullable: true };
 		if (t && (t.object || t.list || t.dict)) return t;
 		const isPlain = !!t && /^(?:String|Boolean|Double|Long)$/.test(t.name);
 		return { ...VARIANT, nul: true, ...(isPlain && { plain: true }) };

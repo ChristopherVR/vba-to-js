@@ -107,6 +107,8 @@ export class DestructureWriter {
 		}
 		const holder = this.x.alias(source, type);
 		const { isOpen } = this;
+		// (Plain JavaScript says nowhere that a row may be shorter than what it is taken apart into.)
+		const isUnsaid = this.x.types.isUnknown(holder) && this.x.ctx.program.untyped.size > 0;
 		this.isOpen = false;
 		if (pattern.type === 'ArrayPattern') {
 			pattern.elements.forEach((el, i) => {
@@ -125,7 +127,7 @@ export class DestructureWriter {
 					computed: true,
 					// `const [name, value] = line.split('=')`: there may be no second part.
 					loose: !!type?.list && !type.shape?.field(String(i)),
-					read: isOpen,
+					read: isOpen || isUnsaid,
 				} as B.Node as B.MemberExpression;
 				this.part(el, read, declared);
 			});

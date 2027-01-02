@@ -69,6 +69,7 @@ class MethodValues {
 					return this.borrowed(n) ?? undefined;
 				if (n.type === 'UnaryExpression' && n.operator === 'typeof') {
 					const of = n.argument;
+					if (isMember(of) && this.methods.mayHave(of)) return asks('TypeOfMember', of);
 					const found = isMember(of) ? this.methods.of(of) : null;
 					// (`typeof log.close === 'function'` has a form of its own: optional-members.ts.)
 					if (!found || (found.optional && parent?.type === 'BinaryExpression')) return undefined;
@@ -76,6 +77,9 @@ class MethodValues {
 					return found.optional ? ifThere(of as B.Expression, says, text('undefined')) : says;
 				}
 				if (isMember(n) && parent && isValue(parent, key)) return this.value(n) ?? undefined;
+				if (isMember(n) && parent && isTest(parent, key) && this.methods.mayHave(n))
+					// (`x.hooks || []` gives what is there.)
+					return isOnlyTest(parent) ? asks('IsThere', n) : undefined;
 				// `if (shape.draw)`: the method is there.
 				if (isMember(n) && parent && isTest(parent, key) && this.methods.of(n)?.optional === false)
 					return { type: 'BooleanLiteral', value: true } as B.BooleanLiteral;
@@ -285,6 +289,14 @@ const enclosed = (kept: B.Statement[], f: B.Expression): B.Expression =>
 		expression: false,
 		async: false,
 	} as unknown as B.Expression);
+
+/** What the running program tells of a member that may be a method. */
+const asks = (procedure: string, e: Access): B.Expression =>
+	support(procedure, [e.object, text(memberName(e) as string)]);
+
+/** Whether a value is tested and not given on. */
+const isOnlyTest = (parent: B.Node): boolean =>
+	parent.type !== 'LogicalExpression' || parent.operator === '&&';
 
 /** Whether only the truth of a value is asked for. */
 const isTest = (parent: B.Node, key: string): boolean =>
