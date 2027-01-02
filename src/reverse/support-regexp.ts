@@ -16,6 +16,20 @@ Public Function NewRegExp(ByVal pattern As String, Optional ByVal flags As Strin
 	Set NewRegExp = r
 End Function`,
 	),
+	RegExpOf: P(
+		['NewRegExp', 'RegExpEscape'],
+		`' What a value stands for where a text or a regular expression can be: a text is a pattern for
+' match and search, and only itself for replace and split.
+Public Function RegExpOf(ByVal value As Variant, ByVal flags As String, ByVal isPattern As Boolean) As Object
+	If IsObject(value) Then
+		Set RegExpOf = value
+	ElseIf isPattern Then
+		Set RegExpOf = NewRegExp(CStr(value), flags)
+	Else
+		Set RegExpOf = NewRegExp(RegExpEscape(CStr(value)), flags)
+	End If
+End Function`,
+	),
 	RegExpPattern: P(
 		[],
 		`' A pattern for VBScript.RegExp, whose . takes the end of a line and whose \\s misses some spaces.

@@ -99,6 +99,49 @@ const SYNC: Readonly<Record<string, Part>> = {
 	return $FolderNames(path);
 }`,
 	],
+	Dirent: [
+		[],
+		`export class Dirent {
+	private readonly kind: string;
+	constructor(readonly name: string, readonly parentPath: string) {
+		this.kind = $PathKind(parentPath + '/' + name);
+	}
+	isFile(): boolean {
+		return this.kind === 'file';
+	}
+	isDirectory(): boolean {
+		return this.kind === 'folder';
+	}
+	isSymbolicLink(): boolean {
+		return false;
+	}
+}`,
+	],
+	readdirEntriesSync: [
+		['need', 'Dirent'],
+		`export function readdirEntriesSync(path: string): Dirent[] {
+	need(path, 'scandir');
+	const names: string[] = $FolderNames(path);
+	return names.map((name) => new Dirent(name, path));
+}`,
+	],
+	readdirTreeSync: [
+		['need'],
+		String.raw`export function readdirTreeSync(path: string): string[] {
+	need(path, 'scandir');
+	const found: string[] = [];
+	const folders: string[] = [''];
+	for (let i = 0; i < folders.length; i++) {
+		const inside: string[] = $FolderNames(path + '/' + folders[i]);
+		for (const name of inside) {
+			const at = folders[i] + name;
+			found.push(at);
+			if ($PathKind(path + '/' + at) === 'folder') folders.push(at + '\\');
+		}
+	}
+	return found;
+}`,
+	],
 	rmdirSync: [
 		['need', 'FileError'],
 		`export function rmdirSync(path: string): void {
@@ -167,6 +210,8 @@ const FORMS: readonly (readonly [name: string, params: string, gives: boolean])[
 	['unlink', 'path: string', false],
 	['mkdir', 'path: string, options?: any', false],
 	['readdir', 'path: string', true],
+	['readdirEntries', 'path: string', true],
+	['readdirTree', 'path: string', true],
 	['rmdir', 'path: string', false],
 	['rm', 'path: string, options?: any', false],
 	['copyFile', 'from: string, to: string', false],

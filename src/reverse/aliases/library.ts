@@ -31,8 +31,11 @@ export abstract class LibraryFlow extends ExpressionFlow {
 				for (const v of args.slice(1))
 					for (const node of v)
 						for (const [step] of [...(this.s.items.get(node) ?? [])])
-							for (const to of first)
-								this.write({ node: to, step }, this.read(new Set([node]), step, null));
+							for (const to of first) {
+								const v = this.read(new Set([node]), step, null);
+								this.s.stored(v, false);
+								this.write({ node: to, step }, v);
+							}
 				return first;
 			}
 			case 'from': {
@@ -64,6 +67,7 @@ export abstract class LibraryFlow extends ExpressionFlow {
 			const node = this.make(e, 'array');
 			if (from.size) {
 				// A copy has each item once if the list has.
+				this.s.stored(v, false);
 				this.s.init({ node, step: '*' }, v);
 				for (const n of from) if (this.s.isTwice(n)) this.s.twice.add(family(node));
 			} else this.put(node, '*', v);
@@ -78,6 +82,7 @@ export abstract class LibraryFlow extends ExpressionFlow {
 				for (const node of on) {
 					const h = { node, step };
 					if (!(given && this.s.isNear(given, h))) this.s.repeat(h, v);
+					this.s.stored(v, false);
 					this.write(h, v);
 				}
 				return on;
@@ -144,6 +149,7 @@ export abstract class LibraryFlow extends ExpressionFlow {
 	/** One of the pairs of `m.entries()`. */
 	protected pair(e: B.Node, v: Value): string {
 		const node = this.make(e, 'array', ':');
+		this.s.stored(v, false);
 		this.s.init({ node, step: '*' }, v);
 		return node;
 	}
@@ -153,9 +159,12 @@ export abstract class LibraryFlow extends ExpressionFlow {
 		object: B.Expression,
 		name: string,
 		args: readonly Value[],
-		on: Value,
+		from: Value,
 		made: (v: Value, from?: Value) => Value,
 	): Value {
+		// (`cur[key].push(x)`, where `cur[key]` was an object in another turn of the loop.)
+		const lists = [...from].filter((n) => !/^(?:record|object)$/.test(this.kinds.get(n) ?? ''));
+		const on: Value = lists.length ? new Set(lists) : from;
 		const were = /^(?:pop|shift|splice)$/.test(name) ? this.items(on) : NOTHING;
 		if (name === 'push') for (const n of on) this.s.blur(n, (step) => step === 'last');
 		else this.collapse(on);
@@ -167,14 +176,15 @@ export abstract class LibraryFlow extends ExpressionFlow {
 				const last = name === 'push' && !spread && i === given.length - 1;
 				for (const node of on)
 					if (last) {
-						const from =
+						const given =
 							e.arguments[i]?.type === 'Identifier' ? this.place(e.arguments[i] as B.Node) : null;
-						const back = !!from && this.s.hasLeft(from, node);
+						const back = !!given && this.s.hasLeft(given, node);
 						// An item that was taken out is in the list once when it is back.
 						this.s.repeat({ node, step: 'last' }, back ? NOTHING : v);
 						this.s.fields(node).set('last', v);
 						this.s.stale.delete(`${node}|last`);
-						if (from && back) this.s.back(from, node);
+						if (given && back) this.s.back(given, node);
+						this.s.stored(v, false);
 					} else this.put(node, '*', isSpread ? this.items(v) : v);
 			});
 		}

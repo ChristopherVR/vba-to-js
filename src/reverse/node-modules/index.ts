@@ -8,6 +8,7 @@ import { identifiersIn } from '../names-alloc';
 import type { TsModuleInput } from '../options';
 import { asked, asText, namesNode } from './asking';
 import { eventsModule } from './events';
+import { folderOptions } from './folder-options';
 import { functionModule } from './functions';
 import { mainGuards } from './main-guards';
 import { MODULES } from './refusal';
@@ -25,6 +26,7 @@ export function nodeModules(files: readonly Parsed[]): TsModuleInput[] {
 		ownFolder(p);
 		identifiersIn(p, used);
 		filePromises(p);
+		folderOptions(p);
 		globalProcess(p);
 	}
 	return [eventsModule(programs, used), ...MODULES.map((m) => functionModule(programs, m))].filter(

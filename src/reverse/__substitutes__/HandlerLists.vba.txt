@@ -37,7 +37,7 @@
 ' warning substitute 35:31 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 40:2 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 41:2 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 43:4 ??= is an If around the assignment
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 47:3 An optional call is an If that makes the call only when the value before ?. is not Empty, Null or Nothing
 ' warning substitute 47:3 forEach is a loop over the array, with the callback written in place
 ' warning substitute 40:17 A function expression is an object whose Apply method runs its body, hoisted into a procedure
@@ -249,7 +249,6 @@ Public Function onValue(ByVal name As String, ByVal h As Object) As Hooks
     If TsSupport.IsNullish(TsSupport.DictGet(all, name)) Then
         all(name) = Array()
     End If
-
     Dim items As Variant
     items = TsSupport.DictGet(all, name)
     TsSupport.ArrayPush items, h

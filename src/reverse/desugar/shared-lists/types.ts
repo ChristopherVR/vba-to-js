@@ -47,7 +47,7 @@ export class ListTypes {
 	/** What a value is by what is put in it, where the program has no types. */
 	found(cell: Cell, depth = 0): B.TSType {
 		const { root } = cell;
-		if (root.isObject || depth > 4) return any();
+		if (root.isObject || root.isMixed || depth > 4) return any();
 		const item = this.isShared(cell) || root.made.size ? this.found(root.item, depth + 1) : any();
 		if (this.isShared(cell)) return this.of(item);
 		return root.made.size ? ({ type: 'TSArrayType', elementType: item } as B.TSArrayType) : any();

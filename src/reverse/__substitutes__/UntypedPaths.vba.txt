@@ -1,8 +1,7 @@
 ' warning substitute 3:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
 ' warning substitute 8:7 The right side of || runs only when needed, as in TypeScript, through an If (VBA's Or evaluates both)
 ' warning substitute 9:8 Nothing says what this value is: its members are looked up by name when the program runs, as items of a Dictionary (an object literal) or members of an object of a class (reported at its first use in the module)
-' warning substitute 18:31 An assignment used as a value is written as a statement before this one
-' warning substitute 18:31 ??= is an If around the assignment
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 18:43 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 24:6 The right side of && runs only when needed, as in TypeScript, through an If (VBA's And evaluates both)
 ' warning substitute 1:1 An array literal with spread items is TsSupport.ArrayConcat of its parts
@@ -73,7 +72,6 @@ Private Sub putValue(ByVal root As Variant, ByVal path As String, ByVal value As
         If TsSupport.IsNullish(TsSupport.GetMember(at, key)) Then
             TsSupport.SetMember at, key, TsSupport.NewObject()
         End If
-
         TsSupport.LetAny at, TsSupport.GetMember(at, key)
     Next
     TsSupport.SetMember at, last, value

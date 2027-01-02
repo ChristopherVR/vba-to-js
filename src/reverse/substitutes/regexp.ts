@@ -48,6 +48,7 @@ const FLAGS: Readonly<Record<string, string>> = {
 /** The procedures for each kind of regular expression. */
 const VBSCRIPT = {
 	make: 'NewRegExp',
+	either: 'RegExpOf',
 	exec: 'RegExpExec',
 	match: 'StrMatch',
 	matchAll: 'StrMatchAll',
@@ -63,6 +64,7 @@ const PLACES = {
 };
 const OWN = {
 	make: 'NewPattern',
+	either: 'PatternOf',
 	exec: 'PatternExec',
 	match: 'PatternMatchText',
 	matchAll: 'PatternMatchAll',
@@ -367,9 +369,17 @@ export class RegularExpressions {
 		const regex = this.x.kindOf(first)?.regex;
 		const callback =
 			name.startsWith('replace') && second !== undefined && this.replacements.isCallable(second);
-		if (!regex && !callback && !['match', 'matchAll', 'search'].includes(name)) return null;
+		const isOpen = !regex && this.mayBePattern(first);
+		const reads = ['match', 'matchAll', 'search'].includes(name);
+		if (!regex && !callback && !isOpen && !reads) return null;
 		const s = this.x.text(callee.object as B.Expression);
-		const r = regex ? this.x.text(first) : this.plain(first, name);
+		const flags = name === 'matchAll' || name === 'replaceAll' ? 'g' : '';
+		const r = regex
+			? this.x.text(first)
+			: isOpen
+				? this.run('either', this.x.text(first), stringOut(flags).text, reads ? 'True' : 'False')
+						.text
+				: this.plain(first, name);
 		switch (name) {
 			case 'match':
 			case 'matchAll':
@@ -379,27 +389,37 @@ export class RegularExpressions {
 				return this.replacements.split(s, r, second);
 			default:
 				if (!second) return null;
-				return this.replacements.replace(s, r, second, regex);
+				return this.replacements.replace(s, r, second, regex ?? (isOpen ? {} : undefined));
 		}
+	}
+
+	/** Whether a value of which nothing says the type may be a regular expression: `rule.re`. */
+	private mayBePattern(e: B.Expression): boolean {
+		return this.x.types.isUnknown(e) && this.x.ctx.program.nullNames.mayBe(e);
 	}
 
 	private ownMethod(
 		e: B.CallExpression,
 		name: string,
 		object: B.Node,
-		text: B.Expression | undefined,
+		given: B.Expression | undefined,
 	): Out | null {
 		if (name === 'toString') return this.text(this.x.write(object));
-		if (!text) return null;
-		if (name === 'exec')
-			return this.run('exec', this.x.text(object as B.Expression), this.x.text(text));
+		if (!given) return null;
+		// (`/x/.test(null)` looks at "null".)
+		const isOpen = this.x.types.isUnknown(given) || this.x.kindOf(given)?.nul === true;
+		const text =
+			isOpen && this.x.ctx.program.nullNames.mayBe(given)
+				? this.x.sub.library.text(given).text
+				: this.x.text(given);
+		if (name === 'exec') return this.run('exec', this.x.text(object as B.Expression), text);
 		if (name !== 'test')
 			return this.x.unsupported(e, `${name} of a regular expression has no VBA form`);
 		if (this.own)
 			return atom(
-				`${this.support.call('PatternTest')}(${this.x.text(object as B.Expression)}, ${this.x.text(text)})`,
+				`${this.support.call('PatternTest')}(${this.x.text(object as B.Expression)}, ${text})`,
 			);
-		return atom(`${this.object(object)}.Test(${this.x.text(text)})`);
+		return atom(`${this.object(object)}.Test(${text})`);
 	}
 
 	/** Text given where a pattern can be: `match` reads it as one, `replace` as itself. */

@@ -34,6 +34,12 @@ export abstract class ChangeTracker extends PlaceReader {
 				if (value && !isOnce) this.s.repeat(h, value);
 				this.write(h, value ?? NOTHING, !!own && this.s.isSame(own, h));
 			}
+			const isNew =
+				node.type === 'AssignmentExpression' && plain(node.right).type === 'ArrayExpression';
+			this.s.stored(value ?? NOTHING, isNew);
+			// (`c.list = xs`, where `c` is one of two objects: the other one has not got it.)
+			if (changed.size > 1 && value?.size)
+				for (const n of changed) this.s.unsure.add(keyOf({ node: n, step: part.step }));
 			// `cur[k] = v` of a `{ [k: string]: unknown }` changes an object, whatever its fields hold.
 			const kind = this.model.kind(part.object) ?? '';
 			if (/^(?:record|object)$/.test(kind)) return;
@@ -53,7 +59,8 @@ export abstract class ChangeTracker extends PlaceReader {
 		}
 		if (!changed.size || this.model.isListed(array)) return;
 		// (`xs.push(1)` says that there is an array, and `xs?.push(1)` does not.)
-		if (node.type !== 'OptionalCallExpression') for (const h of way.at(-1) ?? []) this.s.has(h);
+		const [only, ...others] = way.at(-1) ?? [];
+		if (node.type !== 'OptionalCallExpression' && only && !others.length) this.s.has(only);
 		const change = this.note(node);
 		if (!change) return;
 		if (!way.length && how !== 'store' && this.direct) this.instead(change, at, changed);
@@ -115,10 +122,15 @@ export abstract class ChangeTracker extends PlaceReader {
 		const mine = [...changed];
 		// `const r = rows[1]; r.push(1)`: no other row of a list that has each once.
 		const origins = through.flatMap((h) => (h.node === null ? this.s.origins(h) : []));
+		// (`cur[key].push(x)`, where `cur` is one of several objects: the array is in that one alone.)
+		const isInside = through.length > 0 && through.every((h) => h.node !== null);
+		const isOnce = (n: string): boolean => isInside && this.s.isOnce(n) && !this.s.isNamed(n);
 		// The array is in one of several objects: another of them may have it too.
 		const shared = (h: Holder, held: Value): boolean =>
 			through.some(
-				(o) => keyOf(o) !== keyOf(h) && [...(this.s.value(o) ?? NOTHING)].some((n) => held.has(n)),
+				(o) =>
+					keyOf(o) !== keyOf(h) &&
+					[...(this.s.value(o) ?? NOTHING)].some((n) => held.has(n) && !isOnce(n)),
 			);
 		for (const [h, held] of [...this.s.holders()]) {
 			const key = keyOf(h);
@@ -139,7 +151,9 @@ export abstract class ChangeTracker extends PlaceReader {
 			if (node !== null && through.some((o) => o.node === null && this.s.hasLeft(o, node)))
 				continue;
 			const shares = mine.some(
-				(n) => held.has(n) || [...held].some((m) => m !== n && this.maybeSame(m, n)),
+				(n) =>
+					(held.has(n) && !(node !== null && isOnce(n))) ||
+					[...held].some((m) => m !== n && this.maybeSame(m, n)),
 			);
 			if (shares) this.s.mark(key, change);
 		}
@@ -237,8 +251,11 @@ export abstract class ChangeTracker extends PlaceReader {
 			this.declare(p.parameter, value);
 			const self = this.frames.at(-1)?.self;
 			for (const id of self ? patternNames(p) : [])
-				for (const node of this.get(self as Holder))
-					this.write({ node, step: `k:${id.name}` }, this.eval(id));
+				for (const node of this.get(self as Holder)) {
+					const v = this.eval(id);
+					this.s.stored(v, false);
+					this.write({ node, step: `k:${id.name}` }, v);
+				}
 			return;
 		}
 		if (p.type === 'Identifier') {

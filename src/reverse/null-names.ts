@@ -6,6 +6,7 @@ import type * as B from '@babel/types';
 import { plain } from './array-changes';
 import { nameOf } from './desugar/name-index';
 import { find, isFunction } from './desugar/rewrite';
+import { supportName } from './desugar/support-call';
 
 type Call = B.CallExpression | B.OptionalCallExpression | B.NewExpression;
 type Member = B.MemberExpression | B.OptionalMemberExpression;
@@ -241,7 +242,11 @@ export class NullNames {
 			case 'MemberExpression':
 			case 'OptionalMemberExpression': {
 				const name = named(at);
-				return name === null ? this.itemsOf(at.object) : this.known(name);
+				if (name === null) return this.itemsOf(at.object);
+				// (`list.items` of a shared list is the list.)
+				return name === 'items'
+					? either(this.known(name), { held: false, inside: this.of(at.object).inside })
+					: this.known(name);
 			}
 			default:
 				return NOTHING;
@@ -257,11 +262,17 @@ export class NullNames {
 	private given(n: B.CallExpression | B.OptionalCallExpression): Facts {
 		const name = named(n.callee);
 		if (name === null) return NOTHING;
+		// (`ItemsOf(list)` of the support module, and the like.)
+		if (supportName(n) !== null) return either(...n.arguments.map((a) => this.of(a)));
 		const own = this.functions.get(name);
 		if (own?.size) return either(...[...own].map((f) => this.result(f)));
 		const callee = plain(n.callee);
 		if (!isMember(callee)) return NOTHING;
 		const on = this.itemsOf(callee.object);
+		const library = named(callee.object);
+		if (library === 'JSON') return { held: name === 'parse', inside: name === 'parse' };
+		if (library === 'Object' || library === 'Promise')
+			return either(OBJECT, ...n.arguments.map((a) => this.of(a)));
 		if (ITEMS.test(name)) return on;
 		const made = n.arguments.flatMap((a) => this.functionsOf(a).map((f) => this.result(f)));
 		if (name === 'reduce')

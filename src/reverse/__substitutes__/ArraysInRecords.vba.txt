@@ -15,8 +15,8 @@
 ' warning substitute 32:29 map is a loop over the array, with the callback written in place
 ' warning substitute 37:55 map is a loop over the array, with the callback written in place
 ' warning substitute 38:39 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 43:3 ??= is an If around the assignment
-' warning substitute 43:33 ??= is an If around the assignment
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 44:13 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
 ' warning substitute 44:59 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
 ' warning substitute 46:16 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
@@ -327,7 +327,6 @@ Public Sub main()
     If TsSupport.IsNullish(TsSupport.DictGet(rows, "new")) Then
         rows("new") = Array()
     End If
-
     Dim items36 As Variant
     items36 = TsSupport.DictGet(rows, "new")
     TsSupport.ArrayPush items36, 1
@@ -335,7 +334,6 @@ Public Sub main()
     If TsSupport.IsNullish(TsSupport.DictGet(rows, "new")) Then
         rows("new") = Array()
     End If
-
     Dim items37 As Variant
     items37 = TsSupport.DictGet(rows, "new")
     TsSupport.ArrayPush items37, 2

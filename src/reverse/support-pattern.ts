@@ -7,6 +7,20 @@ import { P, type SupportProcedure } from './support-procedure';
 
 export const PATTERN_PROCEDURES: Readonly<Record<string, SupportProcedure>> = {
 	...MATCH_PROCEDURES,
+	PatternOf: P(
+		['NewPattern', 'RegExpEscape'],
+		`' What a value stands for where a text or a regular expression can be: a text is a pattern for
+' match and search, and only itself for replace and split.
+Public Function PatternOf(ByVal value As Variant, ByVal flags As String, ByVal isPattern As Boolean) As Object
+	If IsObject(value) Then
+		Set PatternOf = value
+	ElseIf isPattern Then
+		Set PatternOf = NewPattern(CStr(value), flags)
+	Else
+		Set PatternOf = NewPattern(RegExpEscape(CStr(value)), flags)
+	End If
+End Function`,
+	),
 	NewPattern: P(
 		['PatternCompile'],
 		`' A regular expression (/pattern/flags) with TypeScript's rules, for what VBScript.RegExp has no form of.

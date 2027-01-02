@@ -24,16 +24,14 @@
 ' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 68:38 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 69:3 ??= is an If around the assignment
-' warning substitute 70:14 ||= is an If around the assignment
-' warning substitute 71:11 ??= is an If around the assignment
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 75:12 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
 ' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 76:28 A Map is a Scripting.Dictionary (Windows only; keys compare as VBA values)
 ' warning substitute 3:2 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 4:2 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
-' warning substitute 7:18 ||= is an If around the assignment
 ' warning substitute 10:10 map is a loop over the array, with the callback written in place
 ' warning substitute 10:26 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 10:10 An array literal with spread items is TsSupport.ArrayConcat of its parts
@@ -196,7 +194,6 @@ Public Sub part4()
     If TsSupport.IsNullish(TsSupport.DictGet(o, "a")) Then
         o("a") = Array()
     End If
-
     Dim items As Variant
     items = TsSupport.DictGet(o, "a")
     TsSupport.ArrayPush items, 1
@@ -204,7 +201,6 @@ Public Sub part4()
     If Not TsSupport.IsTruthy(TsSupport.DictGet(o, "a")) Then
         o("a") = Array()
     End If
-
     Dim items2 As Variant
     items2 = TsSupport.DictGet(o, "a")
     TsSupport.ArrayPush items2, 2
@@ -212,7 +208,6 @@ Public Sub part4()
     If TsSupport.IsNullish(TsSupport.DictGet(o, "b")) Then
         o("b") = Array()
     End If
-
     Dim items3 As Variant
     items3 = TsSupport.DictGet(o, "b")
     TsSupport.ArrayPush items3, 3
@@ -263,7 +258,6 @@ Public Sub add(ByVal k As String, ByVal n As Double)
     If Not TsSupport.IsTruthy(TsSupport.DictGet(o, k)) Then
         o(k) = Array()
     End If
-
     Dim items2 As Variant
     items2 = TsSupport.DictGet(o, k)
     TsSupport.ArrayPush items2, n * 2

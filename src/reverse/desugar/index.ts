@@ -78,6 +78,7 @@ import { proxies } from './proxies';
 import { matchForms, regexpForms, type RegexpForms } from './regexps';
 import { restConstructors } from './rest-constructors';
 import { restMethods } from './rest-methods';
+import { storedDefaults } from './stored-defaults';
 import { startCode } from './start-code';
 import { Statics } from './statics';
 import { symbols } from './symbols';
@@ -128,6 +129,7 @@ export function desugar(
 		return { bases: new Map(), collections: new Map(), errorClass: null, regexps: {} };
 	const project = new Project(files, names);
 	oldIdioms(project);
+	storedDefaults(project);
 	varScopes(project);
 	argumentsObjects(project);
 	moduleFunctions(project);

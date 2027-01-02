@@ -29,6 +29,7 @@ export function libraryCall(e: B.Node, name: string, args: readonly Cell[]): Cel
 			return pairs(first.item);
 		case 'Object.fromEntries': {
 			const made = new Cell();
+			made.isObject = true;
 			made.item.join(first.item.item);
 			return made;
 		}

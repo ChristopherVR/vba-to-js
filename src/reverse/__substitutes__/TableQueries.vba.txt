@@ -53,7 +53,7 @@
 ' warning substitute 88:47 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 88:16 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 98:44 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 99:25 ??= is an If around the assignment
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 102:3 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
 ' warning substitute 103:3 some is a loop over the array, with the callback written in place
 ' warning substitute 104:3 every is a loop over the array, with the callback written in place
@@ -463,7 +463,6 @@ Public Sub main()
         If TsSupport.IsNullish(TsSupport.DictGet(byMonth, CStr(r2("month")))) Then
             byMonth(CStr(r2("month"))) = Array()
         End If
-
         Dim items2 As Variant
         items2 = TsSupport.DictGet(byMonth, CStr(r2("month")))
         TsSupport.ArrayPush items2, Mid$(r2("region"), 1, 1)

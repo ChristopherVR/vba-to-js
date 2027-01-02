@@ -2,6 +2,7 @@
 // the order of things: what goes from one place to another makes one cell of them (cell.ts).
 import type * as B from '@babel/types';
 import { plain } from '../../array-changes';
+import { annotationOf } from '../annotations';
 import type { Project } from '../files';
 import { find, isFunction } from '../rewrite';
 import { Cell } from './cell';
@@ -12,6 +13,14 @@ import { fieldName, Patterns } from './patterns';
 
 type Call = B.CallExpression | B.OptionalCallExpression | B.NewExpression;
 type Member = B.MemberExpression | B.OptionalMemberExpression;
+
+/** Methods that give a text. */
+const TEXTS =
+	/^(?:trim|trimStart|trimEnd|toUpperCase|toLowerCase|charAt|substring|substr|replace|replaceAll|padStart|padEnd|repeat|toString|toFixed)$/;
+
+/** Methods that only texts have. */
+const ONLY_TEXTS =
+	/^(?:trim|trimStart|trimEnd|toUpperCase|toLowerCase|charAt|charCodeAt|codePointAt|substring|substr|replace|replaceAll|padStart|padEnd|repeat|startsWith|endsWith|split|match|search|localeCompare)$/;
 
 export class Places extends Patterns {
 	private readonly known = new Map<B.Node, Cell>();
@@ -43,6 +52,25 @@ export class Places extends Patterns {
 			found = now.length > 0;
 			for (const [o, field] of now) o.item.join(field);
 		}
+	}
+
+	/** Whether an expression is a variable that the program asks for what only texts have. */
+	isText(node: B.Node): boolean {
+		const e = plain(node);
+		const uses = (e.type === 'Identifier' && this.binding(e)?.uses) || [];
+		return uses.some(
+			({ parent: p, id: use }) =>
+				p.type === 'MemberExpression' &&
+				p.object === use &&
+				ONLY_TEXTS.test(fieldName(p.property, p.computed) ?? ''),
+		);
+	}
+
+	/** Whether the program, or this pass, says the type of a variable where it is declared. */
+	isTyped(e: B.Identifier): boolean {
+		const from = this.binding(e)?.node;
+		const own = from?.type === 'VariableDeclarator' ? from.id : from;
+		return !!annotationOf(own?.type === 'AssignmentPattern' ? own.left : own);
 	}
 
 	/** The cell of what an expression gives. */
@@ -193,6 +221,12 @@ export class Places extends Patterns {
 			case 'CallExpression':
 			case 'OptionalCallExpression':
 				return this.call(e);
+			case 'StringLiteral':
+			case 'NumericLiteral':
+			case 'BooleanLiteral':
+			case 'TemplateLiteral':
+			case 'BinaryExpression':
+				return new Cell().mix();
 			default:
 				return new Cell();
 		}
@@ -260,7 +294,7 @@ export class Places extends Patterns {
 			isDeclared || !isListMethod(name)
 				? this.invoke(this.field(name, callee.property), args, spread)
 				: null;
-		if (!isListMethod(name)) return own ?? new Cell();
+		if (!isListMethod(name)) return own ?? (TEXTS.test(name) ? new Cell().mix() : new Cell());
 		const list = this.of(on);
 		const [first] = args;
 		if (first && /^(?:last)?(?:indexOf|IndexOf|includes)$/.test(name))

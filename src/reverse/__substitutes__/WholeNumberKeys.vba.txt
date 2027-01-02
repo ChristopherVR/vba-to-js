@@ -7,7 +7,7 @@
 ' warning substitute 9:2 for ... in over an object or Map is For Each over the Dictionary's Keys
 ' warning substitute 10:16 reduce is a loop over the array, with the callback written in place
 ' warning substitute 13:5 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 11:4 ??= is an If around the assignment
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' ==== WholeNumberKeys.bas
 Attribute VB_Name = "WholeNumberKeys"
 ' Keys that are whole numbers come first, in order, however they were added.
@@ -49,7 +49,6 @@ Public Sub main()
         If TsSupport.IsNullish(TsSupport.DictGet(m, CStr(Len(w)))) Then
             m(CStr(Len(w))) = Array()
         End If
-
         Dim items2 As Variant
         items2 = TsSupport.DictGet(m, CStr(Len(w)))
         TsSupport.ArrayPush items2, w

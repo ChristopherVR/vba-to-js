@@ -5,7 +5,7 @@ import type * as B from '@babel/types';
 import type { Project } from './files';
 import { asSigned, isMember, memberName, Methods } from './methods';
 import { membersOf, type Holder } from './receivers';
-import { find, id, keyName, member, self, typed } from './rewrite';
+import { find, id, isFunction, keyName, member, self, typed } from './rewrite';
 import { Signature, type Signed } from './signatures';
 import { usesThis } from './object-members';
 import { isBinding } from './bound-methods';
@@ -90,6 +90,8 @@ class ReplacedMethods {
 
 	/** A method of an interface, or of an object, as a field. */
 	private asField(m: Signed & B.Node, signature: Signature): void {
+		// (`{ run: (x) => x }` has a field already.)
+		if (isFunction(m) && m.type !== 'ObjectMethod' && !usesThis(m)) this.fields.add(m);
 		if (m.type === 'TSMethodSignature') {
 			const t = typed(signature.type());
 			const { key, optional, loc } = m;

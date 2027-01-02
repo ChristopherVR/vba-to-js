@@ -9,7 +9,7 @@
 ' warning substitute 17:2 A field cannot have an initial value in VBA: Class_Initialize sets it
 ' warning substitute 19:10 An increment used as a value is written as a statement before this one
 ' warning substitute 32:2 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 34:4 ??= is an If around the assignment
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 32:42 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 1:1 Visual Basic refuses on as the name of something a project declares: it is onValue
 ' ==== OwnUnderscores.bas
@@ -109,7 +109,6 @@ Public Function onValue(ByVal k As String, ByVal n As Double) As Double
     If TsSupport.IsNullish(TsSupport.DictGet(on_, k)) Then
         on_(k) = Array()
     End If
-
     Dim items As Variant
     items = TsSupport.DictGet(on_, k)
     TsSupport.ArrayPush items, n

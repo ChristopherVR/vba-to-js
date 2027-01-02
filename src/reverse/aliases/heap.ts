@@ -54,6 +54,11 @@ export class Heap<E> {
 	/** Lists and objects that may hold one array under two keys. */
 	readonly twice = new Set<string>();
 
+	/** Arrays that each went into one item or field when they were made, by their place in the program. */
+	private readonly once = new Set<string>();
+	/** Those that the program stored again. */
+	private readonly again = new Set<string>();
+
 	/** What a test has told about places by their names, until the statement after it ends. */
 	readonly told = new Map<string, (node: string) => boolean>();
 
@@ -69,6 +74,8 @@ export class Heap<E> {
 		for (const m of this.many) out.many.add(m);
 		for (const t of this.twice) out.twice.add(t);
 		for (const u of this.unsure) out.unsure.add(u);
+		for (const n of this.once) out.once.add(n);
+		for (const n of this.again) out.again.add(n);
 		return out;
 	}
 
@@ -258,6 +265,21 @@ export class Heap<E> {
 		this.unpair(key);
 	}
 
+	/** Notes that arrays go into an item or a field; `isNew`: `lists[key] = []`. */
+	stored(value: Value, isNew: boolean): void {
+		for (const n of value) (isNew ? this.once : this.again).add(family(n));
+	}
+
+	/** Whether a variable has an array. */
+	isNamed(node: string): boolean {
+		return [...this.cells.values()].some((v) => v.has(node));
+	}
+
+	/** Whether an array is in one item or field, however many of them it may be. */
+	isOnce(node: string): boolean {
+		return this.once.has(family(node)) && !this.again.has(family(node));
+	}
+
 	/** Ends a variable. */
 	drop(cell: string): void {
 		this.cells.delete(cell);
@@ -405,6 +427,8 @@ export class Heap<E> {
 		for (const m of b.many) out.many.add(m);
 		for (const t of b.twice) out.twice.add(t);
 		for (const u of b.unsure) out.unsure.add(u);
+		for (const n of b.once) out.once.add(n);
+		for (const n of b.again) out.again.add(n);
 		const holders = new Map<string, Holder>();
 		for (const from of [a, b]) for (const [h] of from.holders()) holders.set(keyOf(h), h);
 		const byNode = new Map<string, Holder[]>();
@@ -455,6 +479,10 @@ export class Heap<E> {
 			...this.twice,
 			'',
 			...this.unsure,
+			'',
+			...this.once,
+			'',
+			...this.again,
 		]
 			.sort()
 			.join('\n');

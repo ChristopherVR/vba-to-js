@@ -18,7 +18,7 @@
 ' warning substitute 78:39 map is a loop over the array, with the callback written in place
 ' warning substitute 78:40 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 79:40 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 80:31 ??= is an If around the assignment
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 83:3 map is a loop over the array, with the callback written in place
 ' warning substitute 83:27 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 76:16 A destructured parameter is one argument whose parts are copied to locals at the start
@@ -135,7 +135,6 @@ Public Sub main()
         If TsSupport.IsNullish(TsSupport.DictGet(idx, TsSupport.ToText(t2))) Then
             idx(TsSupport.ToText(t2)) = Array()
         End If
-
         Dim items3 As Variant
         items3 = TsSupport.DictGet(idx, TsSupport.ToText(t2))
         TsSupport.ArrayPush items3, s

@@ -38,6 +38,7 @@ import { dropExactMembers } from './exact';
 import type { Unshown } from './desugar/shared-lists';
 import { openLists } from './desugar/shared-lists/open';
 import { namespaceNames } from './desugar/namespace-names';
+import { selfCalls } from './desugar/self-calls';
 import { splitNamespaces } from './desugar/namespaces';
 import { plainSources } from './exports-file';
 import { PlainExports } from './exports';
@@ -203,6 +204,7 @@ function written(
 	const byHand = handWritten(files, bags, resolved.helpersModule);
 	for (const f of byHand) f.untyped = isUntyped(f);
 	moduleWrappers(byHand);
+	selfCalls(byHand.map((f) => f.program));
 	commonModules(byHand, names);
 	namedFunctions(byHand, names);
 	compiledClasses(byHand);

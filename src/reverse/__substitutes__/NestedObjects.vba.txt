@@ -59,7 +59,7 @@
 ' warning substitute 58:15 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 60:36 k in o is Dictionary.Exists
 ' warning substitute 61:48 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 62:37 ??= is an If around the assignment
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 62:48 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 64:27 A function expression is an object whose Apply method runs its body, hoisted into a procedure
 ' warning substitute 64:20 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)

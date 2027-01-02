@@ -31,7 +31,9 @@ const isMade = (e: B.Node): boolean =>
 
 export function openLists(programs: readonly B.Program[], types: Classes, name: string): void {
 	const isList = (e: B.Node): boolean =>
-		types.classOf(types.of(plain(e)) as never)?.name.toLowerCase() === name.toLowerCase();
+		[e, plain(e)].some(
+			(x) => types.classOf(types.of(x) as never)?.name.toLowerCase() === name.toLowerCase(),
+		);
 	const inside = (e: B.Node, optional: boolean): B.Expression =>
 		({
 			type: optional ? 'OptionalMemberExpression' : 'MemberExpression',

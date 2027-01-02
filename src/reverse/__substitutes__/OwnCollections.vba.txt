@@ -38,8 +38,7 @@
 ' warning substitute 64:49 An array literal with spread items is TsSupport.ArrayConcat of its parts
 ' warning substitute 67:10 An array literal with spread items is TsSupport.ArrayConcat of its parts
 ' warning substitute 71:2 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 75:26 An assignment used as a value is written as a statement before this one
-' warning substitute 75:26 ??= is an If around the assignment
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 88:19 sort is an insertion sort written in place (stable, as in TypeScript)
 ' warning substitute 71:40 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 1:1 VBA's New takes no arguments: the constructor is Init2, and new ListSteps(...) is a support function that makes the object and calls it
@@ -319,7 +318,6 @@ Public Sub insert(ByVal w As String)
         If TsSupport.IsNullish(TsSupport.DictGet(t.kids, TsSupport.ToText(c))) Then
             Set t.kids(TsSupport.ToText(c)) = New Trie
         End If
-
         Set t = TsSupport.ObjectOf(TsSupport.DictGet(t.kids, TsSupport.ToText(c)))
     Next
     t.endValue = True

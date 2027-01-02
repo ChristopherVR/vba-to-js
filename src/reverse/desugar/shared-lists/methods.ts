@@ -83,12 +83,14 @@ export function method(name: string, { node, on, args, spread }: MethodCall): Ce
 			return new Cell().keep();
 		case 'split':
 		case 'match':
-			return making(node);
+			return making(node, new Cell().mix());
 		case 'matchAll':
 			return new Cell().keep(true);
 		case 'then':
 			first?.parameter(0).join(on);
 			return first ? first.result : on;
+		case 'join':
+			return new Cell().mix();
 		default:
 			return new Cell();
 	}

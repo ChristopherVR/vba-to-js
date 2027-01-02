@@ -343,7 +343,7 @@ End Function
 Friend Function TsLambdamatchLambda(ByVal env As StrEnv2, ByVal s As Variant) As Variant
     If Not FormChecks.initialised Then FormChecks.Initialise
     Dim choice As Variant
-    If env.r.Test(s) Then
+    If env.r.Test(TsSupport.ToText(s)) Then
         choice = Empty
     Else
         TsSupport.LetAny choice, env.m

@@ -5,8 +5,7 @@
 ' warning substitute 40:1 A VBA class is a module of its own: List is written as a class module beside this one
 ' warning substitute 81:1 A VBA class is a module of its own: Lru is written as a class module beside this one
 ' warning substitute 100:1 This type is left out: VBA has no type declarations for it, and the values of an object type are Dictionaries
-' warning substitute 106:25 An assignment used as a value is written as a statement before this one
-' warning substitute 106:25 ??= is an If around the assignment
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 106:47 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 106:39 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 111:18 sort is an insertion sort written in place (stable, as in TypeScript)
@@ -63,7 +62,6 @@ Public Sub insert(ByVal t As Object, ByVal w As String)
         If TsSupport.IsNullish(TsSupport.DictGet(n("kids"), TsSupport.ToText(c))) Then
             Set n("kids")(TsSupport.ToText(c)) = TsSupport.NewObject("kids", TsSupport.NewObject())
         End If
-
         Set n = TsSupport.ObjectOf(TsSupport.DictGet(n("kids"), TsSupport.ToText(c)))
     Next
     n("end") = True

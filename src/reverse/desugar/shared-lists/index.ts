@@ -15,6 +15,7 @@ import { fieldName } from './patterns';
 import { Places } from './places';
 import { FIELD } from './field';
 import { ListTypes } from './types';
+import { sayUses } from './uses';
 
 /** `typeof x`, `Array.isArray(x)`: what it is given may be something else. */
 const isAsked = (n: B.Node): boolean =>
@@ -70,6 +71,16 @@ function isGeneric(project: Project, places: Places, n: B.Node): boolean {
 	return [n.left, n.right].some((side) => isNamed(typeOf(side)));
 }
 
+/** `key.slice(0, 2)`, `a.concat(b)`: of a text these give a text. */
+const isCut = (n: B.Node): boolean =>
+	n.type === 'CallExpression' &&
+	n.callee.type === 'MemberExpression' &&
+	n.callee.property.type === 'Identifier' &&
+	/^(?:slice|concat)$/.test(n.callee.property.name);
+
+/** Whether what looks like an array is a text, as texts are all that else is there. */
+const isText = ({ root }: Cell): boolean => root.isMixed && [...root.made].every(isCut);
+
 /** The arrays to share: those that the given changes are of. */
 function cellsOf(
 	project: Project,
@@ -89,7 +100,7 @@ function cellsOf(
 					wanted.add(n);
 	const cells = new Set<Cell>();
 	const add = (cell: Cell): void => {
-		if (cell.root.made.size && !cell.isPlain) cells.add(cell.root);
+		if (cell.root.made.size && !cell.isPlain && !isText(cell)) cells.add(cell.root);
 	};
 	for (const [n, all] of known)
 		if (unshown && (wanted.size ? wanted.has(n) : places.changes.has(n))) all.forEach(add);
@@ -129,8 +140,14 @@ export function sharedLists(project: Project, unshown: Unshown | null): string |
 	const isOpen = project.files.some((f) => f.untyped);
 	const programs = project.files.map((f) => f.program);
 	for (const p of programs) for (const n of find(p, (_): _ is B.Node => true)) annotate(n);
+	for (const f of project.files) if (f.untyped) sayUses(f.program, places, types);
 	const made = new Map<B.Node, Cell>();
-	for (const cell of cells) for (const n of cell.made) made.set(n, cell);
+	for (const cell of cells)
+		for (const n of cell.made) {
+			const isOfText =
+				isCut(n) && places.isText(((n as B.CallExpression).callee as B.MemberExpression).object);
+			if (!isOfText) made.set(n, cell);
+		}
 	for (const file of project.files) {
 		let uses = false;
 		rewrite(file.program, (n) => {
@@ -175,6 +192,7 @@ export function sharedLists(project: Project, unshown: Unshown | null): string |
 
 	/** Says what a name of plain JavaScript holds, if shared arrays are in it and it is not asked. */
 	function say(name: B.Identifier, cell: Cell, maybe = false): void {
+		if (places.isText(name)) return;
 		const t = types.found(cell);
 		const b = places.binding(name);
 		if (!types.isOfShared(t) || !b || b.uses.some((u) => isAsked(u.parent))) return;

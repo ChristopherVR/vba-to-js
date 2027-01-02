@@ -22,6 +22,8 @@ export class Cell {
 	/** Whether an object literal makes one, and whether the program asks it for any key. */
 	isObject = false;
 	isRecord = false;
+	/** Whether a text or a number can be in it as well. */
+	private mixed = false;
 	/** Whether the program changes an array in place. */
 	private isChanged = false;
 
@@ -34,6 +36,16 @@ export class Cell {
 
 	get isPlain(): boolean {
 		return this.root.plain;
+	}
+
+	get isMixed(): boolean {
+		return this.root.mixed;
+	}
+
+	/** Says that it can hold a text or a number. */
+	mix(): this {
+		this.root.mixed = true;
+		return this;
 	}
 
 	get changed(): boolean {
@@ -103,6 +115,7 @@ export class Cell {
 			for (const h of b.holders) a.holders.add(h);
 			a.isChanged ||= b.isChanged;
 			a.isObject ||= b.isObject;
+			a.mixed ||= b.mixed;
 			a.isRecord ||= b.isRecord;
 			const [kept, inside] = [a.plain || b.plain, a.plainInside || b.plainInside];
 			if (a.itemCell && b.itemCell) work.push([a.itemCell, b.itemCell]);

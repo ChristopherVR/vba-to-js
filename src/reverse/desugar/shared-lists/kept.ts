@@ -118,12 +118,15 @@ function changedByMethods(project: Project, places: Places, kept: ReadonlySet<B.
 				}
 		}
 	const out = new Set<Cell>();
-	for (const m of reached)
+	for (const m of new Set([...reached, ...kept]))
 		for (const n of find(m, (x): x is B.Node => places.changes.has(x))) {
 			const change = places.changes.get(n);
 			const at = change && plain(change.array);
-			if (!change || at?.type !== 'MemberExpression' || at.object.type !== 'ThisExpression')
-				continue;
+			if (!change || at?.type !== 'MemberExpression') continue;
+			// (`r.list.push(x)` in a method of the object that `r` is.)
+			const on = at.object.type === 'Identifier' ? places.binding(at.object) : null;
+			const isOuter = !!on && on.fn !== null && on.fn !== m && kept.has(m);
+			if (!isOuter && !(at.object.type === 'ThisExpression' && reached.has(m))) continue;
 			const { root } = change.cell;
 			// A variable has to hold it too: fields of one name are one holder.
 			if ([...root.holders].some((h) => typeof h !== 'string')) out.add(root);

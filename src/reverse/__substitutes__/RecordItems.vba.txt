@@ -1,5 +1,5 @@
 ' warning substitute 3:39 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
-' warning substitute 8:4 ??= is an If around the assignment
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 10:2 sort is an insertion sort written in place (stable, as in TypeScript)
 ' warning substitute 10:27 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
 ' warning substitute 13:2 sort is an insertion sort written in place (stable, as in TypeScript)
@@ -68,7 +68,6 @@ Public Sub groups()
         If TsSupport.IsNullish(TsSupport.DictGet(by, k)) Then
             by(k) = Array()
         End If
-
         Dim items3 As Variant
         items3 = TsSupport.DictGet(by, k)
         TsSupport.ArrayPush items3, "+"

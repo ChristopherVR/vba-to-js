@@ -54,6 +54,8 @@ export class LooseItems {
 	private readonly parents: Parents;
 	private readonly signs: Signs;
 	private readonly asked = new Map<B.Node, boolean>();
+	/** Variables that are being looked at: `n = given ? n : this.root` asks about itself. */
+	private readonly testing = new Set<B.Node>();
 	private called: ReadonlyMap<string, readonly B.Node[]> | null = null;
 
 	constructor(
@@ -279,7 +281,11 @@ export class LooseItems {
 		if (!b) return false;
 		const own = b.node.type === 'VariableDeclarator' ? b.node.id : b.node;
 		if (own.type === 'Identifier' && own.typeAnnotation) return allowsNothing(own.typeAnnotation);
-		return b.uses.some((u) => !u.write && this.isLookedAt(u.id));
+		if (this.testing.has(b.node)) return false;
+		this.testing.add(b.node);
+		const isLooked = b.uses.some((u) => !u.write && this.isLookedAt(u.id));
+		this.testing.delete(b.node);
+		return isLooked;
 	}
 
 	private isLookedAt(use: B.Node): boolean {

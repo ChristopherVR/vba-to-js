@@ -23,7 +23,7 @@
 ' warning substitute 151:32 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 151:32 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
 ' warning substitute 151:60 An optional chain is a temporary set by If: Empty (TypeScript: undefined) when a value before ?. is Empty, Null or Nothing
-' warning substitute 155:3 ??= is an If around the assignment
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 157:23 JSON.stringify writes Dictionaries, arrays and values, and a Map as the object of its keys
 ' warning substitute 165:20 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 167:10 A conditional expression is a temporary set by If ... Else, so only the branch taken runs (IIf would run both)
@@ -296,7 +296,6 @@ Public Function case21() As String
     If TsSupport.IsNullish(TsSupport.ArrayItem(rows, 2)) Then
         TsSupport.ArrayPut rows, 2, Array()
     End If
-
     Dim items As Variant
     items = rows(2)
     TsSupport.ArrayPush items, "x"

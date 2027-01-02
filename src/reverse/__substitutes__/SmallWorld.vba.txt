@@ -21,9 +21,7 @@
 ' warning substitute 77:27 VBA's New takes no arguments: TsSupport.NewSharedList makes the SharedList and calls its Init
 ' warning substitute 80:37 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 81:2 An optional call is an If that makes the call only when the value before ?. is not Empty, Null or Nothing
-' warning substitute 82:13 An assignment used as a value is written as a statement before this one
-' warning substitute 82:13 ??= is an If around the assignment
-' warning substitute 82:28 VBA's New takes no arguments: TsSupport.NewSharedList makes the SharedList and calls its Init
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 62:44 Nothing says what this value is: its members are looked up by name when the program runs, as items of a Dictionary (an object literal) or members of an object of a class (reported at its first use in the module)
 ' warning substitute 65:4 forEach is a loop over the array, with the callback written in place
 ' warning substitute 1:1 A VBA class is a module of its own: SharedList is written as a class module beside this one
@@ -182,28 +180,26 @@ Public Sub main()
     Dim maybe As Object
     Set maybe = TsSupport.NewObject()
     Dim part2 As Variant
-    TsSupport.LetAny part2, TsSupport.DictGet(maybe, "list")
+    part2 = TsSupport.DictGet(maybe, "list")
     If Not TsSupport.IsNullish(part2) Then
         Dim items4 As Variant
-        items4 = part2.items
+        items4 = TsSupport.DictGet(maybe, "list")
         TsSupport.ArrayPush items4, 1
-        part2.items = items4
+        maybe("list") = items4
     End If
     If TsSupport.IsNullish(TsSupport.DictGet(maybe, "list")) Then
-        Set maybe("list") = TsSupport.NewSharedList(Array())
+        maybe("list") = Array()
     End If
-
-    Dim l As Variant
-    TsSupport.LetAny l, TsSupport.DictGet(maybe, "list")
+    Dim l
+    l = TsSupport.DictGet(maybe, "list")
+    TsSupport.ArrayPush l, 5
+    maybe("list") = l
     Dim items5 As Variant
-    items5 = l.items
-    TsSupport.ArrayPush items5, 5
-    l.items = items5
-    Dim items6 As Variant
-    items6 = TsSupport.DictGet(maybe, "list").items
-    TsSupport.ArrayPush items6, 6
-    TsSupport.DictGet(maybe, "list").items = items6
-    Debug.Print TsSupport.ShowText(maybe) & " " & CStr(TsSupport.ArrayLength(l.items))
+    items5 = TsSupport.DictGet(maybe, "list")
+    TsSupport.ArrayPush items5, 6
+    maybe("list") = items5
+    l = TsSupport.DictGet(maybe, "list")
+    Debug.Print TsSupport.ShowText(maybe) & " " & CStr(TsSupport.ArrayLength(l))
 End Sub
 
 Public Sub TsLambdamainLambda(ByVal world As Variant, ByVal dt As Variant)

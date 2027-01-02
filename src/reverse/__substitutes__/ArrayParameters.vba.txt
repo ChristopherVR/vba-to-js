@@ -29,7 +29,6 @@
 ' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
-' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 58:6 sort is an insertion sort written in place (stable, as in TypeScript)
 ' warning substitute 66:29 An array literal with spread items is TsSupport.ArrayConcat of its parts
 ' warning substitute 74:6 This type has no single VBA type; the variable is a Variant, which holds any of its values
@@ -101,7 +100,7 @@ Public Function kept3(ByRef l As Variant) As Double
         Set l2 = Nothing
     End If
     Dim ownL As Boolean
-    If TsSupport.IsNullish(l2) Then
+    If Not TsSupport.IsTruthy(l2) Then
         l2 = Array(8)
         ownL = True
     End If

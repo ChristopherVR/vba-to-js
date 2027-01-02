@@ -55,7 +55,7 @@
 ' warning substitute 27:33 VBA's New takes no arguments: TsSupport.NewSharedList makes the SharedList and calls its Init
 ' warning substitute 27:24 An object literal is a Scripting.Dictionary (Windows only; on a Mac add a Dictionary class)
 ' warning substitute 4:2 A field cannot have an initial value in VBA: Class_Initialize sets it
-' warning substitute 6:4 ??= is an If around the assignment
+' warning substitute 1:1 A test for null or undefined is TsSupport.IsNullish: Empty, Null or Nothing
 ' warning substitute 7:10 A closure is an object whose Apply method runs its body; the variables it shares live in an environment object
 ' warning substitute 12:14 a ?? b is a temporary set by If: b runs only when a is Empty, Null or Nothing (TypeScript: undefined or null)
 ' warning substitute 13:3 forEach is a loop over the array, with the callback written in place
@@ -259,7 +259,6 @@ Public Function onValue(ByVal k As Variant, ByVal f As Object) As Object
     If TsSupport.IsNullish(TsSupport.DictGet(all, TsSupport.ToText(env.k))) Then
         all(TsSupport.ToText(env.k)) = Array()
     End If
-
     Dim items As Variant
     items = TsSupport.DictGet(all, TsSupport.ToText(env.k))
     TsSupport.ArrayPush items, env.f

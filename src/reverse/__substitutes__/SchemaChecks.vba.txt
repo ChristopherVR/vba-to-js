@@ -261,7 +261,7 @@ Public Function parse(ByVal v As Variant, Optional ByVal path As Variant) As Var
     Dim value As Variant
     TsSupport.LetAny value, TsSupport.DictGet(oGiven, "pattern")
     If TsSupport.IsTruthy(value) Then
-        value = Not TsSupport.DictGet(oGiven, "pattern").Test(v)
+        value = Not TsSupport.DictGet(oGiven, "pattern").Test(TsSupport.ObjectText(v))
     End If
     If TsSupport.IsTruthy(value) Then
         TsSupport.ThrowValue TsSupport.NewInvalid(Array(TsSupport.ObjectText(path) & ": no match"))

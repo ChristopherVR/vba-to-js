@@ -7,6 +7,7 @@ description: What changed in each release of vba-to-js.
 
 | Version              | Date       | Highlights                                                                             |
 | -------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| [0.1.276](./0.1.276) | 2027-01-02 | Shared lists in plain JavaScript, stored regular expressions, members that are wrapped |
 | [0.1.275](./0.1.275) | 2027-01-02 | Functions that give a text or null in JavaScript, defaults before rest parameters      |
 | [0.1.274](./0.1.274) | 2027-01-02 | Set of objects of Excel in VBA that went to TypeScript and back                        |
 | [0.1.273](./0.1.273) | 2027-01-02 | Methods made in a loop, helpers that extend classes, compiled TypeScript classes       |

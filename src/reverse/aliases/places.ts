@@ -289,6 +289,7 @@ export abstract class PlaceReader {
 
 	protected put(node: string, step: string, v: Value): void {
 		this.s.repeat({ node, step }, v);
+		this.s.stored(v, false);
 		if (step === '*') this.s.init({ node, step }, either(this.s.get({ node, step }) ?? NOTHING, v));
 		else this.s.init({ node, step }, v);
 	}
