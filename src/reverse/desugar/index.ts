@@ -59,6 +59,7 @@ import { globals } from './globals';
 import { generators } from './generators';
 import { basesOf, dropDeclarations, fieldsFirst, Inheritance, type Bases } from './inherit';
 import { contextualLists } from './contextual-lists';
+import { aliasInterfaces } from './alias-interfaces';
 import { functionRecords } from './function-records';
 import { recordMethods } from './record-methods';
 import { fittingClasses } from './fitting';
@@ -138,6 +139,7 @@ export function desugar(
 		return { bases: new Map(), collections: new Map(), errorClass: null, regexps: {} };
 	const project = new Project(files, names);
 	oldIdioms(project);
+	aliasInterfaces(project);
 	booleanResults(project);
 	storedDefaults(project);
 	spreadAssigns(project);

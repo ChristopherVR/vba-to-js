@@ -24,6 +24,7 @@ import {
 import { inheriting } from './inherits-calls';
 import { prototypeLoops } from './prototype-loops';
 import { find, id, isFunction, keyName } from './rewrite';
+import { Bindings } from './steps/bindings';
 
 /** What a statement at the top of a file does to a constructor function. */
 interface Change {
@@ -38,11 +39,12 @@ export function constructorFunctions(files: readonly HandFile[]): void {
 		prototypeMixins(file);
 		inheriting(file, isInheriting);
 	}
+	const isOpen = files.some((f) => makesAny(f.program));
 	for (const file of files) {
 		unwrap(file);
-		inBody(file.program, file.program);
+		inBody(file.program, file.program, isOpen);
 		const isBlock = (n: B.Node): n is B.BlockStatement => n.type === 'BlockStatement';
-		for (const b of find(file.program, isBlock)) inBody(b, b);
+		for (const b of find(file.program, isBlock)) inBody(b, b, isOpen);
 		withoutUtil(file);
 		classMixins(file);
 	}
@@ -167,7 +169,8 @@ function changeOf(s: B.Node): Change | null {
 }
 
 /** The constructor functions that stand in one list of statements, of a file or a function. */
-function inBody(holder: { body: B.Statement[] }, program: B.Node): void {
+/** `isOpen`: whether `new` may make an object with any of the functions. */
+function inBody(holder: { body: B.Statement[] }, program: B.Node, isOpen: boolean): void {
 	const functions = new Map<string, B.FunctionDeclaration>();
 	for (const s of holder.body) {
 		const d = declared(s);
@@ -187,7 +190,6 @@ function inBody(holder: { body: B.Statement[] }, program: B.Node): void {
 		if (c.base && functions.has(c.base)) made.add(c.base);
 		if (c.base || c.members?.some((m) => !m.isStatic) || !c.members?.length) made.add(c.of);
 	}
-	const isOpen = find(program, (n): n is B.Node => isOpenNew(n)).length > 0;
 	for (const [name, f] of functions)
 		if (
 			usesThis(f.body) &&
@@ -233,9 +235,20 @@ function inBody(holder: { body: B.Statement[] }, program: B.Node): void {
 	});
 }
 
-/** `new kinds[name](...)`, which may make an object with any of the functions. */
-const isOpenNew = (n: B.Node): boolean =>
-	n.type === 'NewExpression' && n.callee.type === 'MemberExpression' && n.callee.computed;
+const isComputed = (e: B.Node): boolean => e.type === 'MemberExpression' && e.computed;
+
+/** `new kinds[name](...)`, and `new C(...)` of a parameter or of `const C = kinds[name]`. */
+function makesAny(program: B.Program): boolean {
+	const all = find(program, (n): n is B.NewExpression => n.type === 'NewExpression');
+	if (!all.length) return false;
+	const names = new Bindings(program);
+	return all.some(({ callee }) => {
+		const c = plain(callee);
+		const b = c.type === 'Identifier' ? names.of(c) : undefined;
+		const init = b?.node.type === 'VariableDeclarator' && b.node.init ? plain(b.node.init) : null;
+		return isComputed(c) || b?.kind === 'parameter' || (!!init && isComputed(init));
+	});
+}
 
 const isNew = (n: B.Node, name: string): boolean =>
 	n.type === 'NewExpression' && nameOf(n.callee) === name;

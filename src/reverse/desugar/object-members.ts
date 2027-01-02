@@ -13,6 +13,7 @@ import {
 	keyName,
 	rewrite,
 	member,
+	run,
 	self,
 	type Made,
 } from './rewrite';
@@ -89,6 +90,13 @@ export function methodNames(project: Project, t: B.TSType | null): Set<string> |
 	);
 }
 
+/** `(s) => console.log(s)` gives nothing back. */
+const isPrinting = (e: B.Expression): boolean =>
+	e.type === 'CallExpression' &&
+	e.callee.type === 'MemberExpression' &&
+	e.callee.object.type === 'Identifier' &&
+	e.callee.object.name === 'console';
+
 /** `inc: () => { ... }` as a method. */
 export const methodOf = (p: B.ObjectProperty): B.ObjectMethod => {
 	const f = p.value as B.ArrowFunctionExpression | B.FunctionExpression;
@@ -98,7 +106,10 @@ export const methodOf = (p: B.ObjectProperty): B.ObjectMethod => {
 		key: p.key,
 		computed: false,
 		params: f.params,
-		body: f.body.type === 'BlockStatement' ? f.body : block([giveBack(f.body)]),
+		body:
+			f.body.type === 'BlockStatement'
+				? f.body
+				: block([isPrinting(f.body) ? run(f.body) : giveBack(f.body)]),
 		async: f.async,
 		generator: f.type === 'FunctionExpression' && !!f.generator,
 		returnType: f.returnType ?? null,

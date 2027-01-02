@@ -14,9 +14,13 @@ export const ASSERT: FunctionModule = {
 			[],
 			`export class AssertionError extends Error {
 	readonly code = 'ERR_ASSERTION';
-	constructor(message: string, readonly actual: any, readonly expected: any) {
-		super(message);
+	readonly actual: any;
+	readonly expected: any;
+	constructor(options: any) {
+		super(options.message);
 		this.name = 'AssertionError';
+		this.actual = options.actual;
+		this.expected = options.expected;
 	}
 }`,
 		],
@@ -24,7 +28,8 @@ export const ASSERT: FunctionModule = {
 			['AssertionError'],
 			`function failed(message: any, usual: string, actual: any, expected: any): void {
 	if (message instanceof Error) throw message;
-	throw new AssertionError(message === undefined ? usual : String(message), actual, expected);
+	const text = message === undefined ? usual : String(message);
+	throw new AssertionError({ message: text, actual: actual, expected: expected });
 }`,
 		],
 		told: [

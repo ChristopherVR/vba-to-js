@@ -7,7 +7,8 @@ import { ANY, annotationOf, valueType } from './annotations';
 import type { HandFile, Project } from './files';
 import { isMember, memberName } from './methods';
 import { usesThis } from './object-members';
-import { call, find, id, member, typed } from './rewrite';
+import { call, find, id, isFunction, member, typed } from './rewrite';
+import { Bindings } from './steps/bindings';
 import { arrow } from './support-call';
 
 export interface Owner {
@@ -25,12 +26,22 @@ export class ClassStatics {
 		private readonly classes: ReadonlyMap<string, Owner>,
 	) {
 		const isClass = (e: B.Node): boolean => e.type === 'Identifier' && classes.has(e.name);
-		for (const { program } of project.files)
+		for (const { program } of project.files) {
+			const names = new Bindings(program);
+			const isPlain = (e: B.Identifier): boolean => {
+				const b = names.of(e);
+				const f = b?.node.type === 'VariableDeclarator' ? b.node.init : b?.node;
+				return !!f && isFunction(plain(f)) && !b?.uses.some((u) => u.write) && !isClass(e);
+			};
 			for (const n of find(program, (_): _ is B.Node => true)) {
 				if (isMember(n) && !isClass(plain(n.object))) this.asked.add(memberName(n) ?? '');
+				// (`make.$inject = ['db'];` of a function changes no class.)
+				const to = n.type === 'AssignmentExpression' && isMember(n.left) ? n.left.object : null;
+				if (to?.type === 'Identifier' && isPlain(to)) continue;
 				if (n.type === 'AssignmentExpression') this.changes(n.left);
 				if (n.type === 'UpdateExpression') this.changes(n.argument);
 			}
+		}
 	}
 
 	private changes(to: B.Node): void {

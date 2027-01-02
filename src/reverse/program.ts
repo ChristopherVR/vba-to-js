@@ -35,6 +35,7 @@ import { constructorFunctions } from './desugar/constructor-functions';
 import { ownProperties } from './desugar/own-properties';
 import { namedFunctions } from './desugar/named-functions';
 import { objectPrototypes } from './desugar/object-prototypes';
+import { madeByHand } from './desugar/made-by-hand';
 import { parentObjects } from './desugar/parent-objects';
 import { desugar, moduleName, type HandFile, type RegexpForms } from './desugar';
 import { isUntyped } from './desugar/files';
@@ -216,6 +217,7 @@ function written(
 	classFactories(byHand, names);
 	classWrappers(byHand, names);
 	namespacedClasses(byHand, names);
+	for (const { program } of byHand) madeByHand(program);
 	constructorFunctions(byHand);
 	ownProperties(byHand, names);
 	objectPrototypes(byHand, names);

@@ -30,6 +30,7 @@ import {
 import { placeType } from './object-places';
 import { nameOf } from './name-index';
 import type { Unlisted } from './private-names';
+import { isSpreadResult } from './spread-results';
 import { place, SharedVariables, sharesArray } from './shared-variables';
 
 type Uses = ReadonlyMap<string, { readonly binding: Binding; readonly uses: Set<B.Identifier> }>;
@@ -285,6 +286,7 @@ export class ObjectClasses {
 			return false;
 		return (
 			!this.context(o, around) &&
+			!isSpreadResult(this.project, around) &&
 			o.properties.some(
 				(p) => p.type === 'ObjectProperty' && !p.computed && keyName(p) !== null && asMethod(p),
 			)

@@ -129,6 +129,14 @@ export function libraryMethods(project: Project): void {
 				if (made) return made;
 			}
 			if (own.has(name) && isMaybeOwn(c.object)) return;
+			// `hooks.unshift(...more);` (As a value it is the new length, which `splice` does not give.)
+			const isOpen = n.arguments.some((a) => a.type === 'SpreadElement');
+			if (name === 'unshift' && isOpen && parent?.type === 'ExpressionStatement')
+				return call(member(c.object as B.Expression, 'splice'), [
+					number(0),
+					number(0),
+					...n.arguments,
+				]);
 			return of(METHODS, name)?.(c.object as B.Expression, n.arguments) ?? undefined;
 		});
 	}
